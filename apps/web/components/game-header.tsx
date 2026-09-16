@@ -1,7 +1,6 @@
 "use client"
 
 import { WalletButton } from "@/components/wallet-button"
-import { SoulCounter } from "@/components/soul-counter"
 
 export function GameHeader() {
   return (
@@ -15,9 +14,8 @@ export function GameHeader() {
           <span className="text-xs text-purple-400/60 italic">Where Losers Balance the Meta</span>
         </div>
 
-        {/* Right: Souls + Wallet */}
+        {/* Right: Wallet */}
         <div className="flex items-center gap-4">
-          <SoulCounter />
           <WalletButton />
         </div>
       </div>

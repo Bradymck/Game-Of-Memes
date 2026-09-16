@@ -1,10 +1,7 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
-import { recordWin, recordLoss } from "@/lib/soulContract";
-import { postGameResult } from "@/lib/xmtp";
-import { useSouls } from "@/hooks/useSouls";
 import { usePrivy } from "@privy-io/react-auth";
 
 interface GameOverScreenProps {
@@ -30,86 +27,44 @@ export function GameOverScreen({
   matchStartTime,
   onPlayAgain,
 }: GameOverScreenProps) {
-  const [recordingResult, setRecordingResult] = useState<
-    "idle" | "recording" | "success" | "error"
-  >("idle");
-  const { refreshStats } = useSouls();
   const { user } = usePrivy();
   const hasRecordedRef = useRef(false); // Prevent double-recording (React Strict Mode protection)
 
-  // Record match result on-chain when screen appears (only once!)
+  // Record match result to Supabase when screen appears (only once!)
+  // No on-chain settlement in v1 (SoulTokenV2 removed, see docs/adr/006-no-token-economics-v1.md).
   useEffect(() => {
     async function recordMatchResult() {
-      // Double guard against React Strict Mode + state changes
-      if (hasRecordedRef.current || recordingResult !== "idle") return;
-
+      if (hasRecordedRef.current) return;
       hasRecordedRef.current = true;
-      setRecordingResult("recording");
+
+      if (!user?.wallet?.address) return;
 
       try {
-        let txHash: string;
+        const durationSeconds = Math.floor(
+          (Date.now() - matchStartTime) / 1000,
+        );
 
-        if (playerWon) {
-          // Record win for game state audit (no soul earned)
-          txHash = await recordWin();
-        } else {
-          // Record loss and earn soul
-          txHash = await recordLoss();
-        }
-
-        setRecordingResult("success");
-
-        // Refresh soul balance
-        await refreshStats();
-
-        // Post result to XMTP (optional, don't fail if it errors)
-        if (user?.wallet?.address) {
-          await postGameResult({
+        await fetch("/api/matches", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            playerAddress: user.wallet.address,
             playerWon,
             playerHealth,
             opponentHealth,
             cardsPlayed,
             damageDealt,
-            txHash,
-            playerAddress: user.wallet.address,
-          });
-        }
-
-        // Record match details to Supabase (optional, don't fail if it errors)
-        if (user?.wallet?.address) {
-          try {
-            const durationSeconds = Math.floor(
-              (Date.now() - matchStartTime) / 1000,
-            );
-
-            await fetch("/api/matches", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                playerAddress: user.wallet.address,
-                playerWon,
-                playerHealth,
-                opponentHealth,
-                cardsPlayed,
-                damageDealt,
-                turnCount,
-                difficulty,
-                txHash,
-                durationSeconds,
-              }),
-            });
-          } catch (supabaseError) {
-            // Gracefully fail - Supabase recording is optional
-            console.warn(
-              "Failed to record match to Supabase (non-critical):",
-              supabaseError,
-            );
-          }
-        }
+            turnCount,
+            difficulty,
+            durationSeconds,
+          }),
+        });
       } catch (error) {
-        console.error("Failed to record match result:", error);
-        setRecordingResult("error");
-        hasRecordedRef.current = false; // Allow retry on error
+        // Gracefully fail - match history recording is optional
+        console.warn(
+          "Failed to record match to Supabase (non-critical):",
+          error,
+        );
       }
     }
 
@@ -167,32 +122,6 @@ export function GameOverScreen({
               <span>Total Damage Dealt:</span>
               <span className="font-bold">{damageDealt}</span>
             </div>
-
-            {/* Soul Reward (for losers) */}
-            {!playerWon && (
-              <>
-                <div className="border-t border-slate-700 my-4" />
-                <div className="bg-purple-900/30 border border-purple-500/50 rounded-lg p-4 text-center">
-                  <div className="text-5xl mb-2">👻</div>
-                  <p className="text-purple-200 text-sm mb-2">
-                    {recordingResult === "recording" &&
-                      "Recording result on-chain..."}
-                    {recordingResult === "success" && "You earned +1 Soul!"}
-                    {recordingResult === "error" &&
-                      "Failed to record (try again)"}
-                    {recordingResult === "idle" && "Preparing to award soul..."}
-                  </p>
-                  <p className="text-purple-300/70 text-xs">
-                    More lives than a cat, eh? 🐱
-                  </p>
-                  {recordingResult === "success" && (
-                    <p className="text-purple-400/80 text-xs mt-2 italic">
-                      Future voting power unlocked
-                    </p>
-                  )}
-                </div>
-              </>
-            )}
 
             {/* Play Again Button */}
             <button

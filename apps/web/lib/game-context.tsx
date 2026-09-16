@@ -10,7 +10,6 @@ import {
   type ReactNode,
 } from "react";
 import { useVibeMarketCards } from "@/hooks/useVibeMarketCards";
-import { logGameAction } from "@/lib/xmtp";
 import { usePrivy } from "@privy-io/react-auth";
 import { getAIActions, type Difficulty } from "@/lib/aiOpponent";
 
@@ -304,18 +303,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
         )
           return prev;
 
-        // Log action to chat
-        if (user?.wallet?.address) {
-          logGameAction(
-            {
-              type: "play_card",
-              actor: user.wallet.address,
-              data: { cardName: card.name, mana: card.mana },
-            },
-            user.wallet.address,
-          );
-        }
-
         return {
           ...prev,
           playerHand: prev.playerHand.filter((c) => c.id !== cardId),
@@ -358,22 +345,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
         const newTargetHealth = target.health - attacker.attack;
         const newAttackerHealth = attacker.health - target.attack;
-
-        // Log attack to chat
-        if (user?.wallet?.address) {
-          logGameAction(
-            {
-              type: "attack_minion",
-              actor: user.wallet.address,
-              data: {
-                attacker: attacker.name,
-                target: target.name,
-                damage: attacker.attack,
-              },
-            },
-            user.wallet.address,
-          );
-        }
 
         // Mark dying minions instead of removing them immediately
         const dyingMinions = [];
@@ -445,18 +416,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
       const newOpponentHealth = prev.opponentHealth - attacker.attack;
       const newDamageDealt = prev.damageDealt + attacker.attack;
 
-      // Log hero attack
-      if (user?.wallet?.address) {
-        logGameAction(
-          {
-            type: "attack_hero",
-            actor: user.wallet.address,
-            data: { attacker: attacker.name, damage: attacker.attack },
-          },
-          user.wallet.address,
-        );
-      }
-
       return {
         ...prev,
         opponentHealth: newOpponentHealth,
@@ -477,18 +436,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, [user?.wallet?.address]);
 
   const endTurn = useCallback(() => {
-    // Log end turn
-    if (user?.wallet?.address) {
-      logGameAction(
-        {
-          type: "end_turn",
-          actor: user.wallet.address,
-          data: {},
-        },
-        user.wallet.address,
-      );
-    }
-
     setState((prev) => ({
       ...prev,
       isPlayerTurn: false,
@@ -557,17 +504,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
                 { ...card, canAttack: false },
               ];
               remainingMana -= card.mana;
-
-              if (user?.wallet?.address) {
-                logGameAction(
-                  {
-                    type: "play_card",
-                    actor: "AI",
-                    data: { cardName: card.name, mana: card.mana },
-                  },
-                  user.wallet.address,
-                );
-              }
             }
           } else if (action.type === "ATTACK_HERO" && action.cardId) {
             const minion = newOpponentField.find((c) => c.id === action.cardId);
@@ -576,17 +512,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
               newOpponentField = newOpponentField.map((c) =>
                 c.id === minion.id ? { ...c, canAttack: false } : c,
               );
-
-              if (user?.wallet?.address) {
-                logGameAction(
-                  {
-                    type: "attack_hero",
-                    actor: "AI",
-                    data: { attacker: minion.name, damage: minion.attack },
-                  },
-                  user.wallet.address,
-                );
-              }
             }
           } else if (
             action.type === "ATTACK_MINION" &&
@@ -616,21 +541,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
               }
               if (newTargetHealth <= 0) {
                 newPlayerGraveyard.push(target);
-              }
-
-              if (user?.wallet?.address) {
-                logGameAction(
-                  {
-                    type: "attack_minion",
-                    actor: "AI",
-                    data: {
-                      attacker: attacker.name,
-                      target: target.name,
-                      damage: attacker.attack,
-                    },
-                  },
-                  user.wallet.address,
-                );
               }
             }
           }
@@ -680,17 +590,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
           ? [...prev.playerHand, drawnCard]
           : prev.playerHand;
         playerDeck = drawnCard ? playerDeck.slice(1) : playerDeck;
-
-        if (drawnCard && user?.wallet?.address) {
-          logGameAction(
-            {
-              type: "card_draw",
-              actor: user.wallet.address,
-              data: { cardName: drawnCard.name },
-            },
-            user.wallet.address,
-          );
-        }
 
         return {
           ...prev,

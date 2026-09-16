@@ -7,7 +7,6 @@ import { HeroPortrait } from "@/components/hero-portrait";
 import { MinionPortrait } from "@/components/minion-portrait";
 import { DraggableHand } from "@/components/draggable-hand";
 import { GameOverScreen } from "@/components/game-over-screen";
-import { ChatMenu } from "@/components/chat-menu";
 import { ArcadeWalletButton } from "@/components/arcade-wallet-button";
 import MemeBackground from "@/components/meme-background";
 import { cn } from "@/lib/utils";
@@ -451,9 +450,6 @@ export function GameBoard() {
           onPlayAgain={resetGame}
         />
       )}
-
-      {/* Chat/Social Menu - Bottom Left */}
-      <ChatMenu />
 
       {/* Arcade Wallet Button - Bottom Right */}
       <ArcadeWalletButton />

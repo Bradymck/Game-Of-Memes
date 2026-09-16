@@ -149,8 +149,8 @@ export default function DraftIndexPage() {
             No Unopened Packs
           </h1>
           <p className="text-gray-400 mb-8">
-            You don't have any unopened packs in your wallet. Mint some packs on
-            Vibe Market to get started!
+            You don&apos;t have any unopened packs in your wallet. Mint some
+            packs on Vibe Market to get started!
           </p>
           <a
             href="https://vibe.market"

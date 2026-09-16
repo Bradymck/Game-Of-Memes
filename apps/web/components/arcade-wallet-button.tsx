@@ -4,7 +4,6 @@ import { useState } from "react"
 import { usePrivy } from "@privy-io/react-auth"
 import { cn } from "@/lib/utils"
 import { Settings, Wallet, Database, Zap, LogOut, User } from "lucide-react"
-import { SoulCounter } from "@/components/soul-counter"
 
 export function ArcadeWalletButton() {
   const { user, login, logout, authenticated } = usePrivy()
@@ -123,9 +122,9 @@ export function ArcadeWalletButton() {
             "overflow-hidden",
             menuOpen ? "scale-100 opacity-100" : "scale-95 opacity-0 pointer-events-none"
           )}>
-            {/* Header with Soul Counter */}
+            {/* Header */}
             <div className="bg-gradient-to-r from-amber-700 to-amber-800 px-4 py-3 border-b-2 border-amber-600">
-              <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center justify-between">
                 <span className="text-amber-100 font-bold text-sm">Account</span>
                 <button
                   onClick={() => setMenuOpen(false)}
@@ -134,7 +133,6 @@ export function ArcadeWalletButton() {
                   ✕
                 </button>
               </div>
-              <SoulCounter />
             </div>
 
             {/* Menu Items */}
