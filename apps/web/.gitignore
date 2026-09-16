@@ -1,0 +1,8 @@
+# App-specific asset exclusions (large binary uploads that shouldn't be committed)
+public/models/Pepe.obj
+*.obj
+uploads_files_*.obj
+uploads_files_*.OBJ
+uploads_files_943689_Wojak.fbx
+public/models/Doge.obj
+public/models/Wojak.fbx

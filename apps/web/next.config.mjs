@@ -1,12 +1,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  typescript: {
-    ignoreBuildErrors: true,
-  },
   images: {
     unoptimized: true,
   },
   serverExternalPackages: ["pino", "pino-pretty", "thread-stream"],
+  transpilePackages: ["@gom/engine", "@gom/protocol", "@gom/content", "@gom/ai"],
   turbopack: {},
   webpack: (config, { isServer }) => {
     if (!isServer) {
