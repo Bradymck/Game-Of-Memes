@@ -1,143 +1,107 @@
 # Game of Memes
 
-**A Hearthstone-style card game where your NFTs are your cards.**
-
-Your VibeMarket NFT packs become playable decks. Card stats are derived from real market data. Losers vote to nerf overpowered cards. The community balances the meta.
+A solo, single-player Hearthstone-style card game on Base: your VibeMarket NFT
+packs load as playable cards, and you play against an AI using a copy of your
+own collection. There is no PVP, no on-chain settlement, and no token reward
+yet — see `STATE.md` for exactly what runs today versus what's planned, and
+`docs/TDD.md` for the target architecture.
 
 [![MIT License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Next.js 16](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org/)
 [![React 19](https://img.shields.io/badge/React-19-blue)](https://react.dev/)
 [![Base Chain](https://img.shields.io/badge/Base-Mainnet-blue)](https://base.org/)
 
-## Features
+## What's here today
 
-- **NFT-Powered Cards** - Your VibeMarket NFT packs load as playable cards with stats derived from market performance
-- **Hearthstone Combat** - Turn-based mana system, minion attacks, hero damage, drag-to-play
-- **AI Opponent** - Play against an AI that uses your own cards against you
-- **3D Card Rendering** - Three.js-powered card visuals with attack effects and damage numbers
-- **Pack Opening** - Open NFT packs with Pyth VRF randomness, card flip reveal animations
-- **Match History** - Track wins, losses, damage dealt, and cards played
-- **Wallet Auth** - Sign in with your Ethereum wallet via Privy (no passwords)
-- **Base Mainnet** - All NFT interactions on Base L2
+- **NFT-backed cards** — your VibeMarket NFT packs (Base mainnet) load as
+  playable cards via an on-chain-verified read path (`/api/cards`).
+- **Single-player only** — the opponent is a local AI using your own card
+  pool. No multiplayer, no matchmaking, no realtime sync.
+- **Turn-based combat** — mana, minion attacks, hero damage — implemented in
+  `apps/web/lib/game-context.tsx`. This is a React Context today, not a
+  server-callable engine; see `docs/adr/001-pure-engine.md` for why that's
+  changing and `docs/TDD.md` for the plan.
+- **Wallet auth** — Privy, wallet-based, no passwords.
+- **Match history** — wins/losses/damage logged to Supabase, best-effort,
+  optional (a failed write doesn't block play).
 
-## Tech Stack
+## What's explicitly not here
 
-| Layer | Technology |
-|-------|-----------|
-| Framework | Next.js 16 (App Router) |
-| UI | React 19, Tailwind CSS 4, Radix UI |
-| 3D | Three.js, React Three Fiber, Drei |
-| Auth | Privy (wallet-based) |
-| Database | Supabase (PostgreSQL) |
-| Chain | Base mainnet (via Alchemy + viem/wagmi) |
-| NFTs | VibeMarket / Wield API |
-| Testing | Vitest (unit), Playwright (e2e) |
+No PVP, no on-chain settlement or token rewards (the previous SoulTokenV2
+integration was deleted — see `docs/adr/006-no-token-economics-v1.md`), no
+in-app pack opening (open packs on Vibe Market's own site — see
+`docs/adr/004-wallet-collection-model.md`), no chat, no 3D card rendering
+(Three.js here is only a decorative background). Claiming any of these would
+be describing a feature that doesn't exist; don't.
 
-## Quick Start
+## Repo layout (pnpm workspace)
 
-### Prerequisites
+```text
+apps/
+  web/      the Next.js game — everything that runs today lives here
+  match/    Cloudflare Worker + Durable Objects match server — scaffolded,
+            no code yet (Phase 4 of docs/TDD.md)
+packages/
+  engine/   pure rules engine — scaffolded, empty (Phase 1)
+  protocol/ zod wire schemas — scaffolded, empty (Phase 4)
+  content/  card definitions/classifier/registry — scaffolded, empty (Phase 2)
+  ai/       AI opponent policy — scaffolded, empty (Phase 1)
+supabase/   database migrations
+docs/       docs/TDD.md (architecture), docs/adr/ (decisions), STATE.md
+```
 
-- Node.js 22+
-- npm 10+
-- A wallet with VibeMarket NFT packs on Base (for full gameplay)
+`packages/*` and `apps/match` are intentionally empty right now — they exist
+so the workspace and CI are shaped correctly ahead of the builds described in
+`docs/TDD.md`. Only `apps/web` has real code today.
 
-### Setup
+## Quick start
+
+Requires Node.js 22+ and pnpm 9 (`corepack enable && corepack prepare
+pnpm@9 --activate`, or `npm i -g pnpm@9`).
 
 ```bash
-# Clone the repo
 git clone https://github.com/Bradymck/Game-Of-Memes.git
 cd Game-Of-Memes
-
-# Install dependencies
-npm install
-
-# Copy environment template
-cp .env.example .env
-
-# Fill in your API keys (see Environment Setup below)
-# Then start the dev server
-npm run dev
+pnpm install
+cp apps/web/.env.example apps/web/.env
+# fill in the required keys — see apps/web/.env.example
+pnpm --filter @gom/web dev
 ```
 
 Visit `http://localhost:3000` to play.
 
-### Environment Setup
+### Environment
 
-Copy `.env.example` to `.env` and fill in the required values:
+Copy `apps/web/.env.example` to `apps/web/.env` and fill in the required
+values (Supabase, Privy, Wield/VibeMarket, Alchemy). See the file itself for
+the full list — do not commit a filled-in `.env`.
 
-| Variable | Required | Where to Get It |
-|----------|----------|-----------------|
-| `NEXT_PUBLIC_SUPABASE_URL` | Yes | [Supabase Dashboard](https://supabase.com/dashboard) |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Supabase Dashboard > Settings > API |
-| `SUPABASE_SERVICE_ROLE_KEY` | Yes | Supabase Dashboard > Settings > API |
-| `NEXT_PUBLIC_PRIVY_APP_ID` | Yes | [Privy Dashboard](https://dashboard.privy.io/) |
-| `PRIVY_SECRET_KEY` | Yes | Privy Dashboard > Settings |
-| `WIELD_API_KEY` | Yes | [VibeMarket](https://vibemarket.wieldlabs.com/) |
-| `NEXT_PUBLIC_ALCHEMY_API_KEY` | Yes | [Alchemy Dashboard](https://dashboard.alchemy.com/) |
-| `OPENAI_API_KEY` | For AI decks | [OpenAI](https://platform.openai.com/api-keys) |
-
-See `.env.example` for the full list with descriptions.
-
-## Project Structure
-
-```
-app/                    # Next.js App Router pages + API routes
-  api/
-    ai-deck/            # AI-generated deck building
-    cards/              # Card data fetching (Wield API)
-    matches/            # Match history recording
-    packs/              # Pack/NFT data
-  deck/                 # Deck builder page
-  draft/                # Pack draft/opening flow
-components/             # React components
-  pack-opening/         # Pack opening ceremony components
-  ui/                   # Radix-based UI primitives
-  game-board.tsx        # Main game board
-  meme-card.tsx         # Card component
-  hero-portrait.tsx     # Hero display
-hooks/                  # Custom React hooks
-lib/                    # Utilities and business logic
-  game-context.tsx      # Game state management
-  supabase.ts           # Database client
-  vibemarket.ts         # NFT/card data fetching
-public/                 # Static assets and 3D models
-supabase/               # Database migrations
-```
-
-## Scripts
+## Scripts (workspace root)
 
 | Command | Description |
 |---------|-------------|
-| `npm run dev` | Start dev server with Turbopack |
-| `npm run build` | Production build |
-| `npm start` | Start production server |
-| `npm test` | Run unit tests (Vitest) |
-| `npm run test:e2e` | Run E2E tests (Playwright) |
-| `npm run lint` | Lint with ESLint |
+| `pnpm -r typecheck` | Typecheck every package/app |
+| `pnpm -r lint` | Lint every package/app |
+| `pnpm -r test` | Run unit tests everywhere |
+| `pnpm --filter @gom/web dev` | Start the game's dev server |
+| `pnpm --filter @gom/web build` | Production build of the game |
+| `pnpm --filter @gom/web test:e2e` | Playwright end-to-end tests |
 
-## Web3 Integration
+## Web3 integration
 
-Game of Memes runs on **Base mainnet**. Key contracts:
-
-| Contract | Address |
-|----------|---------|
-| AquaPrime NFT | `0x3e7A0f61A9889BFC6b8A9f356F9CC57299762369` |
-| Moonstone Token | `0x491607a777AedAb22e5409820eF5386fBFE7F360` |
-
-Card data is fetched from VibeMarket's Wield API. Pack ownership is verified via Alchemy's NFT API on Base.
+Runs on Base mainnet. Card data comes from VibeMarket's Wield API; ownership
+and rarity are verified on-chain (multicall `ownerOf` + `getTokenRarity`) —
+see `docs/adr/003-onchain-rarity-source-of-truth.md`.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, code style, and PR guidelines.
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Roadmap
+## Documentation
 
-See [ROADMAP.md](ROADMAP.md) for the full feature roadmap, including:
-- Pack token market data integration
-- Stake-to-play economics
-- PVP matchmaking
-- Nerf voting governance
-- Bitcoin NFT integration (Rare Pepes as legendary cards)
+- [docs/TDD.md](docs/TDD.md) — target architecture and phased plan
+- [docs/adr/](docs/adr/) — architecture decision records
+- [STATE.md](STATE.md) — what's real vs. planned, updated every phase
 
 ## License
 
