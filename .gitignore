@@ -22,6 +22,9 @@ playwright-report/
 .env
 .env.local
 .env*.local
+.env.vercel
+.env*
+!.env.example
 .vercel
 
 # misc
@@ -41,3 +44,6 @@ logs/
 .exit_signals
 .last_reset
 status.json
+@AGENT.md
+@fix_plan.md
+PROMPT.md
