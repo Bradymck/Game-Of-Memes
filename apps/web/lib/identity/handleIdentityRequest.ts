@@ -103,7 +103,13 @@ function isDevGuestModeEnabled(): boolean {
  * in the path; with none at all, the whole header is caller-supplied
  * regardless of which end is read).
  */
-function clientIp(req: NextRequest): string {
+/**
+ * Exported (stage 2b) so `/api/collection`'s handler can reuse the exact
+ * same best-effort-IP resolution for its own per-IP rate limit, instead
+ * of a second, subtly-different implementation of the same trust
+ * reasoning documented above.
+ */
+export function clientIp(req: NextRequest): string {
   const trusted =
     req.headers.get("x-vercel-forwarded-for") ?? req.headers.get("x-real-ip");
   if (trusted) {
