@@ -100,7 +100,7 @@
     {
       "type": "PlayCard",
       "playerId": "p1",
-      "instanceId": "p1-21",
+      "instanceId": "p1-4",
       "boardIndex": 0
     },
     {
@@ -114,22 +114,28 @@
       "boardIndex": 0
     },
     {
+      "type": "PlayCard",
+      "playerId": "p2",
+      "instanceId": "p2-12",
+      "boardIndex": 1
+    },
+    {
       "type": "EndTurn",
       "playerId": "p2"
     },
     {
       "type": "Attack",
       "playerId": "p1",
-      "attackerInstanceId": "p1-21",
+      "attackerInstanceId": "p1-4",
       "target": {
-        "kind": "minion",
-        "instanceId": "p2-0"
+        "kind": "hero",
+        "playerId": "p2"
       }
     },
     {
       "type": "PlayCard",
       "playerId": "p1",
-      "instanceId": "p1-6",
+      "instanceId": "p1-9",
       "boardIndex": 1
     },
     {
@@ -139,8 +145,14 @@
     {
       "type": "PlayCard",
       "playerId": "p2",
-      "instanceId": "p2-5",
-      "boardIndex": 0
+      "instanceId": "p2-24",
+      "boardIndex": 2
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p2",
+      "instanceId": "p2-29",
+      "boardIndex": 3
     },
     {
       "type": "EndTurn",
@@ -149,20 +161,10 @@
     {
       "type": "PlayCard",
       "playerId": "p1",
-      "instanceId": "p1-0",
+      "instanceId": "p1-13",
       "boardIndex": 2
-    },
-    {
-      "type": "EndTurn",
-      "playerId": "p1"
-    },
-    {
-      "type": "PlayCard",
-      "playerId": "p2",
-      "instanceId": "p2-2",
-      "boardIndex": 1
     }
   ],
-  "expectedHash": "9be2f108b8d1065e",
-  "expectedEventCount": 32
+  "expectedHash": "0502ae15f3b9a664",
+  "expectedEventCount": 30
 }
