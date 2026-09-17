@@ -25,9 +25,15 @@ export interface LegacyCard {
   name: string;
   image: string;
   /** Lower-case today: "common" | "rare" | "epic" | "legendary" |
-   * "mythic" — see `route.ts`'s `rarityMap`. Anything unrecognized maps to
-   * `"Common"` rather than throwing; a legacy read path is exactly the
-   * place to be lenient about upstream data shape drift. */
+   * "mythic" — `route.ts`'s `GET` handler derives this from the on-chain
+   * `getTokenRarity()` value via `@gom/content`'s own
+   * `rarityFromOnChainValue`, then lower-cases that result before
+   * returning it; there is no `rarityMap` in that route (removed along
+   * with the rest of the token-market-derived stats — see this package's
+   * `baseStatsForRarity`, the actual trust boundary now). Anything
+   * unrecognized maps to `"Common"` rather than throwing; a legacy read
+   * path is exactly the place to be lenient about upstream data shape
+   * drift. */
   rarity: string;
   attack: number;
   health: number;
