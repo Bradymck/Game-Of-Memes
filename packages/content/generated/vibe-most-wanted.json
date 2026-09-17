@@ -1,48 +1,368 @@
 [
   {
-    "id": "vibe-most-wanted/common-generic",
-    "name": "Vibe Most Wanted (Common)",
-    "type": "Spell",
-    "manaCost": 1,
-    "keywords": [],
-    "effects": [
-      {
-        "trigger": {
-          "kind": "battlecry"
-        },
-        "effect": {
-          "kind": "draw",
-          "side": "self",
-          "amount": 1
-        }
-      }
+    "id": "vibe-most-wanted/0xdeployer",
+    "name": "Vibe Most Wanted #1",
+    "type": "Creature",
+    "manaCost": 5,
+    "attack": 4,
+    "health": 5,
+    "keywords": [
+      "Charge"
     ],
-    "rarity": "Common",
+    "effects": [],
+    "rarity": "Epic",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc11c7ef2-d2c3-4af6-09d9-3e8093a88200%2Fpublic",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F539c0e3c-fa3c-482f-918c-0d900c576500%2Fpublic",
       "ticker": "$VIBEMOSTWA"
     }
   },
   {
-    "id": "vibe-most-wanted/epic-generic",
-    "name": "Vibe Most Wanted (Epic)",
-    "type": "Spell",
-    "manaCost": 4,
-    "keywords": [],
-    "effects": [
-      {
-        "trigger": {
-          "kind": "battlecry"
-        },
-        "effect": {
-          "kind": "heal",
-          "selector": {
-            "kind": "heroSelf"
-          },
-          "amount": 6
-        }
-      }
+    "id": "vibe-most-wanted/anon",
+    "name": "Vibe Most Wanted #6",
+    "type": "Creature",
+    "manaCost": 9,
+    "attack": 8,
+    "health": 8,
+    "keywords": [
+      "Taunt"
     ],
+    "effects": [],
+    "rarity": "Mythic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa8172ba1-0618-453c-7999-d9d59e8a8300%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/antonio",
+    "name": "Vibe Most Wanted #1",
+    "type": "Creature",
+    "manaCost": 7,
+    "attack": 6,
+    "health": 7,
+    "keywords": [
+      "DivineShield"
+    ],
+    "effects": [],
+    "rarity": "Legendary",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F88c2a08b-97be-4a4a-6355-ae37bf54c800%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/beeper",
+    "name": "Vibe Most Wanted #1",
+    "type": "Creature",
+    "manaCost": 5,
+    "attack": 4,
+    "health": 5,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Epic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F59a1df8b-1262-47fa-f5ec-742d9cd9bd00%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/beto",
+    "name": "Vibe Most Wanted #8",
+    "type": "Creature",
+    "manaCost": 3,
+    "attack": 3,
+    "health": 3,
+    "keywords": [
+      "Charge"
+    ],
+    "effects": [],
+    "rarity": "Rare",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F6b0a1794-9c02-4c3d-8c2a-c7ec6e1c3d00%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/bradymck",
+    "name": "Vibe Most Wanted #2",
+    "type": "Creature",
+    "manaCost": 3,
+    "attack": 3,
+    "health": 3,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Rare",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5fdef419-576e-48e1-3dc3-dfaa42367400%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/brainpasta",
+    "name": "Vibe Most Wanted #1",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F2be7c135-a594-4c36-6f75-43fa980fb400%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/brian-armstrong",
+    "name": "Vibe Most Wanted #3",
+    "type": "Creature",
+    "manaCost": 5,
+    "attack": 4,
+    "health": 5,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Epic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F2a3f2689-a6b6-4512-5a39-45b736281a00%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/casa",
+    "name": "Vibe Most Wanted #2",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F30a91bf6-43f8-4d0a-f846-821631d05200%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/chilli",
+    "name": "Vibe Most Wanted #7",
+    "type": "Creature",
+    "manaCost": 7,
+    "attack": 6,
+    "health": 7,
+    "keywords": [
+      "Windfury"
+    ],
+    "effects": [],
+    "rarity": "Legendary",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F52f68b3b-44b9-4f74-861c-79ee10e45300%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/claude",
+    "name": "Vibe Most Wanted #1",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F7b91400d-99ae-4179-20db-cc31d485f200%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/clawdmoltopenbot",
+    "name": "Vibe Most Wanted #1",
+    "type": "Creature",
+    "manaCost": 9,
+    "attack": 8,
+    "health": 8,
+    "keywords": [
+      "DivineShield"
+    ],
+    "effects": [],
+    "rarity": "Mythic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb07a5083-3c02-41f6-2a09-930306a05900%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/dan-romero",
+    "name": "Vibe Most Wanted #4",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F9ca1c3a0-7a32-4e2d-78b8-3c2ab6891600%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/filthy",
+    "name": "Vibe Most Wanted #4",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F28cd059a-7673-412d-a9e9-6c7230f75000%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/gaypt",
+    "name": "Vibe Most Wanted #3",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0106d1f0-f950-436b-8bd1-b2a1f4c0e700%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/goofy-romero",
+    "name": "Vibe Most Wanted #2",
+    "type": "Creature",
+    "manaCost": 7,
+    "attack": 6,
+    "health": 7,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Legendary",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F6acfa1f9-484f-4369-5d2d-3042d1266600%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/gozaru",
+    "name": "Vibe Most Wanted #5",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa43deb22-9068-47d6-7131-ea234e5c2800%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/groko",
+    "name": "Vibe Most Wanted #1",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff1641970-dfc1-498d-3be7-eaa333b20b00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/horsefacts",
+    "name": "Vibe Most Wanted #6",
+    "type": "Creature",
+    "manaCost": 5,
+    "attack": 4,
+    "health": 5,
+    "keywords": [
+      "DivineShield"
+    ],
+    "effects": [],
+    "rarity": "Epic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F33bc5a3b-0e08-4980-3acd-24e1eb395a00%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/ink",
+    "name": "Vibe Most Wanted #5",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F467d9021-7266-4b6e-50a9-61aa32054800%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/jack",
+    "name": "Vibe Most Wanted #5",
+    "type": "Creature",
+    "manaCost": 5,
+    "attack": 4,
+    "health": 5,
+    "keywords": [
+      "DivineShield"
+    ],
+    "effects": [],
+    "rarity": "Epic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F775e2364-5a60-4dec-37c8-19cf147be300%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/jc",
+    "name": "Vibe Most Wanted #9",
+    "type": "Creature",
+    "manaCost": 5,
+    "attack": 4,
+    "health": 5,
+    "keywords": [
+      "Charge"
+    ],
+    "effects": [],
     "rarity": "Epic",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff4a4ef0e-d3af-44bc-4734-c8a1a7b0d100%2Fpublic",
@@ -50,28 +370,538 @@
     }
   },
   {
-    "id": "vibe-most-wanted/rare-generic",
-    "name": "Vibe Most Wanted (Rare)",
-    "type": "Spell",
-    "manaCost": 2,
-    "keywords": [],
-    "effects": [
-      {
-        "trigger": {
-          "kind": "battlecry"
-        },
-        "effect": {
-          "kind": "dealDamage",
-          "selector": {
-            "kind": "chosen"
-          },
-          "amount": 3
-        }
-      }
+    "id": "vibe-most-wanted/jesse",
+    "name": "Vibe Most Wanted #8",
+    "type": "Creature",
+    "manaCost": 9,
+    "attack": 8,
+    "health": 8,
+    "keywords": [
+      "Windfury"
     ],
+    "effects": [],
+    "rarity": "Mythic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F1773ffd4-4400-4cfd-d98a-b5f0c3d4d900%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/john-porn",
+    "name": "Vibe Most Wanted #1",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff454ea9b-b58c-4d66-0f74-88879f695200%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/joonx",
+    "name": "Vibe Most Wanted #7",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa6ea770c-eed8-456a-5a86-6082c1cc4600%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/landmine",
+    "name": "Vibe Most Wanted #8",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fe2456423-cef1-4399-1a07-17aff34bdb00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/linda-xied",
+    "name": "Vibe Most Wanted #3",
+    "type": "Creature",
+    "manaCost": 9,
+    "attack": 8,
+    "health": 8,
+    "keywords": [
+      "Windfury"
+    ],
+    "effects": [],
+    "rarity": "Mythic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F92f3abd4-f3ba-4191-ca62-3ef4f9c98f00%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/linux",
+    "name": "Vibe Most Wanted #2",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ffbaa89a9-8448-40fd-fe4a-fac8795e1900%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/loground",
+    "name": "Vibe Most Wanted #1",
+    "type": "Creature",
+    "manaCost": 3,
+    "attack": 3,
+    "health": 3,
+    "keywords": [
+      "Charge"
+    ],
+    "effects": [],
     "rarity": "Rare",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F811a5f12-e163-40ba-4c7d-08ed8b8bda00%2Fpublic",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fe0c3296c-d905-4238-953f-e8520bc10a00%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/lombra",
+    "name": "Vibe Most Wanted #8",
+    "type": "Creature",
+    "manaCost": 5,
+    "attack": 4,
+    "health": 5,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Epic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5e5f5b3b-8c53-4146-815f-7404630da700%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/melted",
+    "name": "Vibe Most Wanted #3",
+    "type": "Creature",
+    "manaCost": 3,
+    "attack": 3,
+    "health": 3,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Rare",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F22b73b01-249a-4821-7629-5a138def7a00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/miguel",
+    "name": "Vibe Most Wanted #4",
+    "type": "Creature",
+    "manaCost": 7,
+    "attack": 6,
+    "health": 7,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Legendary",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fccd5b0a9-494e-4f37-3c67-0bf22c2f6700%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/morlacos",
+    "name": "Vibe Most Wanted #6",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F90b0a6b4-5ecc-468c-274c-32e5ca853e00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/naughty-santa",
+    "name": "Vibe Most Wanted #2",
+    "type": "Creature",
+    "manaCost": 7,
+    "attack": 6,
+    "health": 7,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Legendary",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fef89fbe3-3b92-48e7-83ed-1c6f0c939d00%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/neymar",
+    "name": "Vibe Most Wanted #1",
+    "type": "Creature",
+    "manaCost": 9,
+    "attack": 8,
+    "health": 8,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Mythic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F279f5bbe-eba6-420e-11ee-171b96fdf200%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/nftkid",
+    "name": "Vibe Most Wanted #14",
+    "type": "Creature",
+    "manaCost": 5,
+    "attack": 4,
+    "health": 5,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Epic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F1c25b20a-e889-4ded-5928-41486a6e8e00%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/nicogay",
+    "name": "Vibe Most Wanted #10",
+    "type": "Creature",
+    "manaCost": 7,
+    "attack": 6,
+    "health": 7,
+    "keywords": [
+      "DivineShield"
+    ],
+    "effects": [],
+    "rarity": "Legendary",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F6a90c3a0-3827-4e1d-e812-871f9f6afb00%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/pooster",
+    "name": "Vibe Most Wanted #7",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F46edaddb-2c7c-4117-09ff-947b2fc14400%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/proxy",
+    "name": "Vibe Most Wanted #2",
+    "type": "Creature",
+    "manaCost": 5,
+    "attack": 4,
+    "health": 5,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Epic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5e98e983-bd6b-4d63-b39d-8707e5b7c000%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/qrcodo",
+    "name": "Vibe Most Wanted #2",
+    "type": "Creature",
+    "manaCost": 3,
+    "attack": 3,
+    "health": 3,
+    "keywords": [
+      "Charge"
+    ],
+    "effects": [],
+    "rarity": "Rare",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc3c7ab97-5162-4eb5-09b1-1231e6910400%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/rachel",
+    "name": "Vibe Most Wanted #3",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F8738a5e7-5f69-4c9e-ec7a-7b295993c700%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/rizkybegitu",
+    "name": "Vibe Most Wanted #10",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F3f8150b2-7d92-41c5-abd3-75bd10223000%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/sartocrates",
+    "name": "Vibe Most Wanted #9",
+    "type": "Creature",
+    "manaCost": 5,
+    "attack": 4,
+    "health": 5,
+    "keywords": [
+      "Charge"
+    ],
+    "effects": [],
+    "rarity": "Epic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F591596a7-5e92-4182-8281-13a2c655f800%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/scum",
+    "name": "Vibe Most Wanted #11",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F787983fe-7975-4a74-c439-9988eae25600%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/shill",
+    "name": "Vibe Most Wanted #12",
+    "type": "Creature",
+    "manaCost": 3,
+    "attack": 3,
+    "health": 3,
+    "keywords": [
+      "Charge"
+    ],
+    "effects": [],
+    "rarity": "Rare",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff04d5648-049a-4718-444d-68e6e9267900%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/smolemaru",
+    "name": "Vibe Most Wanted #9",
+    "type": "Creature",
+    "manaCost": 3,
+    "attack": 3,
+    "health": 3,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Rare",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F477ea618-0054-4078-d5dd-81ad38c8cb00%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/thosmur",
+    "name": "Vibe Most Wanted #1",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F236f9a13-4a14-46b9-24de-58d3f1ff2e00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/tukka",
+    "name": "Vibe Most Wanted #12",
+    "type": "Creature",
+    "manaCost": 7,
+    "attack": 6,
+    "health": 7,
+    "keywords": [
+      "Windfury"
+    ],
+    "effects": [],
+    "rarity": "Legendary",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F2fd8dc84-ee43-4a98-2f98-0d3560186f00%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/ventra",
+    "name": "Vibe Most Wanted #1",
+    "type": "Creature",
+    "manaCost": 3,
+    "attack": 3,
+    "health": 3,
+    "keywords": [
+      "Charge"
+    ],
+    "effects": [],
+    "rarity": "Rare",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff0301c93-3419-42e1-3d1c-6c66397d4300%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/vibe",
+    "name": "Vibe Most Wanted #2",
+    "type": "Creature",
+    "manaCost": 5,
+    "attack": 4,
+    "health": 5,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Epic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd1b39a24-cf40-4622-7f4a-303b8d3df100%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/vitalik-jumpterin",
+    "name": "Vibe Most Wanted #9",
+    "type": "Creature",
+    "manaCost": 9,
+    "attack": 8,
+    "health": 8,
+    "keywords": [
+      "DivineShield"
+    ],
+    "effects": [],
+    "rarity": "Mythic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Faa708ad3-e201-4235-80c8-34d3149ff200%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/vlad",
+    "name": "Vibe Most Wanted #11",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fe0ae9dbc-f4c4-4cea-c37f-a59499f2df00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/ye",
+    "name": "Vibe Most Wanted #13",
+    "type": "Creature",
+    "manaCost": 7,
+    "attack": 6,
+    "health": 7,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Legendary",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc151672d-142f-456d-6973-8dd4b0b20e00%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/zurkchad",
+    "name": "Vibe Most Wanted #13",
+    "type": "Creature",
+    "manaCost": 5,
+    "attack": 4,
+    "health": 5,
+    "keywords": [
+      "DivineShield"
+    ],
+    "effects": [],
+    "rarity": "Epic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F1c55bba4-f47b-4d3c-16ee-d0e975a67f00%2Fpublic",
       "ticker": "$VIBEMOSTWA"
     }
   }

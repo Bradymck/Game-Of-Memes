@@ -21,7 +21,7 @@
     ],
     "rarity": "Common",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F6315092a-aa5f-4f7f-3136-22e8c2a37400%2Fpublic",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F6fa74fe3-26a9-4dc1-254e-98fe103e2700%2Fpublic",
       "ticker": "$JBMOHIOCIT"
     }
   },
@@ -48,15 +48,15 @@
     ],
     "rarity": "Epic",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F63365385-5e70-4171-ce33-b15b72718200%2Fpublic",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb4ec0beb-597c-4ff6-c4cf-3dc482f74500%2Fpublic",
       "ticker": "$JBMOHIOCIT"
     }
   },
   {
-    "id": "jbm-ohio-city/rare-generic",
-    "name": "JBM: Ohio City (Rare)",
+    "id": "jbm-ohio-city/legendary-generic",
+    "name": "JBM: Ohio City (Legendary)",
     "type": "Spell",
-    "manaCost": 2,
+    "manaCost": 6,
     "keywords": [],
     "effects": [
       {
@@ -64,11 +64,78 @@
           "kind": "battlecry"
         },
         "effect": {
-          "kind": "buff",
+          "kind": "destroy",
           "selector": {
             "kind": "chosen"
+          }
+        }
+      }
+    ],
+    "rarity": "Legendary",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F3c0604af-7ba7-48b1-094c-3a668a841f00%2Fpublic",
+      "ticker": "$JBMOHIOCIT"
+    }
+  },
+  {
+    "id": "jbm-ohio-city/mythic-generic",
+    "name": "JBM: Ohio City (Mythic)",
+    "type": "Artifact",
+    "manaCost": 9,
+    "durability": 6,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "aura"
+        },
+        "effect": {
+          "kind": "buff",
+          "selector": {
+            "kind": "allMinions",
+            "side": "self"
           },
-          "attack": 1,
+          "attack": 2,
+          "health": 2
+        }
+      },
+      {
+        "trigger": {
+          "kind": "turnStart",
+          "side": "self"
+        },
+        "effect": {
+          "kind": "draw",
+          "side": "self",
+          "amount": 1
+        }
+      }
+    ],
+    "rarity": "Mythic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0c218208-0567-4d09-0b64-12ab852af200%2Fpublic",
+      "ticker": "$JBMOHIOCIT"
+    }
+  },
+  {
+    "id": "jbm-ohio-city/rare-generic",
+    "name": "JBM: Ohio City (Rare)",
+    "type": "Artifact",
+    "manaCost": 3,
+    "durability": 3,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "aura"
+        },
+        "effect": {
+          "kind": "buff",
+          "selector": {
+            "kind": "allMinions",
+            "side": "self"
+          },
+          "attack": 0,
           "health": 1
         }
       }

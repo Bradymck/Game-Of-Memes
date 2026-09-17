@@ -21,16 +21,68 @@
     ],
     "rarity": "Common",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F36a93421-c3cd-45c2-464c-f27b0e64e700%2Fpublic",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fe4d83385-b8de-4178-7d55-3b742e83af00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
       "ticker": "$ROTTENRICH"
     }
   },
   {
     "id": "rotten-riches/epic-generic",
     "name": "Rotten Riches (Epic)",
+    "type": "Spell",
+    "manaCost": 4,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "dealDamage",
+          "selector": {
+            "kind": "allMinions",
+            "side": "opponent"
+          },
+          "amount": 2
+        }
+      }
+    ],
+    "rarity": "Epic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fba7c8e00-ddc6-4361-4045-39c765609d00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "ticker": "$ROTTENRICH"
+    }
+  },
+  {
+    "id": "rotten-riches/legendary-generic",
+    "name": "Rotten Riches (Legendary)",
+    "type": "Spell",
+    "manaCost": 6,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "destroy",
+          "selector": {
+            "kind": "chosen"
+          }
+        }
+      }
+    ],
+    "rarity": "Legendary",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff54c13a1-27cc-4fe1-4df9-904eecac7300%2Fpublic",
+      "ticker": "$ROTTENRICH"
+    }
+  },
+  {
+    "id": "rotten-riches/rare-generic",
+    "name": "Rotten Riches (Rare)",
     "type": "Artifact",
-    "manaCost": 5,
-    "durability": 4,
+    "manaCost": 3,
+    "durability": 3,
     "keywords": [],
     "effects": [
       {
@@ -43,41 +95,99 @@
             "kind": "allMinions",
             "side": "self"
           },
-          "attack": 1,
-          "health": 1
-        }
-      }
-    ],
-    "rarity": "Epic",
-    "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fbb0966b8-5707-4d11-644b-431182ce6b00%2Fpublic",
-      "ticker": "$ROTTENRICH"
-    }
-  },
-  {
-    "id": "rotten-riches/rare-generic",
-    "name": "Rotten Riches (Rare)",
-    "type": "Spell",
-    "manaCost": 2,
-    "keywords": [],
-    "effects": [
-      {
-        "trigger": {
-          "kind": "battlecry"
-        },
-        "effect": {
-          "kind": "buff",
-          "selector": {
-            "kind": "chosen"
-          },
-          "attack": 1,
+          "attack": 0,
           "health": 1
         }
       }
     ],
     "rarity": "Rare",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc46da4dd-9967-4da8-6e67-939eca57f700%2Fpublic",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ffb07e8d2-93d7-47ce-1300-89083550d100%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "ticker": "$ROTTENRICH"
+    }
+  },
+  {
+    "id": "rotten-riches/rotten-riches",
+    "name": "Rotten Riches #1",
+    "type": "Creature",
+    "manaCost": 7,
+    "attack": 6,
+    "health": 7,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Legendary",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F91201832-2b63-4288-a487-2b1109b94700%2Fpublic",
+      "ticker": "$ROTTENRICH"
+    }
+  },
+  {
+    "id": "rotten-riches/rotten-riches-692ec2f3e7e9a371de2a8c3a",
+    "name": "Rotten Riches #2",
+    "type": "Creature",
+    "manaCost": 7,
+    "attack": 6,
+    "health": 7,
+    "keywords": [
+      "Windfury"
+    ],
+    "effects": [],
+    "rarity": "Legendary",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fcb625d51-c112-4b10-0bc9-a16340fb2800%2Fpublic",
+      "ticker": "$ROTTENRICH"
+    }
+  },
+  {
+    "id": "rotten-riches/rotten-riches-692ec2f3e7e9a371de2a8c3c",
+    "name": "Rotten Riches #3",
+    "type": "Creature",
+    "manaCost": 7,
+    "attack": 6,
+    "health": 7,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Legendary",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F64c9cf53-98b0-4e5b-c4d8-5757431eef00%2Fpublic",
+      "ticker": "$ROTTENRICH"
+    }
+  },
+  {
+    "id": "rotten-riches/rotten-riches-692ec2f3e7e9a371de2a8c3e",
+    "name": "Rotten Riches #4",
+    "type": "Creature",
+    "manaCost": 7,
+    "attack": 6,
+    "health": 7,
+    "keywords": [
+      "DivineShield"
+    ],
+    "effects": [],
+    "rarity": "Legendary",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa859d66f-b4f6-4ba6-10cd-006e5f103700%2Fpublic",
+      "ticker": "$ROTTENRICH"
+    }
+  },
+  {
+    "id": "rotten-riches/rotten-riches-692ec2f3e7e9a371de2a8c40",
+    "name": "Rotten Riches #5",
+    "type": "Creature",
+    "manaCost": 7,
+    "attack": 6,
+    "health": 7,
+    "keywords": [
+      "DivineShield"
+    ],
+    "effects": [],
+    "rarity": "Legendary",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0c0e2942-7332-41ee-be6c-3cf9fa456c00%2Fpublic",
       "ticker": "$ROTTENRICH"
     }
   }

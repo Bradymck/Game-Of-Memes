@@ -5,879 +5,134 @@
   "source": "live",
   "samples": [
     {
-      "tokenId": "1",
+      "id": "69065cd5cc70d02497a8f951",
       "name": "UNALIKE FACES #1",
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0c73e8dd-5fc3-429b-5425-a54c24290400%2Fpublic",
-      "attributes": [
-        {
-          "trait_type": "Rarity",
-          "value": "Rare",
-          "display_type": "string"
-        },
-        {
-          "trait_type": "Randomness",
-          "value": 180586,
-          "display_type": "number"
-        },
-        {
-          "trait_type": "Status",
-          "value": "Burned"
-        },
-        {
-          "trait_type": "Wear",
-          "value": "Lightly Played"
-        },
-        {
-          "trait_type": "Wear Value",
-          "value": 0.2886418326,
-          "display_type": "number",
-          "max_value": 1
-        },
-        {
-          "trait_type": "Foil",
-          "value": "None"
-        }
-      ]
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F1100d14c-6713-4d28-3a3d-292a5c5d1e00%2Fpublic",
+      "rarity": "Mythic",
+      "tokenRange": {
+        "start": 0,
+        "end": 99,
+        "count": 100
+      },
+      "traits": []
     },
     {
-      "tokenId": "19",
-      "name": "UNALIKE FACES #19",
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd6337de6-b3e8-4e05-badd-6d81ad2b6400%2Fpublic",
-      "attributes": [
-        {
-          "trait_type": "Rarity",
-          "value": "Common",
-          "display_type": "string"
-        },
-        {
-          "trait_type": "Randomness",
-          "value": 482449,
-          "display_type": "number"
-        },
-        {
-          "trait_type": "Status",
-          "value": "Burned"
-        },
-        {
-          "trait_type": "Wear",
-          "value": "Heavily Played"
-        },
-        {
-          "trait_type": "Wear Value",
-          "value": 0.9860585011,
-          "display_type": "number",
-          "max_value": 1
-        },
-        {
-          "trait_type": "Foil",
-          "value": "None"
-        }
-      ]
+      "id": "69065cd5cc70d02497a8f952",
+      "name": "UNALIKE FACES #2",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F8c54e8d3-5a77-47a5-204d-26d58d28bf00%2Fpublic",
+      "rarity": "Mythic",
+      "tokenRange": {
+        "start": 100,
+        "end": 199,
+        "count": 100
+      },
+      "traits": []
     },
     {
-      "tokenId": "30",
-      "name": "UNALIKE FACES #30",
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff8c70f07-719b-452a-dd26-1f442bf04000%2Fpublic",
-      "attributes": [
-        {
-          "trait_type": "Rarity",
-          "value": "Common",
-          "display_type": "string"
-        },
-        {
-          "trait_type": "Randomness",
-          "value": 783577,
-          "display_type": "number"
-        },
-        {
-          "trait_type": "Status",
-          "value": "Burned"
-        },
-        {
-          "trait_type": "Wear",
-          "value": "Heavily Played"
-        },
-        {
-          "trait_type": "Wear Value",
-          "value": 0.9441449405,
-          "display_type": "number",
-          "max_value": 1
-        },
-        {
-          "trait_type": "Foil",
-          "value": "None"
-        }
-      ]
+      "id": "69065cd5cc70d02497a8f953",
+      "name": "UNALIKE FACES #2",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fce148609-d73b-4a1a-eeaa-9b3a33e3d900%2Fpublic",
+      "rarity": "Legendary",
+      "tokenRange": {
+        "start": 200,
+        "end": 2449,
+        "count": 2250
+      },
+      "traits": []
     },
     {
-      "tokenId": "31",
-      "name": "UNALIKE FACES #31",
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff8c70f07-719b-452a-dd26-1f442bf04000%2Fpublic",
-      "attributes": [
-        {
-          "trait_type": "Rarity",
-          "value": "Common",
-          "display_type": "string"
-        },
-        {
-          "trait_type": "Randomness",
-          "value": 612274,
-          "display_type": "number"
-        },
-        {
-          "trait_type": "Status",
-          "value": "Burned"
-        },
-        {
-          "trait_type": "Wear",
-          "value": "Moderately Played"
-        },
-        {
-          "trait_type": "Wear Value",
-          "value": 0.5613981743,
-          "display_type": "number",
-          "max_value": 1
-        },
-        {
-          "trait_type": "Foil",
-          "value": "None"
-        }
-      ]
+      "id": "69065cd5cc70d02497a8f954",
+      "name": "UNALIKE FACES #1",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd40c91d5-f96a-46ac-6894-fbc094fc0700%2Fpublic",
+      "rarity": "Legendary",
+      "tokenRange": {
+        "start": 2450,
+        "end": 4699,
+        "count": 2250
+      },
+      "traits": []
     },
     {
-      "tokenId": "32",
-      "name": "UNALIKE FACES #32",
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff8c70f07-719b-452a-dd26-1f442bf04000%2Fpublic",
-      "attributes": [
-        {
-          "trait_type": "Rarity",
-          "value": "Common",
-          "display_type": "string"
-        },
-        {
-          "trait_type": "Randomness",
-          "value": 615331,
-          "display_type": "number"
-        },
-        {
-          "trait_type": "Status",
-          "value": "Burned"
-        },
-        {
-          "trait_type": "Wear",
-          "value": "Heavily Played"
-        },
-        {
-          "trait_type": "Wear Value",
-          "value": 0.9590856564,
-          "display_type": "number",
-          "max_value": 1
-        },
-        {
-          "trait_type": "Foil",
-          "value": "None"
-        }
-      ]
+      "id": "69065cd5cc70d02497a8f955",
+      "name": "UNALIKE FACES #3",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd155cfbf-9356-4e88-1755-0b99d8b13100%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 4700,
+        "end": 49699,
+        "count": 45000
+      },
+      "traits": []
     },
     {
-      "tokenId": "33",
-      "name": "UNALIKE FACES #33",
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff8c70f07-719b-452a-dd26-1f442bf04000%2Fpublic",
-      "attributes": [
-        {
-          "trait_type": "Rarity",
-          "value": "Common",
-          "display_type": "string"
-        },
-        {
-          "trait_type": "Randomness",
-          "value": 903400,
-          "display_type": "number"
-        },
-        {
-          "trait_type": "Status",
-          "value": "Burned"
-        },
-        {
-          "trait_type": "Wear",
-          "value": "Lightly Played"
-        },
-        {
-          "trait_type": "Wear Value",
-          "value": 0.4384027609,
-          "display_type": "number",
-          "max_value": 1
-        },
-        {
-          "trait_type": "Foil",
-          "value": "None"
-        }
-      ]
+      "id": "69065cd5cc70d02497a8f956",
+      "name": "UNALIKE FACES #3",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F48faf230-69dd-4d05-c271-00adfaf64800%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 49700,
+        "end": 94699,
+        "count": 45000
+      },
+      "traits": []
     },
     {
-      "tokenId": "34",
-      "name": "UNALIKE FACES #34",
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff8c70f07-719b-452a-dd26-1f442bf04000%2Fpublic",
-      "attributes": [
-        {
-          "trait_type": "Rarity",
-          "value": "Common",
-          "display_type": "string"
-        },
-        {
-          "trait_type": "Randomness",
-          "value": 864856,
-          "display_type": "number"
-        },
-        {
-          "trait_type": "Status",
-          "value": "Rarity Assigned"
-        },
-        {
-          "trait_type": "Wear",
-          "value": "Moderately Played"
-        },
-        {
-          "trait_type": "Wear Value",
-          "value": 0.5955740547,
-          "display_type": "number",
-          "max_value": 1
-        },
-        {
-          "trait_type": "Foil",
-          "value": "Standard"
-        }
-      ]
+      "id": "69065cd5cc70d02497a8f957",
+      "name": "UNALIKE FACES #1",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F75a59f97-0ad5-49fc-0f1a-baa130fe2500%2Fpublic",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 94700,
+        "end": 214699,
+        "count": 120000
+      },
+      "traits": []
     },
     {
-      "tokenId": "35",
-      "name": "UNALIKE FACES #35",
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F48faf230-69dd-4d05-c271-00adfaf64800%2Fpublic",
-      "attributes": [
-        {
-          "trait_type": "Rarity",
-          "value": "Epic",
-          "display_type": "string"
-        },
-        {
-          "trait_type": "Randomness",
-          "value": 49869,
-          "display_type": "number"
-        },
-        {
-          "trait_type": "Status",
-          "value": "Burned"
-        },
-        {
-          "trait_type": "Wear",
-          "value": "Heavily Played"
-        },
-        {
-          "trait_type": "Wear Value",
-          "value": 0.9226722177,
-          "display_type": "number",
-          "max_value": 1
-        },
-        {
-          "trait_type": "Foil",
-          "value": "None"
-        }
-      ]
+      "id": "69065cd5cc70d02497a8f958",
+      "name": "UNALIKE FACES #4",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0c73e8dd-5fc3-429b-5425-a54c24290400%2Fpublic",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 214700,
+        "end": 334699,
+        "count": 120000
+      },
+      "traits": []
     },
     {
-      "tokenId": "36",
-      "name": "UNALIKE FACES #36",
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff8c70f07-719b-452a-dd26-1f442bf04000%2Fpublic",
-      "attributes": [
-        {
-          "trait_type": "Rarity",
-          "value": "Common",
-          "display_type": "string"
-        },
-        {
-          "trait_type": "Randomness",
-          "value": 622212,
-          "display_type": "number"
-        },
-        {
-          "trait_type": "Status",
-          "value": "Burned"
-        },
-        {
-          "trait_type": "Wear",
-          "value": "Heavily Played"
-        },
-        {
-          "trait_type": "Wear Value",
-          "value": 0.8145775784,
-          "display_type": "number",
-          "max_value": 1
-        },
-        {
-          "trait_type": "Foil",
-          "value": "None"
-        }
-      ]
+      "id": "69065cd5cc70d02497a8f959",
+      "name": "UNALIKE FACES #1",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F54444ada-4163-473e-d621-9dca20626500%2Fpublic",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 334700,
+        "end": 667349,
+        "count": 332650
+      },
+      "traits": []
     },
     {
-      "tokenId": "37",
-      "name": "UNALIKE FACES #37",
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff8c70f07-719b-452a-dd26-1f442bf04000%2Fpublic",
-      "attributes": [
-        {
-          "trait_type": "Rarity",
-          "value": "Common",
-          "display_type": "string"
-        },
-        {
-          "trait_type": "Randomness",
-          "value": 478116,
-          "display_type": "number"
-        },
-        {
-          "trait_type": "Status",
-          "value": "Burned"
-        },
-        {
-          "trait_type": "Wear",
-          "value": "Lightly Played"
-        },
-        {
-          "trait_type": "Wear Value",
-          "value": 0.3839190757,
-          "display_type": "number",
-          "max_value": 1
-        },
-        {
-          "trait_type": "Foil",
-          "value": "None"
-        }
-      ]
-    },
-    {
-      "tokenId": "38",
-      "name": "UNALIKE FACES #38",
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff8c70f07-719b-452a-dd26-1f442bf04000%2Fpublic",
-      "attributes": [
-        {
-          "trait_type": "Rarity",
-          "value": "Common",
-          "display_type": "string"
-        },
-        {
-          "trait_type": "Randomness",
-          "value": 448297,
-          "display_type": "number"
-        },
-        {
-          "trait_type": "Status",
-          "value": "Burned"
-        },
-        {
-          "trait_type": "Wear",
-          "value": "Mint"
-        },
-        {
-          "trait_type": "Wear Value",
-          "value": 0.1450562265,
-          "display_type": "number",
-          "max_value": 1
-        },
-        {
-          "trait_type": "Foil",
-          "value": "None"
-        }
-      ]
-    },
-    {
-      "tokenId": "39",
-      "name": "UNALIKE FACES #39",
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F48faf230-69dd-4d05-c271-00adfaf64800%2Fpublic",
-      "attributes": [
-        {
-          "trait_type": "Rarity",
-          "value": "Epic",
-          "display_type": "string"
-        },
-        {
-          "trait_type": "Randomness",
-          "value": 51846,
-          "display_type": "number"
-        },
-        {
-          "trait_type": "Status",
-          "value": "Burned"
-        },
-        {
-          "trait_type": "Wear",
-          "value": "Moderately Played"
-        },
-        {
-          "trait_type": "Wear Value",
-          "value": 0.5582626239,
-          "display_type": "number",
-          "max_value": 1
-        },
-        {
-          "trait_type": "Foil",
-          "value": "None"
-        }
-      ]
-    },
-    {
-      "tokenId": "40",
-      "name": "UNALIKE FACES #40",
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff8c70f07-719b-452a-dd26-1f442bf04000%2Fpublic",
-      "attributes": [
-        {
-          "trait_type": "Rarity",
-          "value": "Common",
-          "display_type": "string"
-        },
-        {
-          "trait_type": "Randomness",
-          "value": 993923,
-          "display_type": "number"
-        },
-        {
-          "trait_type": "Status",
-          "value": "Burned"
-        },
-        {
-          "trait_type": "Wear",
-          "value": "Heavily Played"
-        },
-        {
-          "trait_type": "Wear Value",
-          "value": 0.9741238303,
-          "display_type": "number",
-          "max_value": 1
-        },
-        {
-          "trait_type": "Foil",
-          "value": "None"
-        }
-      ]
-    },
-    {
-      "tokenId": "41",
-      "name": "UNALIKE FACES #41",
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff8c70f07-719b-452a-dd26-1f442bf04000%2Fpublic",
-      "attributes": [
-        {
-          "trait_type": "Rarity",
-          "value": "Common",
-          "display_type": "string"
-        },
-        {
-          "trait_type": "Randomness",
-          "value": 500181,
-          "display_type": "number"
-        },
-        {
-          "trait_type": "Status",
-          "value": "Burned"
-        },
-        {
-          "trait_type": "Wear",
-          "value": "Mint"
-        },
-        {
-          "trait_type": "Wear Value",
-          "value": 0.1321998405,
-          "display_type": "number",
-          "max_value": 1
-        },
-        {
-          "trait_type": "Foil",
-          "value": "None"
-        }
-      ]
-    },
-    {
-      "tokenId": "87",
-      "name": "UNALIKE FACES #87",
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F48faf230-69dd-4d05-c271-00adfaf64800%2Fpublic",
-      "attributes": [
-        {
-          "trait_type": "Rarity",
-          "value": "Epic",
-          "display_type": "string"
-        },
-        {
-          "trait_type": "Randomness",
-          "value": 26806,
-          "display_type": "number"
-        },
-        {
-          "trait_type": "Status",
-          "value": "Burned"
-        },
-        {
-          "trait_type": "Wear",
-          "value": "Heavily Played"
-        },
-        {
-          "trait_type": "Wear Value",
-          "value": 0.9806580016,
-          "display_type": "number",
-          "max_value": 1
-        },
-        {
-          "trait_type": "Foil",
-          "value": "Prize"
-        }
-      ]
-    },
-    {
-      "tokenId": "95",
-      "name": "UNALIKE FACES #95",
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd6337de6-b3e8-4e05-badd-6d81ad2b6400%2Fpublic",
-      "attributes": [
-        {
-          "trait_type": "Rarity",
-          "value": "Common",
-          "display_type": "string"
-        },
-        {
-          "trait_type": "Randomness",
-          "value": 558177,
-          "display_type": "number"
-        },
-        {
-          "trait_type": "Status",
-          "value": "Burned"
-        },
-        {
-          "trait_type": "Wear",
-          "value": "Pristine"
-        },
-        {
-          "trait_type": "Wear Value",
-          "value": 0.0485504517,
-          "display_type": "number",
-          "max_value": 1
-        },
-        {
-          "trait_type": "Foil",
-          "value": "None"
-        }
-      ]
-    },
-    {
-      "tokenId": "105",
-      "name": "UNALIKE FACES #105",
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff8c70f07-719b-452a-dd26-1f442bf04000%2Fpublic",
-      "attributes": [
-        {
-          "trait_type": "Rarity",
-          "value": "Common",
-          "display_type": "string"
-        },
-        {
-          "trait_type": "Randomness",
-          "value": 515442,
-          "display_type": "number"
-        },
-        {
-          "trait_type": "Status",
-          "value": "Rarity Assigned"
-        },
-        {
-          "trait_type": "Wear",
-          "value": "Lightly Played"
-        },
-        {
-          "trait_type": "Wear Value",
-          "value": 0.4098210039,
-          "display_type": "number",
-          "max_value": 1
-        },
-        {
-          "trait_type": "Foil",
-          "value": "None"
-        }
-      ]
-    },
-    {
-      "tokenId": "106",
-      "name": "UNALIKE FACES #106",
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff8c70f07-719b-452a-dd26-1f442bf04000%2Fpublic",
-      "attributes": [
-        {
-          "trait_type": "Rarity",
-          "value": "Common",
-          "display_type": "string"
-        },
-        {
-          "trait_type": "Randomness",
-          "value": 893875,
-          "display_type": "number"
-        },
-        {
-          "trait_type": "Status",
-          "value": "Rarity Assigned"
-        },
-        {
-          "trait_type": "Wear",
-          "value": "Pristine"
-        },
-        {
-          "trait_type": "Wear Value",
-          "value": 0.0181439733,
-          "display_type": "number",
-          "max_value": 1
-        },
-        {
-          "trait_type": "Foil",
-          "value": "None"
-        }
-      ]
-    },
-    {
-      "tokenId": "107",
-      "name": "UNALIKE FACES #107",
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff8c70f07-719b-452a-dd26-1f442bf04000%2Fpublic",
-      "attributes": [
-        {
-          "trait_type": "Rarity",
-          "value": "Common",
-          "display_type": "string"
-        },
-        {
-          "trait_type": "Randomness",
-          "value": 553601,
-          "display_type": "number"
-        },
-        {
-          "trait_type": "Status",
-          "value": "Rarity Assigned"
-        },
-        {
-          "trait_type": "Wear",
-          "value": "Mint"
-        },
-        {
-          "trait_type": "Wear Value",
-          "value": 0.1713420161,
-          "display_type": "number",
-          "max_value": 1
-        },
-        {
-          "trait_type": "Foil",
-          "value": "None"
-        }
-      ]
-    },
-    {
-      "tokenId": "108",
-      "name": "UNALIKE FACES #108",
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff8c70f07-719b-452a-dd26-1f442bf04000%2Fpublic",
-      "attributes": [
-        {
-          "trait_type": "Rarity",
-          "value": "Common",
-          "display_type": "string"
-        },
-        {
-          "trait_type": "Randomness",
-          "value": 779541,
-          "display_type": "number"
-        },
-        {
-          "trait_type": "Status",
-          "value": "Rarity Assigned"
-        },
-        {
-          "trait_type": "Wear",
-          "value": "Heavily Played"
-        },
-        {
-          "trait_type": "Wear Value",
-          "value": 0.9320648625,
-          "display_type": "number",
-          "max_value": 1
-        },
-        {
-          "trait_type": "Foil",
-          "value": "None"
-        }
-      ]
-    },
-    {
-      "tokenId": "109",
-      "name": "UNALIKE FACES #109",
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff8c70f07-719b-452a-dd26-1f442bf04000%2Fpublic",
-      "attributes": [
-        {
-          "trait_type": "Rarity",
-          "value": "Common",
-          "display_type": "string"
-        },
-        {
-          "trait_type": "Randomness",
-          "value": 494809,
-          "display_type": "number"
-        },
-        {
-          "trait_type": "Status",
-          "value": "Rarity Assigned"
-        },
-        {
-          "trait_type": "Wear",
-          "value": "Mint"
-        },
-        {
-          "trait_type": "Wear Value",
-          "value": 0.1980170818,
-          "display_type": "number",
-          "max_value": 1
-        },
-        {
-          "trait_type": "Foil",
-          "value": "None"
-        }
-      ]
-    },
-    {
-      "tokenId": "110",
-      "name": "UNALIKE FACES #110",
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0c73e8dd-5fc3-429b-5425-a54c24290400%2Fpublic",
-      "attributes": [
-        {
-          "trait_type": "Rarity",
-          "value": "Rare",
-          "display_type": "string"
-        },
-        {
-          "trait_type": "Randomness",
-          "value": 246089,
-          "display_type": "number"
-        },
-        {
-          "trait_type": "Status",
-          "value": "Rarity Assigned"
-        },
-        {
-          "trait_type": "Wear",
-          "value": "Heavily Played"
-        },
-        {
-          "trait_type": "Wear Value",
-          "value": 0.7664864198,
-          "display_type": "number",
-          "max_value": 1
-        },
-        {
-          "trait_type": "Foil",
-          "value": "None"
-        }
-      ]
-    },
-    {
-      "tokenId": "111",
-      "name": "UNALIKE FACES #111",
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd155cfbf-9356-4e88-1755-0b99d8b13100%2Fpublic",
-      "attributes": [
-        {
-          "trait_type": "Rarity",
-          "value": "Epic",
-          "display_type": "string"
-        },
-        {
-          "trait_type": "Randomness",
-          "value": 40060,
-          "display_type": "number"
-        },
-        {
-          "trait_type": "Status",
-          "value": "Rarity Assigned"
-        },
-        {
-          "trait_type": "Wear",
-          "value": "Heavily Played"
-        },
-        {
-          "trait_type": "Wear Value",
-          "value": 0.8548613264,
-          "display_type": "number",
-          "max_value": 1
-        },
-        {
-          "trait_type": "Foil",
-          "value": "None"
-        }
-      ]
-    },
-    {
-      "tokenId": "112",
-      "name": "UNALIKE FACES #112",
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0c73e8dd-5fc3-429b-5425-a54c24290400%2Fpublic",
-      "attributes": [
-        {
-          "trait_type": "Rarity",
-          "value": "Rare",
-          "display_type": "string"
-        },
-        {
-          "trait_type": "Randomness",
-          "value": 241752,
-          "display_type": "number"
-        },
-        {
-          "trait_type": "Status",
-          "value": "Rarity Assigned"
-        },
-        {
-          "trait_type": "Wear",
-          "value": "Mint"
-        },
-        {
-          "trait_type": "Wear Value",
-          "value": 0.1435575485,
-          "display_type": "number",
-          "max_value": 1
-        },
-        {
-          "trait_type": "Foil",
-          "value": "None"
-        }
-      ]
-    },
-    {
-      "tokenId": "113",
-      "name": "UNALIKE FACES #113",
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff8c70f07-719b-452a-dd26-1f442bf04000%2Fpublic",
-      "attributes": [
-        {
-          "trait_type": "Rarity",
-          "value": "Common",
-          "display_type": "string"
-        },
-        {
-          "trait_type": "Randomness",
-          "value": 414983,
-          "display_type": "number"
-        },
-        {
-          "trait_type": "Status",
-          "value": "Rarity Assigned"
-        },
-        {
-          "trait_type": "Wear",
-          "value": "Moderately Played"
-        },
-        {
-          "trait_type": "Wear Value",
-          "value": 0.6559907117,
-          "display_type": "number",
-          "max_value": 1
-        },
-        {
-          "trait_type": "Foil",
-          "value": "None"
-        }
-      ]
+      "id": "69065cd5cc70d02497a8f95a",
+      "name": "UNALIKE FACES #1",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff8c70f07-719b-452a-dd26-1f442bf04000%2Fpublic",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 667350,
+        "end": 999999,
+        "count": 332650
+      },
+      "traits": []
     }
   ]
 }
