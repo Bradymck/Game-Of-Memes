@@ -238,19 +238,69 @@ export function parseCardInstance(data: unknown): CardInstance {
  * `tsc` — verified by temporarily removing one locally and confirming the
  * build breaks, then restoring it.
  *
- * `Exactly<A, B>` wraps both sides in a one-tuple (`[A] extends [B]`)
- * specifically to prevent TypeScript's conditional-type distribution over
- * union types — without it, `Exactly<Rarity, X>` would distribute into
- * `Exactly<"Common", X> | Exactly<"Rare", X> | ...` per union member
- * instead of comparing the two FULL unions against each other, silently
- * defeating the whole point of this check for every union type here.
+ * `MutuallyExtends<A, B>` wraps both sides in a one-tuple (`[A] extends
+ * [B]`) specifically to prevent TypeScript's conditional-type distribution
+ * over union types — without it, `MutuallyExtends<Rarity, X>` would
+ * distribute into `MutuallyExtends<"Common", X> | MutuallyExtends<"Rare",
+ * X> | ...` per union member instead of comparing the two FULL unions
+ * against each other, silently defeating the whole point of this check
+ * for every union type here.
+ *
+ * Mutual `extends` alone is NOT enough for an object type, though: TS
+ * structural assignability never does excess-property checking outside a
+ * fresh object literal, and a missing OPTIONAL member is never itself an
+ * assignability failure in either direction — so a schema silently
+ * widened with a stray `foo?: string` nobody asked for (or a real engine
+ * field it forgot to add) is still "mutually extends" its target in both
+ * directions, and `MutuallyExtends` alone reports `true`. `Exactly<A, B>`
+ * below closes that gap by additionally requiring the SAME mutual check
+ * to hold on `Required<A>`/`Required<B>`: `Required<>` turns every
+ * optional member into a required one, so a member present on only one
+ * side now fails assignability on whichever side is missing it. `Required
+ * <>` is the identity function on every union-of-primitives type already
+ * checked below (`Rarity`, `Keyword`, `CardType`, ...), so this adds no
+ * new failure mode there — it only starts to matter for the object types
+ * further down (`CardEffectBinding`, `CardDefinition`). Verified by
+ * temporarily adding an optional property to `CardDefinitionSchema`
+ * locally and confirming `tsc` now breaks (it silently didn't before this
+ * change), then restoring it. See N4 in the phase 3 review.
  */
-type Exactly<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+type MutuallyExtends<A, B> = [A] extends [B]
+  ? [B] extends [A]
+    ? true
+    : false
+  : false;
+type Exactly<A, B> =
+  MutuallyExtends<A, B> extends true
+    ? MutuallyExtends<Required<A>, Required<B>>
+    : false;
 
 /** Assigning a `false` (or non-`true`) result to a `true`-typed const is a
  * compile error — that IS the assertion. Named per schema so a failure
  * points straight at which mirror drifted. */
 type AssertExact<T extends true> = T;
+
+/** Mirror image of `AssertExact` above, for a permanent compile-time
+ * regression test on `Exactly` ITSELF (N4 in the phase 3 review) rather
+ * than on any one schema: assigning `true` (or anything but `false`) to a
+ * `false`-typed const is the compile error. */
+type AssertNotExact<T extends false> = T;
+
+/**
+ * `Exactly` regressing back to plain mutual `extends` (dropping the
+ * `Required<>` layer above) makes THIS fail to compile again — under that
+ * old definition, `{a: string}` and `{a: string; b?: string}` are mutually
+ * assignable (a missing OPTIONAL member is never an assignability failure
+ * either direction), so `Exactly` would report `true` for two object types
+ * that are visibly not the same shape, and `true` isn't assignable to
+ * this `false`-typed const. This is the exact class of bug the schemas
+ * below actually being unioned with `metadata`/other nested objects could
+ * otherwise hide silently. Verified locally: reverting `Exactly` to just
+ * `MutuallyExtends` makes this one line fail `tsc` on its own, with every
+ * other assertion in this file still green.
+ */
+type _ExactlyCatchesAnObjectSchemaWidenedWithAnOptionalProperty =
+  AssertNotExact<Exactly<{ a: string }, { a: string; b?: string }>>;
 
 type _RaritySchemaIsExact = AssertExact<
   Exactly<Rarity, z.infer<typeof RaritySchema>>
