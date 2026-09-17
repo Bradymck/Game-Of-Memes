@@ -4,6 +4,8 @@ import { buildCandidates } from "@gom/ai";
 import {
   canAttackInstance,
   canPlayInstance,
+  handCardActivationOutcome,
+  heroClickOutcome,
   isLegalTarget,
   legalTargetsFor,
   targetsEqual,
@@ -262,5 +264,69 @@ describe("canAttackInstance", () => {
       },
     });
     expect(canAttackInstance(buildCandidates(view), "sick")).toBe(false);
+  });
+});
+
+// N3 (phase 3 review): `game-board.tsx`'s `handleActivateHandCard` and
+// `handleHeroClick` used to `return` silently on these exact conditions,
+// with no feedback the click even registered. These two decisions moved
+// here (as pure, `PrivyProvider`-free functions `game-board.tsx` now just
+// calls and toasts) specifically so the fix is testable at all — that
+// component can't be rendered in a unit test (see `rejectionToast.ts`'s
+// doc comment).
+describe("handCardActivationOutcome", () => {
+  it("is ok for an instance with a legal PlayCard command", () => {
+    const legal = buildCandidates(makeView());
+    expect(handCardActivationOutcome(legal, "targeted-spell")).toEqual({
+      kind: "ok",
+    });
+  });
+
+  it("is a rejection, not a silent no-op, for an instance with no legal PlayCard command", () => {
+    const legal = buildCandidates(makeView());
+    const outcome = handCardActivationOutcome(legal, "not-in-hand");
+    expect(outcome.kind).toBe("rejected");
+    if (outcome.kind === "rejected") {
+      expect(outcome.code).toBe("NOT_PLAYABLE");
+      expect(outcome.message.length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("heroClickOutcome", () => {
+  it("is idle (not a rejection) when nothing is being targeted", () => {
+    const legal = buildCandidates(makeView());
+    expect(
+      heroClickOutcome(legal, null, { kind: "hero", playerId: "ai" }),
+    ).toEqual({ kind: "idle" });
+  });
+
+  it("is legal, carrying the targeting state, for a legal attack target", () => {
+    const legal = buildCandidates(makeView());
+    const state = {
+      kind: "attack" as const,
+      attackerInstanceId: "self-attacker",
+    };
+    expect(
+      heroClickOutcome(legal, state, { kind: "hero", playerId: "ai" }),
+    ).toEqual({ kind: "legal", targeting: state });
+  });
+
+  it("is a rejection, not a silent no-op, for an illegal target while targeting is active", () => {
+    const legal = buildCandidates(makeView());
+    const state = {
+      kind: "attack" as const,
+      attackerInstanceId: "self-attacker",
+    };
+    // Attacking never legally targets your OWN hero.
+    const outcome = heroClickOutcome(legal, state, {
+      kind: "hero",
+      playerId: "human",
+    });
+    expect(outcome.kind).toBe("rejected");
+    if (outcome.kind === "rejected") {
+      expect(outcome.code).toBe("ILLEGAL_TARGET");
+      expect(outcome.message.length).toBeGreaterThan(0);
+    }
   });
 });

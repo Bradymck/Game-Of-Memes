@@ -97,3 +97,68 @@ export function canAttackInstance(
     (c) => c.type === "Attack" && c.attackerInstanceId === attackerInstanceId,
   );
 }
+
+/** A short, player-facing reason a click didn't do what it looked like it
+ * should — shaped to pass straight to `rejectionToast.ts`'s
+ * `showRejectionToast`. */
+export interface ClickRejection {
+  code: string;
+  message: string;
+}
+
+/**
+ * `game-board.tsx`'s `handleActivateHandCard` used to `return` silently
+ * when `canPlayInstance` said no — a stale/lagged-view click on a card
+ * that's no longer playable (mana just spent, board just filled, etc.)
+ * disappeared with no feedback at all. Centralizing the DECISION (not
+ * just the boolean) here, alongside `canPlayInstance` itself, is what
+ * fixes that: the caller always gets an explicit outcome to act on
+ * (toast it, or proceed) rather than a bare `boolean` it could keep
+ * silently discarding. See N3 in the phase 3 review.
+ */
+export type HandCardActivationOutcome =
+  { kind: "ok" } | ({ kind: "rejected" } & ClickRejection);
+
+export function handCardActivationOutcome(
+  legalCommands: Command[],
+  instanceId: string,
+): HandCardActivationOutcome {
+  if (canPlayInstance(legalCommands, instanceId)) return { kind: "ok" };
+  return {
+    kind: "rejected",
+    code: "NOT_PLAYABLE",
+    message: "That card can't be played right now.",
+  };
+}
+
+/**
+ * Same idea as `handCardActivationOutcome` above, for `game-board.tsx`'s
+ * `handleHeroClick`. Three outcomes, not two, because a hero click with NO
+ * targeting pending is genuinely inert (no command was ever attempted, so
+ * there's nothing to reject) — only a hero click WHILE a play/attack is
+ * pending, against a hero that isn't a legal target for it, is the actual
+ * silent-return bug this fixes. The `"legal"` branch carries the live
+ * `targeting` state back (narrowed non-null) so the caller can build the
+ * right command without re-deriving or asserting past `TargetingState`'s
+ * own `null` case again. See N3 in the phase 3 review.
+ */
+export type HeroClickOutcome =
+  | { kind: "idle" }
+  | { kind: "legal"; targeting: Exclude<TargetingState, null> }
+  | ({ kind: "rejected" } & ClickRejection);
+
+export function heroClickOutcome(
+  legalCommands: Command[],
+  targeting: TargetingState,
+  target: TargetRef,
+): HeroClickOutcome {
+  if (!targeting) return { kind: "idle" };
+  if (isLegalTarget(legalCommands, targeting, target)) {
+    return { kind: "legal", targeting };
+  }
+  return {
+    kind: "rejected",
+    code: "ILLEGAL_TARGET",
+    message: "That target isn't legal for this action.",
+  };
+}

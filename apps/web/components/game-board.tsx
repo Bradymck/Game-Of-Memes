@@ -22,6 +22,8 @@ import { useLocalMatch } from "@/lib/useLocalMatch";
 import {
   canAttackInstance,
   canPlayInstance,
+  handCardActivationOutcome,
+  heroClickOutcome,
   isLegalTarget as checkIsLegalTarget,
   type TargetingState,
 } from "@/lib/targeting";
@@ -151,7 +153,20 @@ export function GameBoard({
   }
 
   function handleActivateHandCard(instanceId: string) {
-    if (!canPlayInstance(legalCommands, instanceId)) return;
+    // Decision (including the rejection reason) lives in `targeting.ts`'s
+    // `handCardActivationOutcome` so it's testable without a `PrivyProvider`
+    // — this component itself can't be rendered in a unit test (see
+    // `rejectionToast.ts`'s doc comment). Refused HERE, client-side, same
+    // as `submitCommand`'s own rejection path — without this, a stale/
+    // lagged-view click on a card that's no longer playable (not enough
+    // mana this instant, board just filled up, etc.) silently did nothing,
+    // with no way for the player to tell the click even registered. See N3
+    // in the phase 3 review.
+    const outcome = handCardActivationOutcome(legalCommands, instanceId);
+    if (outcome.kind === "rejected") {
+      showRejectionToast(outcome);
+      return;
+    }
     const card = view?.self.hand.find((c) => c.instanceId === instanceId);
     if (!card) return;
     if (!card.requiresTarget) {
@@ -209,21 +224,33 @@ export function GameBoard({
   }
 
   function handleHeroClick(playerId: PlayerId) {
-    if (!targeting) return;
     const targetRef: TargetRef = { kind: "hero", playerId };
-    if (!isLegalTarget(targetRef)) return;
+    // Decision lives in `targeting.ts`'s `heroClickOutcome` for the same
+    // reason `handleActivateHandCard` above delegates to
+    // `handCardActivationOutcome` — testable without a `PrivyProvider`. A
+    // hero click WHILE targeting is active is an attempted command (hit
+    // this hero with the pending play/attack), not an idle click, so an
+    // illegal target gets the same real feedback `submitCommand`'s own
+    // rejections do, rather than silently doing nothing. An idle click
+    // (nothing pending) stays a true no-op — see N3 in the phase 3 review.
+    const outcome = heroClickOutcome(legalCommands, targeting, targetRef);
+    if (outcome.kind === "idle") return;
+    if (outcome.kind === "rejected") {
+      showRejectionToast(outcome);
+      return;
+    }
     submitCommand(
-      targeting.kind === "playCard"
+      outcome.targeting.kind === "playCard"
         ? {
             type: "PlayCard",
             playerId: HUMAN_PLAYER_ID,
-            instanceId: targeting.instanceId,
+            instanceId: outcome.targeting.instanceId,
             target: targetRef,
           }
         : {
             type: "Attack",
             playerId: HUMAN_PLAYER_ID,
-            attackerInstanceId: targeting.attackerInstanceId,
+            attackerInstanceId: outcome.targeting.attackerInstanceId,
             target: targetRef,
           },
     );
