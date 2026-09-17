@@ -1,8 +1,13 @@
-import type { MatchState, PlayerId } from "../types/state";
+import { resolveEffects } from "../effects/resolveQueue";
+import { collectPhaseTriggeredEffects } from "../effects/triggers";
+import { attacksForFreshTurn } from "../effects/keywords";
+import type { EngineContext } from "../types/cards";
 import type { MatchEvent } from "../types/events";
-import { updatePlayer } from "./zones";
+import type { MatchState, PlayerId } from "../types/state";
+import { drawOne } from "./draw";
+import { checkHeroDeaths, sweepDeaths } from "./deaths";
 import { getOpponentId } from "./predicates";
-import { checkHeroDeaths } from "./deaths";
+import { updatePlayer } from "./zones";
 
 function playerCount(state: MatchState): number {
   return Object.keys(state.players).length;
@@ -36,11 +41,7 @@ function refreshForTurnStart(
         board: player.zones.board.map((card) => ({
           ...card,
           canAttack: !card.frozen,
-          attacksRemaining: card.frozen
-            ? 0
-            : card.keywords.includes("Windfury")
-              ? 2
-              : 1,
+          attacksRemaining: attacksForFreshTurn(card),
         })),
       },
     };
@@ -67,134 +68,135 @@ function clearFrozenAtTurnEnd(
   }));
 }
 
+/** Engine-intrinsic Artifact upkeep: ticks the controller's equipped
+ * Artifact down by 1 durability at the end of their own turn. This is not a
+ * content-driven effect binding (no `Trigger` kind exists for it) — it's
+ * the same kind of built-in mechanic a weapon's per-attack durability loss
+ * would be. Destruction at 0 durability is handled by the death sweep the
+ * caller runs immediately after this, not here. */
+function tickArtifactDurability(
+  state: MatchState,
+  playerId: PlayerId,
+): MatchState {
+  const artifact = state.players[playerId]!.artifact;
+  if (!artifact || artifact.durabilityRemaining === null) return state;
+  return updatePlayer(state, playerId, (p) => ({
+    ...p,
+    artifact: {
+      ...artifact,
+      durabilityRemaining: artifact.durabilityRemaining! - 1,
+    },
+  }));
+}
+
 /** Transitions mulligan -> main and starts turn 1 for the already-decided
  * `activePlayerId` (coin flip happened in createMatch). No draw here —
  * matches the reference engine: the first player never draws beyond their
- * starting hand on turn 1. */
-export function beginMainPhase(state: MatchState): {
-  state: MatchState;
-  events: MatchEvent[];
-} {
-  const started = refreshForTurnStart(
+ * starting hand on turn 1. Turn-start triggers DO fire for turn 1, same as
+ * any other turn start. */
+export function beginMainPhase(
+  state: MatchState,
+  ctx: EngineContext,
+): { state: MatchState; events: MatchEvent[] } {
+  let nextState = refreshForTurnStart(
     { ...state, phase: "main" },
     state.activePlayerId,
   );
-  return {
-    state: started,
-    events: [
-      {
-        type: "TurnStarted",
-        playerId: started.activePlayerId,
-        turnNumber: started.turnNumber,
-      },
-    ],
-  };
-}
+  const events: MatchEvent[] = [
+    {
+      type: "TurnStarted",
+      playerId: nextState.activePlayerId,
+      turnNumber: nextState.turnNumber,
+    },
+  ];
 
-function drawOne(
-  state: MatchState,
-  playerId: PlayerId,
-): { state: MatchState; events: MatchEvent[] } {
-  const player = state.players[playerId]!;
-
-  if (player.zones.deck.length === 0) {
-    if (!state.ruleset.fatigueEnabled) {
-      return { state, events: [] };
-    }
-    const fatigueCounter = player.fatigueCounter + 1;
-    const nextState = updatePlayer(state, playerId, (p) => ({
-      ...p,
-      fatigueCounter,
-      heroHealth: p.heroHealth - fatigueCounter,
-    }));
-    return {
-      state: nextState,
-      events: [
-        {
-          type: "FatigueDamage",
-          playerId,
-          amount: fatigueCounter,
-          fatigueCounter,
-        },
-      ],
-    };
-  }
-
-  const card = player.zones.deck[0]!;
-  const rest = player.zones.deck.slice(1);
-
-  if (player.zones.hand.length >= state.ruleset.handCap) {
-    const nextState = updatePlayer(state, playerId, (p) => ({
-      ...p,
-      zones: {
-        ...p.zones,
-        deck: rest,
-        graveyard: [...p.zones.graveyard, card],
-      },
-    }));
-    return {
-      state: nextState,
-      events: [
-        {
-          type: "CardBurned",
-          playerId,
-          instanceId: card.instanceId,
-          definitionId: card.definitionId,
-        },
-      ],
-    };
-  }
-
-  const nextState = updatePlayer(state, playerId, (p) => ({
-    ...p,
-    zones: { ...p.zones, deck: rest, hand: [...p.zones.hand, card] },
-  }));
-  return {
-    state: nextState,
-    events: [
-      {
-        type: "CardDrawn",
-        playerId,
-        instanceId: card.instanceId,
-        definitionId: card.definitionId,
-      },
-    ],
-  };
-}
-
-/** EndTurn: clears the ending player's frozen minions, hands control to the
- * other player, refreshes them (mana/attacks), draws `drawPerTurn` cards
- * (fatigue/hand-cap aware), and checks for a fatigue-induced hero death. */
-export function endTurn(
-  state: MatchState,
-  playerId: PlayerId,
-): { state: MatchState; events: MatchEvent[] } {
-  const events: MatchEvent[] = [];
-  let nextState = clearFrozenAtTurnEnd(state, playerId);
-
-  const nextPlayerId = getOpponentId(nextState, playerId);
-  nextState = {
-    ...nextState,
-    activePlayerId: nextPlayerId,
-    turnNumber: nextState.turnNumber + 1,
-  };
-  nextState = refreshForTurnStart(nextState, nextPlayerId);
-  events.push({
-    type: "TurnStarted",
-    playerId: nextPlayerId,
-    turnNumber: nextState.turnNumber,
-  });
-
-  for (let i = 0; i < nextState.ruleset.drawPerTurn; i++) {
-    const drawResult = drawOne(nextState, nextPlayerId);
-    nextState = drawResult.state;
-    events.push(...drawResult.events);
-
-    const deathCheck = checkHeroDeaths(nextState);
-    nextState = deathCheck.state;
-    events.push(...deathCheck.events);
-    if (nextState.phase === "gameOver") break;
+  const startTriggers = collectPhaseTriggeredEffects(
+    nextState,
+    "turnStart",
+    nextState.activePlayerId,
+    ctx,
+  );
+  if (startTriggers.length > 0) {
+    const r = resolveEffects(nextState, startTriggers, ctx);
+    nextState = r.state;
+    events.push(...r.events);
   }
 
   return { state: nextState, events };
+}
+
+/**
+ * EndTurn: resolves the ending player's turnEnd triggers, ticks their
+ * Artifact's durability and sweeps for anything that dies from either,
+ * clears their frozen minions, hands control to the other player, refreshes
+ * them, resolves the new active player's turnStart triggers, then draws
+ * `drawPerTurn` cards (fatigue/hand-cap aware). Stops immediately (drains
+ * whatever hasn't run yet) the moment a hero dies at any step.
+ */
+export function endTurn(
+  state: MatchState,
+  playerId: PlayerId,
+  ctx: EngineContext,
+): { state: MatchState; events: MatchEvent[] } {
+  const events: MatchEvent[] = [];
+  let s = state;
+
+  const endTriggers = collectPhaseTriggeredEffects(s, "turnEnd", playerId, ctx);
+  if (endTriggers.length > 0) {
+    const r = resolveEffects(s, endTriggers, ctx);
+    s = r.state;
+    events.push(...r.events);
+    if (s.phase === "gameOver") return { state: s, events };
+  }
+
+  s = tickArtifactDurability(s, playerId);
+  const sweep = sweepDeaths(s, ctx);
+  s = sweep.state;
+  events.push(...sweep.events);
+  if (sweep.triggered.length > 0) {
+    const r = resolveEffects(s, sweep.triggered, ctx);
+    s = r.state;
+    events.push(...r.events);
+  }
+  const heroCheckAfterUpkeep = checkHeroDeaths(s);
+  s = heroCheckAfterUpkeep.state;
+  events.push(...heroCheckAfterUpkeep.events);
+  if (s.phase === "gameOver") return { state: s, events };
+
+  s = clearFrozenAtTurnEnd(s, playerId);
+
+  const nextPlayerId = getOpponentId(s, playerId);
+  s = { ...s, activePlayerId: nextPlayerId, turnNumber: s.turnNumber + 1 };
+  s = refreshForTurnStart(s, nextPlayerId);
+  events.push({
+    type: "TurnStarted",
+    playerId: nextPlayerId,
+    turnNumber: s.turnNumber,
+  });
+
+  const startTriggers = collectPhaseTriggeredEffects(
+    s,
+    "turnStart",
+    nextPlayerId,
+    ctx,
+  );
+  if (startTriggers.length > 0) {
+    const r = resolveEffects(s, startTriggers, ctx);
+    s = r.state;
+    events.push(...r.events);
+    if (s.phase === "gameOver") return { state: s, events };
+  }
+
+  for (let i = 0; i < s.ruleset.drawPerTurn; i++) {
+    const drawResult = drawOne(s, nextPlayerId);
+    s = drawResult.state;
+    events.push(...drawResult.events);
+
+    const deathCheck = checkHeroDeaths(s);
+    s = deathCheck.state;
+    events.push(...deathCheck.events);
+    if (s.phase === "gameOver") break;
+  }
+
+  return { state: s, events };
 }

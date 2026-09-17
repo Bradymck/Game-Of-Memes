@@ -1,3 +1,4 @@
+import type { EngineContext } from "../types/cards";
 import type { MatchState, PlayerId } from "../types/state";
 import type { MatchEvent } from "../types/events";
 import type { Rng } from "../rng";
@@ -17,6 +18,7 @@ export function resolveMulligan(
   playerId: PlayerId,
   keepInstanceIds: string[],
   rng: Rng,
+  ctx: EngineContext,
 ): { state: MatchState; events: MatchEvent[] } {
   const player = state.players[playerId]!;
   const keepSet = new Set(keepInstanceIds);
@@ -51,7 +53,7 @@ export function resolveMulligan(
     (p) => p.hasMulliganed,
   );
   if (allMulliganed) {
-    const started = beginMainPhase(nextState);
+    const started = beginMainPhase(nextState, ctx);
     nextState = started.state;
     events.push(...started.events);
   }

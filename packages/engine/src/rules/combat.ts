@@ -1,14 +1,18 @@
-import type { MatchState, PlayerId } from "../types/state";
+import { getEffectiveAttack } from "../effects/auras";
+import type { EngineContext } from "../types/cards";
 import type { TargetRef } from "../types/commands";
 import type { MatchEvent } from "../types/events";
-import { getAttack } from "./stats";
+import type { MatchState, PlayerId } from "../types/state";
+import type { QueuedEffect } from "../types/effects";
 import { getOpponentId } from "./predicates";
+import { sweepDeaths } from "./deaths";
 import { updatePlayer } from "./zones";
-import { sweepDeaths, checkHeroDeaths } from "./deaths";
 
 /** Applies damage to a single minion, respecting Divine Shield (absorbs one
- * instance of damage entirely, then is consumed — no partial absorption). */
-function damageMinion(
+ * instance of damage entirely, then is consumed — no partial absorption).
+ * Exported so `effects/resolveQueue.ts`'s `dealDamage` primitive reuses the
+ * exact same rule instead of re-implementing it. */
+export function applyDamageToMinion(
   state: MatchState,
   playerId: PlayerId,
   instanceId: string,
@@ -68,10 +72,9 @@ function damageMinion(
   };
 }
 
-/** Applies damage to a hero: armor absorbs first (0 in stage 1 — nothing
- * grants armor yet — implemented now so stage 2 doesn't have to touch
- * combat again when something does), remainder hits health. */
-function damageHero(
+/** Applies damage to a hero: armor absorbs first, remainder hits health.
+ * Exported for the same reason as `applyDamageToMinion`. */
+export function applyDamageToHero(
   state: MatchState,
   playerId: PlayerId,
   amount: number,
@@ -100,23 +103,23 @@ function damageHero(
 
 /**
  * Resolves an Attack: mutual damage for minion-vs-minion, one-way for
- * minion-vs-hero (the hero never deals counter-damage). Runs a death sweep
- * and a hero-death check afterward, in that order, so a minion that dies
- * from combat can't also somehow "deal" further damage, and a lethal hero
- * hit ends the match immediately.
+ * minion-vs-hero. Attack power is read through `getEffectiveAttack` (base +
+ * permanent buffs + live auras), not the stage-1 base-only getter, so an
+ * aura-buffed attacker/defender fights at its real strength. Runs the death
+ * sweep afterward and returns any deathrattles it triggered — resolving
+ * those (and the hero-death check that follows) is the caller's job
+ * (`engine.ts`), so this module never has to import `effects/resolveQueue.ts`.
  */
 export function resolveAttack(
   state: MatchState,
+  ctx: EngineContext,
   playerId: PlayerId,
   attackerInstanceId: string,
   target: TargetRef,
-): { state: MatchState; events: MatchEvent[] } {
+): { state: MatchState; events: MatchEvent[]; triggered: QueuedEffect[] } {
   const events: MatchEvent[] = [];
   const opponentId = getOpponentId(state, playerId);
-  const attacker = state.players[playerId]!.zones.board.find(
-    (c) => c.instanceId === attackerInstanceId,
-  )!;
-  const attackPower = getAttack(attacker);
+  const attackPower = getEffectiveAttack(state, attackerInstanceId, ctx);
 
   events.push({ type: "AttackDeclared", playerId, attackerInstanceId, target });
 
@@ -137,16 +140,13 @@ export function resolveAttack(
   }));
 
   if (target.kind === "hero") {
-    const dmg = damageHero(nextState, target.playerId, attackPower);
+    const dmg = applyDamageToHero(nextState, target.playerId, attackPower);
     nextState = dmg.state;
     events.push(...dmg.events);
   } else {
-    const defender = state.players[opponentId]!.zones.board.find(
-      (c) => c.instanceId === target.instanceId,
-    )!;
-    const defenderPower = getAttack(defender);
+    const defenderPower = getEffectiveAttack(state, target.instanceId, ctx);
 
-    const dmgToDefender = damageMinion(
+    const dmgToDefender = applyDamageToMinion(
       nextState,
       opponentId,
       target.instanceId,
@@ -155,7 +155,7 @@ export function resolveAttack(
     nextState = dmgToDefender.state;
     events.push(...dmgToDefender.events);
 
-    const dmgToAttacker = damageMinion(
+    const dmgToAttacker = applyDamageToMinion(
       nextState,
       playerId,
       attackerInstanceId,
@@ -165,13 +165,9 @@ export function resolveAttack(
     events.push(...dmgToAttacker.events);
   }
 
-  const deaths = sweepDeaths(nextState);
+  const deaths = sweepDeaths(nextState, ctx);
   nextState = deaths.state;
   events.push(...deaths.events);
 
-  const heroDeaths = checkHeroDeaths(nextState);
-  nextState = heroDeaths.state;
-  events.push(...heroDeaths.events);
-
-  return { state: nextState, events };
+  return { state: nextState, events, triggered: deaths.triggered };
 }

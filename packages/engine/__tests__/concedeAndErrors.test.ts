@@ -196,7 +196,14 @@ describe("Error codes for every illegal command", () => {
     });
   });
 
-  it("UNSUPPORTED_CARD_TYPE for a non-Creature card", () => {
+  // Stage 1 asserted UNSUPPORTED_CARD_TYPE here because only Creature was
+  // playable. Stage 2 implements Spell/Artifact (see __tests__/spellsAndArtifacts.test.ts
+  // for their dedicated coverage), so "test-spell-1" — an effect-less Spell —
+  // is now a legal play; this case is folded into that suite. There is no
+  // longer a content-reachable way to hit UNSUPPORTED_CARD_TYPE (Creature/
+  // Spell/Artifact is exhaustive), so the predicate keeps the code only as a
+  // defensive default for a future/unknown CardType.
+  it("a Spell is now a legal play (moves to graveyard, no board effect)", () => {
     const { ctx, state } = freshMainPhaseMatch({
       deckP1: repeatedDeck("test-spell-1"),
     });
@@ -206,10 +213,14 @@ describe("Error codes for every illegal command", () => {
       { type: "PlayCard", playerId: P1, instanceId },
       ctx,
     );
-    expect(result).toMatchObject({
-      ok: false,
-      error: { code: "UNSUPPORTED_CARD_TYPE" },
-    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.state.players[P1]!.zones.board).toHaveLength(0);
+    expect(
+      result.state.players[P1]!.zones.graveyard.some(
+        (c) => c.instanceId === instanceId,
+      ),
+    ).toBe(true);
   });
 
   it("INSUFFICIENT_MANA when a card costs more than the player has", () => {

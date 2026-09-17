@@ -117,6 +117,17 @@ export interface FrozenEvent {
   instanceId: string;
 }
 
+/** An Artifact left `PlayerState.artifact` for the graveyard — either its
+ * durability hit 0 (via the death sweep) or it was replaced by a newly
+ * played Artifact. Distinct from `MinionDied` because an Artifact isn't a
+ * board minion and "replaced" isn't really a death. */
+export interface ArtifactDestroyedEvent {
+  type: "ArtifactDestroyed";
+  playerId: PlayerId;
+  instanceId: string;
+  definitionId: string;
+}
+
 export interface MatchEndedEvent {
   type: "MatchEnded";
   reason: MatchEndReason;
@@ -124,12 +135,10 @@ export interface MatchEndedEvent {
 }
 
 /**
- * Everything the UI is ever allowed to animate. Stage 1 emits:
- * MatchStarted, TurnStarted, CardDrawn, CardBurned, FatigueDamage,
- * CardPlayed, MinionSummoned, AttackDeclared, DamageDealt, MinionDied,
- * MatchEnded. DeathrattleTriggered/BuffApplied/KeywordGranted/Silenced/
- * Frozen/HealApplied are defined now (stage 2 needs the shapes on day one
- * of effect resolution) but nothing in stage 1 constructs them yet.
+ * Everything the UI is ever allowed to animate. Stage 2 adds real
+ * construction sites for DeathrattleTriggered, BuffApplied, KeywordGranted,
+ * Silenced, Frozen, HealApplied (shapes existed since stage 1) plus the new
+ * ArtifactDestroyed.
  */
 export type MatchEvent =
   | MatchStartedEvent
@@ -148,4 +157,5 @@ export type MatchEvent =
   | KeywordGrantedEvent
   | SilencedEvent
   | FrozenEvent
+  | ArtifactDestroyedEvent
   | MatchEndedEvent;

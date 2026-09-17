@@ -1,3 +1,7 @@
+import { resolveEffects } from "./effects/resolveQueue";
+import { collectBattlecryTriggeredEffects } from "./effects/triggers";
+import { summonEntryAttackState } from "./effects/keywords";
+import { allPossibleTargets, requiresChosenTarget } from "./effects/selectors";
 import type { EngineContext } from "./types/cards";
 import type {
   CardInstance,
@@ -6,7 +10,7 @@ import type {
   PlayerState,
   Ruleset,
 } from "./types/state";
-import type { Command } from "./types/commands";
+import type { Command, TargetRef } from "./types/commands";
 import type { MatchEvent } from "./types/events";
 import { DEFAULT_RULESET } from "./constants";
 import { createRng, fisherYates } from "./rng";
@@ -15,7 +19,7 @@ import {
   checkConcede,
   checkEndTurn,
   checkMulligan,
-  checkPlayCreature,
+  checkPlayCard,
   getLegalAttackTargets,
   getOpponentId,
   type EngineErrorCode,
@@ -24,6 +28,7 @@ import {
 import { resolveMulligan } from "./rules/mulligan";
 import { beginMainPhase, endTurn as endTurnRules } from "./rules/turn";
 import { resolveAttack } from "./rules/combat";
+import { checkHeroDeaths } from "./rules/deaths";
 import { updatePlayer } from "./rules/zones";
 
 export type { EngineContext };
@@ -119,6 +124,8 @@ export function createMatch(
         divineShieldActive: false,
         frozen: false,
         silenced: false,
+        durabilityRemaining:
+          def.type === "Artifact" ? (def.durability ?? 1) : null,
       };
     });
     const shuffledDeck = fisherYates(instances, rng);
@@ -165,6 +172,7 @@ export function createMatch(
     activePlayerId: firstPlayerId,
     players,
     winnerId: null,
+    nextInstanceSeq: 0,
   };
 
   const events: MatchEvent[] = [
@@ -172,7 +180,7 @@ export function createMatch(
   ];
 
   if (!ruleset.mulliganEnabled) {
-    const started = beginMainPhase(state);
+    const started = beginMainPhase(state, ctx);
     state = started.state;
     events.push(...started.events);
   }
@@ -190,38 +198,40 @@ function toError(
   };
 }
 
+/** PlayCard(Creature): places `card` onto its owner's board, then resolves
+ * its battlecry bindings (if any). Spell and Artifact have their own play
+ * functions below (`playSpell`, `playArtifact`) since they don't join the
+ * board the same way. */
 function playCreature(
   state: MatchState,
   ctx: EngineContext,
   playerId: PlayerId,
-  instanceId: string,
+  card: CardInstance,
   boardIndex: number | undefined,
+  target: TargetRef | undefined,
 ): { state: MatchState; events: MatchEvent[] } {
-  const player = state.players[playerId]!;
-  const card = player.zones.hand.find((c) => c.instanceId === instanceId)!;
   const def = ctx.content.get(card.definitionId)!;
-  const hasCharge = def.keywords.includes("Charge");
-  const hasWindfury = def.keywords.includes("Windfury");
-  const hasDivineShield = def.keywords.includes("DivineShield");
+  const attackState = summonEntryAttackState(def);
 
   const summoned: CardInstance = {
     ...card,
-    canAttack: hasCharge,
-    attacksRemaining: hasCharge ? (hasWindfury ? 2 : 1) : 0,
-    divineShieldActive: hasDivineShield,
+    canAttack: attackState.canAttack,
+    attacksRemaining: attackState.attacksRemaining,
+    divineShieldActive: def.keywords.includes("DivineShield"),
   };
 
+  const player = state.players[playerId]!;
   const insertAt =
     boardIndex === undefined
       ? player.zones.board.length
       : Math.max(0, Math.min(boardIndex, player.zones.board.length));
 
-  const nextState = updatePlayer(state, playerId, (p) => ({
+  let nextState = updatePlayer(state, playerId, (p) => ({
     ...p,
     mana: p.mana - def.manaCost,
     zones: {
       ...p.zones,
-      hand: p.zones.hand.filter((c) => c.instanceId !== instanceId),
+      hand: p.zones.hand.filter((c) => c.instanceId !== card.instanceId),
       board: [
         ...p.zones.board.slice(0, insertAt),
         summoned,
@@ -230,24 +240,133 @@ function playCreature(
     },
   }));
 
-  return {
-    state: nextState,
-    events: [
-      {
-        type: "CardPlayed",
-        playerId,
-        instanceId,
-        definitionId: card.definitionId,
-      },
-      {
-        type: "MinionSummoned",
-        playerId,
-        instanceId,
-        definitionId: card.definitionId,
-        boardIndex: insertAt,
-      },
-    ],
+  const events: MatchEvent[] = [
+    {
+      type: "CardPlayed",
+      playerId,
+      instanceId: card.instanceId,
+      definitionId: card.definitionId,
+    },
+    {
+      type: "MinionSummoned",
+      playerId,
+      instanceId: card.instanceId,
+      definitionId: card.definitionId,
+      boardIndex: insertAt,
+    },
+  ];
+
+  const battlecry = collectBattlecryTriggeredEffects(summoned, ctx, target);
+  if (battlecry.length > 0) {
+    const resolved = resolveEffects(nextState, battlecry, ctx);
+    nextState = resolved.state;
+    events.push(...resolved.events);
+  }
+
+  return { state: nextState, events };
+}
+
+/** Spell: pay mana, resolve its (battlecry-triggered) on-play effect, then
+ * move straight to the graveyard — a Spell never occupies a zone other than
+ * hand→graveyard. */
+function playSpell(
+  state: MatchState,
+  ctx: EngineContext,
+  playerId: PlayerId,
+  card: CardInstance,
+  target: TargetRef | undefined,
+): { state: MatchState; events: MatchEvent[] } {
+  const def = ctx.content.get(card.definitionId)!;
+
+  let nextState = updatePlayer(state, playerId, (p) => ({
+    ...p,
+    mana: p.mana - def.manaCost,
+    zones: {
+      ...p.zones,
+      hand: p.zones.hand.filter((c) => c.instanceId !== card.instanceId),
+      graveyard: [...p.zones.graveyard, card],
+    },
+  }));
+
+  const events: MatchEvent[] = [
+    {
+      type: "CardPlayed",
+      playerId,
+      instanceId: card.instanceId,
+      definitionId: card.definitionId,
+    },
+  ];
+
+  const battlecry = collectBattlecryTriggeredEffects(card, ctx, target);
+  if (battlecry.length > 0) {
+    const resolved = resolveEffects(nextState, battlecry, ctx);
+    nextState = resolved.state;
+    events.push(...resolved.events);
+  }
+
+  return { state: nextState, events };
+}
+
+/** Artifact: pay mana, replace any existing Artifact (which goes to the
+ * graveyard — an `ArtifactDestroyed` event, not a death sweep, since
+ * replacement isn't a durability-zero death), occupy the slot, then resolve
+ * its on-play battlecry bindings if any. Runs the death sweep immediately
+ * after: displacing the old Artifact can remove an aura source and drop
+ * some other minion's effective health to or below its damage taken. */
+function playArtifact(
+  state: MatchState,
+  ctx: EngineContext,
+  playerId: PlayerId,
+  card: CardInstance,
+  target: TargetRef | undefined,
+): { state: MatchState; events: MatchEvent[] } {
+  const def = ctx.content.get(card.definitionId)!;
+  const player = state.players[playerId]!;
+  const previous = player.artifact;
+
+  const equipped: CardInstance = {
+    ...card,
+    durabilityRemaining: def.durability ?? 1,
   };
+
+  let nextState = updatePlayer(state, playerId, (p) => ({
+    ...p,
+    mana: p.mana - def.manaCost,
+    artifact: equipped,
+    zones: {
+      ...p.zones,
+      hand: p.zones.hand.filter((c) => c.instanceId !== card.instanceId),
+      graveyard: previous
+        ? [...p.zones.graveyard, previous]
+        : p.zones.graveyard,
+    },
+  }));
+
+  const events: MatchEvent[] = [
+    {
+      type: "CardPlayed",
+      playerId,
+      instanceId: card.instanceId,
+      definitionId: card.definitionId,
+    },
+  ];
+  if (previous) {
+    events.push({
+      type: "ArtifactDestroyed",
+      playerId,
+      instanceId: previous.instanceId,
+      definitionId: previous.definitionId,
+    });
+  }
+
+  const battlecry = collectBattlecryTriggeredEffects(equipped, ctx, target);
+  if (battlecry.length > 0) {
+    const resolved = resolveEffects(nextState, battlecry, ctx);
+    nextState = resolved.state;
+    events.push(...resolved.events);
+  }
+
+  return { state: nextState, events };
 }
 
 /**
@@ -274,6 +393,7 @@ export function applyCommand(
         command.playerId,
         command.keepInstanceIds,
         rng,
+        ctx,
       );
       return {
         ok: true,
@@ -282,20 +402,35 @@ export function applyCommand(
       };
     }
     case "PlayCard": {
-      const check = checkPlayCreature(
+      const check = checkPlayCard(
         state,
         ctx,
         command.playerId,
         command.instanceId,
+        command.target,
       );
       if (!check.legal) return toError(check, command.type);
-      const result = playCreature(
-        state,
-        ctx,
-        command.playerId,
-        command.instanceId,
-        command.boardIndex,
-      );
+
+      const player = state.players[command.playerId]!;
+      const card = player.zones.hand.find(
+        (c) => c.instanceId === command.instanceId,
+      )!;
+      const def = ctx.content.get(card.definitionId)!;
+
+      const result =
+        def.type === "Creature"
+          ? playCreature(
+              state,
+              ctx,
+              command.playerId,
+              card,
+              command.boardIndex,
+              command.target,
+            )
+          : def.type === "Spell"
+            ? playSpell(state, ctx, command.playerId, card, command.target)
+            : playArtifact(state, ctx, command.playerId, card, command.target);
+
       return { ok: true, state: result.state, events: result.events };
     }
     case "Attack": {
@@ -306,18 +441,35 @@ export function applyCommand(
         command.target,
       );
       if (!check.legal) return toError(check, command.type);
-      const result = resolveAttack(
+
+      const combat = resolveAttack(
         state,
+        ctx,
         command.playerId,
         command.attackerInstanceId,
         command.target,
       );
-      return { ok: true, state: result.state, events: result.events };
+      let nextState = combat.state;
+      const events = [...combat.events];
+
+      if (nextState.phase !== "gameOver") {
+        const heroCheck = checkHeroDeaths(nextState);
+        nextState = heroCheck.state;
+        events.push(...heroCheck.events);
+      }
+
+      if (nextState.phase !== "gameOver" && combat.triggered.length > 0) {
+        const resolved = resolveEffects(nextState, combat.triggered, ctx);
+        nextState = resolved.state;
+        events.push(...resolved.events);
+      }
+
+      return { ok: true, state: nextState, events };
     }
     case "EndTurn": {
       const check = checkEndTurn(state, command.playerId);
       if (!check.legal) return toError(check, command.type);
-      const result = endTurnRules(state, command.playerId);
+      const result = endTurnRules(state, command.playerId, ctx);
       return { ok: true, state: result.state, events: result.events };
     }
     case "Concede": {
@@ -349,6 +501,52 @@ export function applyCommand(
       };
     }
   }
+}
+
+/** Every legal PlayCard variant for `card` in `playerId`'s hand: one
+ * untargeted command if it doesn't need a chosen target, otherwise one
+ * command per currently-valid target. */
+function playCardVariants(
+  state: MatchState,
+  ctx: EngineContext,
+  playerId: PlayerId,
+  card: CardInstance,
+  boardIndex: number | undefined,
+): Command[] {
+  const def = ctx.content.get(card.definitionId);
+  if (!def) return [];
+  const needsTarget = def.effects.some(
+    (b) => b.trigger.kind === "battlecry" && requiresChosenTarget(b.effect),
+  );
+
+  if (!needsTarget) {
+    const check = checkPlayCard(
+      state,
+      ctx,
+      playerId,
+      card.instanceId,
+      undefined,
+    );
+    if (!check.legal) return [];
+    return [
+      { type: "PlayCard", playerId, instanceId: card.instanceId, boardIndex },
+    ];
+  }
+
+  const commands: Command[] = [];
+  for (const target of allPossibleTargets(state)) {
+    const check = checkPlayCard(state, ctx, playerId, card.instanceId, target);
+    if (check.legal) {
+      commands.push({
+        type: "PlayCard",
+        playerId,
+        instanceId: card.instanceId,
+        target,
+        boardIndex,
+      });
+    }
+  }
+  return commands;
 }
 
 /**
@@ -388,15 +586,10 @@ export function legalCommands(
   commands.push({ type: "EndTurn", playerId });
 
   for (const card of player.zones.hand) {
-    const check = checkPlayCreature(state, ctx, playerId, card.instanceId);
-    if (check.legal) {
-      commands.push({
-        type: "PlayCard",
-        playerId,
-        instanceId: card.instanceId,
-        boardIndex: player.zones.board.length,
-      });
-    }
+    const def = ctx.content.get(card.definitionId);
+    const boardIndex =
+      def?.type === "Creature" ? player.zones.board.length : undefined;
+    commands.push(...playCardVariants(state, ctx, playerId, card, boardIndex));
   }
 
   for (const card of player.zones.board) {

@@ -1,6 +1,7 @@
 import { applyCommand, createMatch } from "../../src/engine";
 import { DEFAULT_RULESET } from "../../src/constants";
 import type { EngineContext } from "../../src/types/cards";
+import type { TargetRef } from "../../src/types/commands";
 import type { MatchState, PlayerId } from "../../src/types/state";
 import type { Ruleset } from "../../src/types/state";
 import type { MatchEvent } from "../../src/types/events";
@@ -8,6 +9,15 @@ import { createTestRegistry, repeatedDeck } from "./content";
 
 export const P1: PlayerId = "p1";
 export const P2: PlayerId = "p2";
+
+/** 10 starting/max mana from turn 1 — lets a single turn play several cheap
+ * cards in a row without a multi-turn setup dance. Effects tests almost
+ * always want this instead of `DEFAULT_RULESET`. */
+export const BIG_MANA_RULESET: Ruleset = {
+  ...DEFAULT_RULESET,
+  startingMana: 10,
+  maxMana: 10,
+};
 
 export function makeContext(): EngineContext {
   return { content: createTestRegistry() };
@@ -154,4 +164,53 @@ export function setUpOneMinionEach(
     p1InstanceId: p1Card.instanceId,
     p2InstanceId: p2Card.instanceId,
   };
+}
+
+/** The instanceId of the first card in `playerId`'s hand matching
+ * `definitionId`. Throws (a test-setup bug, not a test case) if none. */
+export function handInstanceIdFor(
+  state: MatchState,
+  playerId: PlayerId,
+  definitionId: string,
+): string {
+  const card = state.players[playerId]!.zones.hand.find(
+    (c) => c.definitionId === definitionId,
+  );
+  if (!card) {
+    throw new Error(
+      `fixture setup: no "${definitionId}" in "${playerId}"'s hand`,
+    );
+  }
+  return card.instanceId;
+}
+
+/** Runs PlayCard for `definitionId` out of `playerId`'s hand. Throws on
+ * rejection (a test-setup bug, not a test case) — mirrors the other setup
+ * helpers in this file. Returns the played instanceId alongside the result
+ * so callers don't have to re-derive it. */
+export function playCardByDefinition(
+  ctx: EngineContext,
+  state: MatchState,
+  playerId: PlayerId,
+  definitionId: string,
+  opts: { target?: TargetRef; boardIndex?: number } = {},
+): { state: MatchState; events: MatchEvent[]; instanceId: string } {
+  const instanceId = handInstanceIdFor(state, playerId, definitionId);
+  const result = applyCommand(
+    state,
+    {
+      type: "PlayCard",
+      playerId,
+      instanceId,
+      target: opts.target,
+      boardIndex: opts.boardIndex,
+    },
+    ctx,
+  );
+  if (!result.ok) {
+    throw new Error(
+      `fixture setup: PlayCard(${definitionId}) failed: ${result.error.message}`,
+    );
+  }
+  return { state: result.state, events: result.events, instanceId };
 }

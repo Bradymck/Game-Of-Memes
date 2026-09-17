@@ -36,6 +36,13 @@ export interface CardInstance {
   divineShieldActive: boolean;
   frozen: boolean;
   silenced: boolean;
+  /** Artifact durability remaining. `null` for Creature/Spell instances and
+   * for any instance that hasn't been instantiated as an Artifact — only an
+   * instance currently (or formerly) occupying `PlayerState.artifact` has a
+   * number here. Set from `CardDefinition.durability` at instantiation time,
+   * decremented by the engine's own turn-end upkeep (see `rules/turn.ts`),
+   * never by content effects directly. */
+  durabilityRemaining: number | null;
 }
 
 export interface PlayerZones {
@@ -95,4 +102,10 @@ export interface MatchState {
   activePlayerId: PlayerId;
   players: Record<PlayerId, PlayerState>;
   winnerId: PlayerId | null;
+  /** Monotonic counter for minting `instanceId`s for cards created mid-match
+   * (currently: the `summon` effect primitive) that don't come from a
+   * player's pre-shuffled deck. Deck-origin instances are
+   * `${playerId}-${deckIndex}`; summoned instances are
+   * `${controllerId}-summon-${n}`, so the two id schemes never collide. */
+  nextInstanceSeq: number;
 }

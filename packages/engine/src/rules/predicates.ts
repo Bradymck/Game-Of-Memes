@@ -1,6 +1,12 @@
+import { hasKeyword } from "../effects/keywords";
+import {
+  isValidEffectTarget,
+  requiresChosenTarget,
+} from "../effects/selectors";
 import type { EngineContext } from "../types/cards";
 import type { MatchState, PlayerId } from "../types/state";
 import type { TargetRef } from "../types/commands";
+import type { CardEffectBinding } from "../types/effects";
 import { isDead } from "./stats";
 
 export type EngineErrorCode =
@@ -15,6 +21,7 @@ export type EngineErrorCode =
   | "UNSUPPORTED_CARD_TYPE"
   | "INSUFFICIENT_MANA"
   | "BOARD_FULL"
+  | "MISSING_TARGET"
   | "ATTACKER_NOT_FOUND"
   | "ATTACKER_CANNOT_ACT"
   | "INVALID_TARGET"
@@ -109,11 +116,33 @@ export function checkConcede(
   return OK;
 }
 
-export function checkPlayCreature(
+/** True if any of `bindings` needs a command-supplied ("chosen") target —
+ * used to require/validate `PlayCardCommand.target` before a battlecry with
+ * such a selector is ever allowed to resolve (Creature or Spell alike; a
+ * Spell whose battlecry needs a target and doesn't get one is the case the
+ * plan calls out explicitly, but the same crash-prevention applies to any
+ * card type). */
+function anyBindingRequiresChosenTarget(
+  bindings: CardEffectBinding[],
+): boolean {
+  return bindings.some(
+    (b) => b.trigger.kind === "battlecry" && requiresChosenTarget(b.effect),
+  );
+}
+
+/**
+ * Covers all three `CardType`s. Shared checks (player/match/phase/turn,
+ * card-in-hand, known definition, mana) run first; then a per-type branch
+ * (Creature: board cap; Spell/Artifact: none beyond mana) plus the
+ * chosen-target requirement shared by any card type with a targeted
+ * battlecry binding.
+ */
+export function checkPlayCard(
   state: MatchState,
   ctx: EngineContext,
   playerId: PlayerId,
   instanceId: string,
+  target: TargetRef | undefined,
 ): PredicateResult {
   if (!playerExists(state, playerId)) {
     return fail("UNKNOWN_PLAYER", `Unknown player "${playerId}"`);
@@ -140,33 +169,55 @@ export function checkPlayCreature(
       `Unknown card definition "${card.definitionId}"`,
     );
   }
-  if (def.type !== "Creature") {
-    return fail(
-      "UNSUPPORTED_CARD_TYPE",
-      `"${def.type}" cards are not implemented yet (stage 1 is Creature-only)`,
-    );
-  }
   if (def.manaCost > player.mana) {
     return fail(
       "INSUFFICIENT_MANA",
       `"${instanceId}" costs ${def.manaCost}, "${playerId}" has ${player.mana}`,
     );
   }
-  if (player.zones.board.length >= state.ruleset.boardCap) {
-    return fail(
-      "BOARD_FULL",
-      `"${playerId}"'s board is at the ${state.ruleset.boardCap} cap`,
-    );
+
+  switch (def.type) {
+    case "Creature":
+      if (player.zones.board.length >= state.ruleset.boardCap) {
+        return fail(
+          "BOARD_FULL",
+          `"${playerId}"'s board is at the ${state.ruleset.boardCap} cap`,
+        );
+      }
+      break;
+    case "Spell":
+    case "Artifact":
+      break;
+    default: {
+      return fail(
+        "UNSUPPORTED_CARD_TYPE",
+        `"${(def as { type: string }).type}" cards are not implemented`,
+      );
+    }
   }
+
+  if (anyBindingRequiresChosenTarget(def.effects)) {
+    if (!target) {
+      return fail(
+        "MISSING_TARGET",
+        `"${instanceId}" requires a target but none was given`,
+      );
+    }
+    if (!isValidEffectTarget(state, target)) {
+      return fail(
+        "INVALID_TARGET",
+        `"${instanceId}"'s target is not a legal target`,
+      );
+    }
+  }
+
   return OK;
 }
 
 export function hasEnemyTaunt(state: MatchState, playerId: PlayerId): boolean {
   const opponentId = getOpponentId(state, playerId);
   const opponent = state.players[opponentId]!;
-  return opponent.zones.board.some(
-    (c) => c.keywords.includes("Taunt") && !isDead(c),
-  );
+  return opponent.zones.board.some((c) => hasKeyword(c, "Taunt") && !isDead(c));
 }
 
 /** All currently-legal attack targets for `playerId`, respecting Taunt. */
@@ -177,7 +228,7 @@ export function getLegalAttackTargets(
   const opponentId = getOpponentId(state, playerId);
   const opponent = state.players[opponentId]!;
   const tauntMinions = opponent.zones.board.filter((c) =>
-    c.keywords.includes("Taunt"),
+    hasKeyword(c, "Taunt"),
   );
   if (tauntMinions.length > 0) {
     return tauntMinions.map((c) => ({
@@ -249,10 +300,7 @@ export function checkAttack(
       `"${target.instanceId}" is not on the opponent's board`,
     );
   }
-  if (
-    hasEnemyTaunt(state, playerId) &&
-    !targetCard.keywords.includes("Taunt")
-  ) {
+  if (hasEnemyTaunt(state, playerId) && !hasKeyword(targetCard, "Taunt")) {
     return fail("TAUNT_ACTIVE", "A Taunt minion must be attacked first");
   }
   return OK;

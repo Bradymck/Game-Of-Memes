@@ -1,4 +1,5 @@
 import type { CardDefinition, ContentRegistry } from "../../src/types/cards";
+import type { CardEffectBinding } from "../../src/types/effects";
 
 /**
  * A tiny in-memory ContentRegistry of vanilla creatures for tests to drive
@@ -12,6 +13,7 @@ function creature(
   attack: number,
   health: number,
   keywords: CardDefinition["keywords"] = [],
+  effects: CardEffectBinding[] = [],
 ): CardDefinition {
   return {
     id,
@@ -21,7 +23,43 @@ function creature(
     attack,
     health,
     keywords,
-    effects: [],
+    effects,
+    rarity: "Common",
+    metadata: { image: "", ticker: "$TEST" },
+  };
+}
+
+function spell(
+  id: string,
+  manaCost: number,
+  effects: CardEffectBinding[] = [],
+): CardDefinition {
+  return {
+    id,
+    name: id,
+    type: "Spell",
+    manaCost,
+    keywords: [],
+    effects,
+    rarity: "Common",
+    metadata: { image: "", ticker: "$TEST" },
+  };
+}
+
+function artifact(
+  id: string,
+  manaCost: number,
+  durability: number,
+  effects: CardEffectBinding[] = [],
+): CardDefinition {
+  return {
+    id,
+    name: id,
+    type: "Artifact",
+    manaCost,
+    durability,
+    keywords: [],
+    effects,
     rarity: "Common",
     metadata: { image: "", ticker: "$TEST" },
   };
@@ -67,8 +105,8 @@ export const TEST_DEFINITIONS: CardDefinition[] = [
   creature("windfury-3-3", 3, 3, 3, ["Windfury"]),
   creature("charge-windfury-4-4", 4, 4, 4, ["Charge", "Windfury"]),
 
-  // Non-Creature, for UNSUPPORTED_CARD_TYPE tests. Stage 1 never plays
-  // these, but a deck may legally contain them.
+  // Effect-less Spell — a deck may legally contain a card with no bindings
+  // at all; it should still play cleanly (pay mana, straight to graveyard).
   {
     id: "test-spell-1",
     name: "test-spell-1",
@@ -79,6 +117,236 @@ export const TEST_DEFINITIONS: CardDefinition[] = [
     rarity: "Common",
     metadata: { image: "", ticker: "$TEST" },
   },
+
+  // A minimal, cheap Creature used as a `summon` primitive's definitionId
+  // target and as a plain playable vanilla for effects tests.
+  creature("token-1-1", 1, 1, 1),
+
+  // --- Spells --------------------------------------------------------
+  spell("spell-draw-2-self", 1, [
+    {
+      trigger: { kind: "battlecry" },
+      effect: { kind: "draw", side: "self", amount: 2 },
+    },
+  ]),
+  spell("spell-deal-3-chosen", 2, [
+    {
+      trigger: { kind: "battlecry" },
+      effect: { kind: "dealDamage", selector: { kind: "chosen" }, amount: 3 },
+    },
+  ]),
+  spell("spell-heal-4-chosen", 2, [
+    {
+      trigger: { kind: "battlecry" },
+      effect: { kind: "heal", selector: { kind: "chosen" }, amount: 4 },
+    },
+  ]),
+  spell("spell-aoe-1-enemy-board", 2, [
+    {
+      trigger: { kind: "battlecry" },
+      effect: {
+        kind: "dealDamage",
+        selector: { kind: "allMinions", side: "opponent" },
+        amount: 1,
+      },
+    },
+  ]),
+  spell("spell-random-3-enemy", 1, [
+    {
+      trigger: { kind: "battlecry" },
+      effect: {
+        kind: "dealDamage",
+        selector: { kind: "randomEnemyMinion" },
+        amount: 3,
+      },
+    },
+  ]),
+  spell("spell-summon-token-self", 2, [
+    {
+      trigger: { kind: "battlecry" },
+      effect: {
+        kind: "summon",
+        side: "self",
+        definitionId: "token-1-1",
+        count: 1,
+      },
+    },
+  ]),
+
+  // --- Artifacts -------------------------------------------------------
+  // Plain: no aura, exists purely to exercise slot occupancy/replacement
+  // and durability-driven destruction.
+  artifact("artifact-plain-2dur", 2, 2),
+  // Anthem: while equipped, all of the controller's minions (itself isn't a
+  // minion, so this only ever reaches the board) get +1/+1.
+  artifact("artifact-anthem-plus1-plus1", 3, 3, [
+    {
+      trigger: { kind: "aura" },
+      effect: {
+        kind: "buff",
+        selector: { kind: "allMinions", side: "self" },
+        attack: 1,
+        health: 1,
+      },
+    },
+  ]),
+
+  // --- Creatures with battlecry ----------------------------------------
+  creature(
+    "battlecry-deal-2-chosen",
+    2,
+    2,
+    2,
+    [],
+    [
+      {
+        trigger: { kind: "battlecry" },
+        effect: { kind: "dealDamage", selector: { kind: "chosen" }, amount: 2 },
+      },
+    ],
+  ),
+  creature(
+    "battlecry-grant-taunt-self",
+    2,
+    1,
+    4,
+    [],
+    [
+      {
+        trigger: { kind: "battlecry" },
+        effect: {
+          kind: "grantKeyword",
+          selector: { kind: "self" },
+          keyword: "Taunt",
+        },
+      },
+    ],
+  ),
+  creature(
+    "battlecry-summon-token",
+    3,
+    2,
+    2,
+    [],
+    [
+      {
+        trigger: { kind: "battlecry" },
+        effect: {
+          kind: "summon",
+          side: "self",
+          definitionId: "token-1-1",
+          count: 1,
+        },
+      },
+    ],
+  ),
+
+  // --- Creatures with deathrattle ----------------------------------------
+  creature(
+    "deathrattle-3-random-enemy",
+    2,
+    2,
+    2,
+    [],
+    [
+      {
+        trigger: { kind: "deathrattle" },
+        effect: {
+          kind: "dealDamage",
+          selector: { kind: "randomEnemyMinion" },
+          amount: 3,
+        },
+      },
+    ],
+  ),
+  creature(
+    "deathrattle-2-opponent-hero",
+    2,
+    2,
+    1,
+    [],
+    [
+      {
+        trigger: { kind: "deathrattle" },
+        effect: {
+          kind: "dealDamage",
+          selector: { kind: "heroOpponent" },
+          amount: 2,
+        },
+      },
+    ],
+  ),
+  creature(
+    "deathrattle-summon-token",
+    2,
+    2,
+    1,
+    [],
+    [
+      {
+        trigger: { kind: "deathrattle" },
+        effect: {
+          kind: "summon",
+          side: "self",
+          definitionId: "token-1-1",
+          count: 1,
+        },
+      },
+    ],
+  ),
+
+  // --- Creatures with an aura --------------------------------------------
+  // +0/+2 to all of the controller's minions (including itself) while alive.
+  creature(
+    "aura-plus0-plus2-self",
+    2,
+    1,
+    1,
+    [],
+    [
+      {
+        trigger: { kind: "aura" },
+        effect: {
+          kind: "buff",
+          selector: { kind: "allMinions", side: "self" },
+          attack: 0,
+          health: 2,
+        },
+      },
+    ],
+  ),
+
+  // --- Creatures with turnStart/turnEnd bindings --------------------------
+  creature(
+    "turnstart-heal-1-self-hero",
+    2,
+    2,
+    2,
+    [],
+    [
+      {
+        trigger: { kind: "turnStart", side: "self" },
+        effect: { kind: "heal", selector: { kind: "heroSelf" }, amount: 1 },
+      },
+    ],
+  ),
+  creature(
+    "turnend-deal-1-opponent-hero",
+    2,
+    2,
+    2,
+    [],
+    [
+      {
+        trigger: { kind: "turnEnd", side: "self" },
+        effect: {
+          kind: "dealDamage",
+          selector: { kind: "heroOpponent" },
+          amount: 1,
+        },
+      },
+    ],
+  ),
 ];
 
 export function createTestRegistry(
