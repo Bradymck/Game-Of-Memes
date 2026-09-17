@@ -29,3 +29,6 @@ export type {
   DeckErrorCode,
   ValidateDeckResult,
 } from "./validateDeck";
+
+export { baseStatsForRarity, rarityFromOnChainValue } from "./baseStats";
+export type { BaseStats } from "./baseStats";
