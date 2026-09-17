@@ -47,17 +47,45 @@ export function HeroPortrait({
     }
   }, [damageTaken]);
 
+  const ariaLabelParts = [
+    isPlayer ? "Your hero" : "Opponent's hero",
+    `${health} health`,
+  ];
+  if (armor > 0) ariaLabelParts.push(`${armor} armor`);
+  if (isTargetable) ariaLabelParts.push("legal target");
+
   return (
     <div
+      role="button"
+      tabIndex={isTargetable ? 0 : -1}
+      aria-label={ariaLabelParts.join(", ")}
+      aria-disabled={!isTargetable}
       className={cn(
         "relative flex flex-col items-center",
         isTargetable && "cursor-pointer",
         isShaking && "animate-shake",
       )}
       onClick={onClick}
+      onKeyDown={(e) => {
+        if (!isTargetable) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onClick?.();
+        }
+      }}
       data-hero-target={!isPlayer ? "true" : undefined}
       data-player-hero={isPlayer ? "true" : undefined}
     >
+      {/* Non-color legal-target cue, matching minion-portrait.tsx's own —
+          the existing red ring is color-only. */}
+      {isTargetable && (
+        <div
+          aria-hidden="true"
+          className="absolute -top-1 -right-1 z-30 w-7 h-7 rounded-full bg-red-600 border-2 border-white flex items-center justify-center text-xs shadow"
+        >
+          🎯
+        </div>
+      )}
       {/* Hero Frame - Bigger! */}
       <div
         className={cn(

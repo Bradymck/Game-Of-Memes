@@ -22,6 +22,9 @@ interface MinionPortraitProps {
   isAttacking?: boolean;
   isDying?: boolean;
   isEntering?: boolean;
+  /** True briefly after a submit referencing this minion (as an attacker)
+   * was rejected — see `game-board.tsx`'s `submitCommand`. */
+  isShaking?: boolean;
 }
 
 const rarityGlow: Record<RarityKey, string> = {
@@ -50,6 +53,7 @@ export function MinionPortrait({
   isAttacking = false,
   isDying = false,
   isEntering = false,
+  isShaking = false,
 }: MinionPortraitProps) {
   const [showDamage, setShowDamage] = useState<number | null>(null);
   const [showImpact, setShowImpact] = useState(false);
@@ -67,8 +71,28 @@ export function MinionPortrait({
 
   const canBeClicked = minion.canAttack || (isTargetingActive && isLegalTarget);
 
+  const ariaLabelParts = [
+    minion.name,
+    `${minion.attack} attack`,
+    `${minion.health} health`,
+  ];
+  if (minion.keywords.includes("Taunt")) ariaLabelParts.push("Taunt");
+  if (isTargetingActive) {
+    ariaLabelParts.push(isLegalTarget ? "legal target" : "not a legal target");
+  } else if (minion.canAttack) {
+    ariaLabelParts.push("can attack");
+  }
+
+  function activate(): void {
+    if (canBeClicked) onClick?.();
+  }
+
   return (
     <div
+      role="button"
+      tabIndex={canBeClicked ? 0 : -1}
+      aria-label={ariaLabelParts.join(", ")}
+      aria-disabled={!canBeClicked}
       className={cn(
         "relative transition-all duration-200 group",
         minion.canAttack && "cursor-grab hover:scale-110",
@@ -78,16 +102,34 @@ export function MinionPortrait({
         isAttacking && "animate-attack",
         isDying && "animate-death-dissolve pointer-events-none",
         isEntering && "animate-card-draw",
+        isShaking && "animate-shake",
         isTargetingActive && !isLegalTarget && "opacity-40 saturate-50",
       )}
       onClick={(e) => {
         e.stopPropagation();
-        if (canBeClicked) onClick?.();
+        activate();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          e.stopPropagation();
+          activate();
+        }
       }}
       data-minion-id={minion.instanceId}
       data-testid="minion"
       data-can-attack={minion.canAttack}
     >
+      {/* Non-color legal-target cue (a color-only ring is not enough) —
+          only rendered while a target is actually being chosen. */}
+      {isTargetingActive && isLegalTarget && (
+        <div
+          aria-hidden="true"
+          className="absolute -top-2 -right-2 z-30 w-6 h-6 rounded-full bg-red-600 border-2 border-white flex items-center justify-center text-[10px] shadow"
+        >
+          🎯
+        </div>
+      )}
       {/* Card Frame */}
       <div
         className={cn(

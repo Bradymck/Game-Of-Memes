@@ -16,6 +16,9 @@ interface HandCardProps {
    * enters targeting mode for this card. Dragging up past the play
    * threshold calls this too, for a non-targeted card only. */
   onActivate?: () => void;
+  /** True briefly after a submit playing this exact card was rejected —
+   * see `game-board.tsx`'s `submitCommand`. */
+  isShaking?: boolean;
 }
 
 const rarityGradient: Record<string, string> = {
@@ -42,6 +45,7 @@ export function HandCard({
   fanAngle,
   fanOffsetY,
   onActivate,
+  isShaking = false,
 }: HandCardProps) {
   const [isHovered, setIsHovered] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -105,9 +109,24 @@ export function HandCard({
     return `rotate(${fanAngle}deg) translateY(${fanOffsetY}px)`;
   };
 
+  const ariaLabelParts = [
+    card.name,
+    `${card.manaCost} mana`,
+    card.type === "Creature"
+      ? `${card.attack} attack, ${card.health} health`
+      : card.type,
+    card.rarity,
+  ];
+  ariaLabelParts.push(isPlayable ? "playable" : "not playable");
+  if (isAwaitingTarget) ariaLabelParts.push("choosing a target");
+
   return (
     <div
       ref={cardRef}
+      role="button"
+      tabIndex={isPlayable ? 0 : -1}
+      aria-label={ariaLabelParts.join(", ")}
+      aria-disabled={!isPlayable}
       data-testid="hand-card"
       data-instance-id={card.instanceId}
       data-playable={isPlayable}
@@ -121,6 +140,7 @@ export function HandCard({
         isDragging && "cursor-grabbing",
         (isHovered || isAwaitingTarget) && "shadow-lg shadow-purple-500/30",
         isAwaitingTarget && "ring-4 ring-amber-400 ring-opacity-90",
+        isShaking && "animate-shake",
       )}
       style={{
         width: 100,
@@ -138,9 +158,23 @@ export function HandCard({
       }}
       onMouseDown={handleMouseDown}
       onClick={handleClick}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          handleClick();
+        }
+      }}
       onMouseEnter={() => !isDragging && setIsHovered(true)}
       onMouseLeave={() => !isDragging && setIsHovered(false)}
     >
+      {/* Non-color "playable" cue — the grayscale/opacity treatment on an
+          unplayable card is color/filter-only otherwise. */}
+      {isPlayable && (
+        <div
+          aria-hidden="true"
+          className="absolute -top-1 -right-1 z-30 w-4 h-4 rounded-full bg-emerald-500 border border-white shadow"
+        />
+      )}
       {/* Card Background */}
       <div
         className={cn(
