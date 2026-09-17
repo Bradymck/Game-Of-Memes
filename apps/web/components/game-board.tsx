@@ -20,9 +20,12 @@ import { cn } from "@/lib/utils";
 import { HUMAN_PLAYER_ID } from "@/lib/localMatch";
 import { useLocalMatch } from "@/lib/useLocalMatch";
 import {
+  canAttackInstance,
+  canPlayInstance,
   isLegalTarget as checkIsLegalTarget,
   type TargetingState,
 } from "@/lib/targeting";
+import { showRejectionToast } from "@/lib/rejectionToast";
 import {
   toArtifactViewModel,
   toGraveyardViewModel,
@@ -34,32 +37,44 @@ export interface GameBoardProps {
   playerDeck: string[];
   aiDeck: string[];
   registry: ContentRegistry;
+  /** Chosen once on the pre-match screen (`app/page.tsx`'s
+   * `PreMatchScreen`) and displayed read-only for the rest of this
+   * component's life — see `handlePlayAgain` below for why it's never
+   * mutated in-match. To change it, the player leaves the match (which
+   * returns to the pre-match screen) rather than picking a new one mid-run. */
   difficulty: Difficulty;
-  onDifficultyChange: (difficulty: Difficulty) => void;
   onExit: () => void;
 }
 
-const DIFFICULTIES: Difficulty[] = ["easy", "normal", "hard"];
+/** How long a rejected click's shake animation holds on the offending
+ * card/minion before clearing — matches `minion-portrait.tsx`'s existing
+ * `showImpact` hold so a rejection reads as "about as fast as" a normal
+ * impact flash, not a separate slower effect. */
+const REJECTION_SHAKE_MS = 400;
 
 export function GameBoard({
   playerDeck,
   aiDeck,
   registry,
   difficulty,
-  onDifficultyChange,
   onExit,
 }: GameBoardProps) {
   const { user } = usePrivy();
 
-  const { ready, view, animation, submit, restart } = useLocalMatch({
-    playerDeck,
-    aiDeck,
-    registry,
-    difficulty,
-  });
+  const { ready, view, animation, submit, legalCommands, restart } =
+    useLocalMatch({
+      playerDeck,
+      aiDeck,
+      registry,
+      difficulty,
+    });
 
   const [targeting, setTargeting] = useState<TargetingState>(null);
   const [matchStartTime, setMatchStartTime] = useState(() => Date.now());
+  /** The instanceId (hand card or attacking minion) a just-rejected command
+   * referenced, briefly, so that card/minion can shake — see
+   * `submitCommand` below. `null` when nothing is currently shaking. */
+  const [shakeInstanceId, setShakeInstanceId] = useState<string | null>(null);
 
   // Random deck-back stack positions — client-only to avoid a hydration
   // mismatch (identical pattern to the pre-engine board).
@@ -91,26 +106,47 @@ export function GameBoard({
     if (view?.phase !== "main") setTargeting(null);
   }, [view?.phase]);
 
+  // Gated on the AUTHORITATIVE `legalCommands` (fresh off the match's real
+  // state every render), never on `view` — `view` is the animation-lagged
+  // DISPLAYED state (see useLocalMatch.ts's doc comment), which can still
+  // show a target as legal for a beat after the authoritative board (and
+  // this hook's own `legalCommands`) already moved on.
   const isLegalTarget = (target: TargetRef): boolean =>
-    !!view && checkIsLegalTarget(view, targeting, target);
+    checkIsLegalTarget(legalCommands, targeting, target);
+
+  function shakeInstanceFor(command: Command): string | null {
+    if (command.type === "PlayCard") return command.instanceId;
+    if (command.type === "Attack") return command.attackerInstanceId;
+    return null;
+  }
 
   function submitCommand(command: Command) {
     const result = submit(command);
     if (!result.ok) {
-      // Legality is already gated by canPlay/canAttack/isLegalFromView
-      // before a click can ever reach here — a rejection means the
-      // underlying state moved (e.g. AI reaction) between render and
-      // click. Drop the pending targeting silently rather than surface a
-      // raw engine error code to the player.
-      console.warn("[GameBoard] command rejected:", result.error);
+      // Legality is gated by canPlay/canAttack/isLegalFromView before a
+      // click can ever reach here, so a rejection means the underlying
+      // state moved (e.g. an AI reaction, or the animation-gate in
+      // useLocalMatch.ts refusing input mid-playback) between render and
+      // click — rare, but real, so it gets real feedback rather than a
+      // console-only warning nobody but a developer ever sees.
+      showRejectionToast(result.error);
+      const instanceId = shakeInstanceFor(command);
+      if (instanceId) {
+        setShakeInstanceId(instanceId);
+        setTimeout(() => {
+          setShakeInstanceId((current) =>
+            current === instanceId ? null : current,
+          );
+        }, REJECTION_SHAKE_MS);
+      }
     }
     setTargeting(null);
   }
 
   function handleActivateHandCard(instanceId: string) {
-    if (!view) return;
-    const card = view.self.hand.find((c) => c.instanceId === instanceId);
-    if (!card || !card.canPlay) return;
+    if (!canPlayInstance(legalCommands, instanceId)) return;
+    const card = view?.self.hand.find((c) => c.instanceId === instanceId);
+    if (!card) return;
     if (!card.requiresTarget) {
       submitCommand({
         type: "PlayCard",
@@ -200,11 +236,14 @@ export function GameBoard({
       playerId: HUMAN_PLAYER_ID,
       keepInstanceIds,
     });
-    if (!result.ok)
-      console.warn("[GameBoard] mulligan rejected:", result.error);
+    if (!result.ok) showRejectionToast(result.error);
   }
 
   function handlePlayAgain() {
+    // `difficulty` is a read-only prop here (see GameBoardProps' doc
+    // comment) — Play Again always keeps whatever difficulty this match
+    // started with. To pick a different one, the player uses Leave Match
+    // to return to the pre-match screen, per the plan's client contract.
     restart({ playerDeck, aiDeck, registry, difficulty });
     setMatchStartTime(Date.now());
   }
@@ -220,10 +259,34 @@ export function GameBoard({
   const damageFor = (key: string): number | null =>
     animation.damageByKey.get(key) ?? null;
 
-  const handCards = view.self.hand.map((c) => toHandCardViewModel(c, registry));
-  const selfBoard = view.self.board.map((m) => toMinionViewModel(m, registry));
+  // `resolving` is true from the moment a command is submitted until every
+  // queued animation step has fully played — i.e. while `view` above is
+  // still lagging the authoritative state that produced it (see
+  // animationQueue.ts's doc comment). Gameplay input is blocked for the
+  // whole board while this holds, not just End Turn, so a click can never
+  // be interpreted against a board frame the player hasn't actually seen.
+  const isResolving = animation.resolving;
+
+  const handCards = view.self.hand.map((c) =>
+    toHandCardViewModel(
+      c,
+      registry,
+      canPlayInstance(legalCommands, c.instanceId),
+    ),
+  );
+  const selfBoard = view.self.board.map((m) =>
+    toMinionViewModel(
+      m,
+      registry,
+      canAttackInstance(legalCommands, m.instanceId),
+    ),
+  );
   const opponentBoard = view.opponent.board.map((m) =>
-    toMinionViewModel(m, registry),
+    toMinionViewModel(
+      m,
+      registry,
+      canAttackInstance(legalCommands, m.instanceId),
+    ),
   );
   const selfArtifact = view.self.artifact
     ? toArtifactViewModel(view.self.artifact, registry)
@@ -253,12 +316,33 @@ export function GameBoard({
     <div
       className="relative w-full h-screen overflow-hidden"
       data-testid="game-board"
+      data-resolving={isResolving}
       onClick={() => setTargeting(null)}
     >
       <MemeBackground />
 
       <div className="absolute inset-0 pt-8 pb-8 px-16 z-10">
-        <div className="relative h-full max-w-7xl mx-auto rounded-3xl border-4 border-amber-900/40 bg-gradient-to-b from-emerald-950/30 to-slate-900/50 shadow-2xl backdrop-blur-sm overflow-hidden">
+        <div
+          className={cn(
+            "relative h-full max-w-7xl mx-auto rounded-3xl border-4 border-amber-900/40 bg-gradient-to-b from-emerald-950/30 to-slate-900/50 shadow-2xl backdrop-blur-sm overflow-hidden transition-opacity",
+            // Blocks ALL gameplay input (clicks, drags) across the whole
+            // board — hand, minions, heroes, End Turn/Concede — while the
+            // displayed view is still animating a prior command. This is
+            // the UI-level defense; useLocalMatch.ts's `submit` also
+            // refuses client-side even if a click somehow got through
+            // (e.g. a keyboard activation, which pointer-events-none does
+            // NOT block on its own).
+            isResolving && "pointer-events-none opacity-90",
+          )}
+        >
+          {isResolving && (
+            <div
+              className="absolute top-3 left-1/2 -translate-x-1/2 z-40 px-3 py-1 rounded-full bg-black/70 border border-amber-700/50 text-amber-200/80 text-[11px] font-bold uppercase tracking-wider"
+              data-testid="board-resolving-indicator"
+            >
+              Resolving...
+            </div>
+          )}
           <div className="relative h-full grid grid-rows-[1fr_auto_1fr] grid-cols-[140px_1fr_140px] gap-4 p-8 z-20">
             {/* ===== TOP ROW: Opponent ===== */}
             <div className="row-start-1 col-start-1 flex flex-col items-center justify-start pt-4 gap-4">
@@ -400,26 +484,17 @@ export function GameBoard({
 
               <div className="absolute left-8 flex flex-col items-start gap-1">
                 <span className="text-amber-200/60 text-xs uppercase tracking-wide font-bold">
-                  AI Difficulty (applies next match)
+                  AI Difficulty
                 </span>
+                {/* Read-only for the life of this match — chosen on the
+                    pre-match screen, per the plan's client contract. Leave
+                    Match returns there to pick a different one; Play Again
+                    (see handlePlayAgain) always keeps this one. */}
                 <div
-                  className="flex gap-2"
-                  data-testid="in-match-difficulty-selector"
+                  data-testid="difficulty-display"
+                  className="px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider border-2 shadow-lg bg-gradient-to-b from-yellow-500 to-yellow-700 border-yellow-400 text-white"
                 >
-                  {DIFFICULTIES.map((d) => (
-                    <button
-                      key={d}
-                      onClick={() => onDifficultyChange(d)}
-                      className={cn(
-                        "px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all border-2 shadow-lg",
-                        difficulty === d
-                          ? "bg-gradient-to-b from-yellow-500 to-yellow-700 border-yellow-400 text-white scale-105"
-                          : "bg-gradient-to-b from-stone-600 to-stone-800 border-stone-500 text-stone-300 hover:scale-105 active:scale-95",
-                      )}
-                    >
-                      {d}
-                    </button>
-                  ))}
+                  {difficulty}
                 </div>
               </div>
 
@@ -427,22 +502,32 @@ export function GameBoard({
                 <button
                   data-testid="concede-button"
                   onClick={handleConcede}
-                  className="px-4 py-3 rounded-xl font-bold text-xs uppercase tracking-wider border-2 shadow-xl bg-gradient-to-b from-red-800 to-red-950 border-red-600 text-red-200 hover:scale-105 active:scale-95"
+                  disabled={isResolving}
+                  className={cn(
+                    "px-4 py-3 rounded-xl font-bold text-xs uppercase tracking-wider border-2 shadow-xl",
+                    isResolving
+                      ? "bg-gradient-to-b from-stone-700 to-stone-900 border-stone-600 text-stone-500 cursor-not-allowed"
+                      : "bg-gradient-to-b from-red-800 to-red-950 border-red-600 text-red-200 hover:scale-105 active:scale-95",
+                  )}
                 >
                   Concede
                 </button>
                 <button
                   data-testid="end-turn-button"
                   onClick={handleEndTurn}
-                  disabled={!isPlayerTurn}
+                  disabled={!isPlayerTurn || isResolving}
                   className={cn(
                     "px-6 py-3 rounded-xl font-bold text-sm uppercase tracking-wider transition-all border-3 shadow-xl",
-                    isPlayerTurn
+                    isPlayerTurn && !isResolving
                       ? "bg-gradient-to-b from-green-500 to-green-700 border-green-400 text-white hover:from-green-400 hover:to-green-600 hover:scale-105 active:scale-95"
                       : "bg-gradient-to-b from-stone-700 to-stone-900 border-stone-600 text-stone-500 cursor-not-allowed",
                   )}
                 >
-                  {isPlayerTurn ? "End Turn" : "Enemy Turn..."}
+                  {isResolving
+                    ? "Resolving..."
+                    : isPlayerTurn
+                      ? "End Turn"
+                      : "Enemy Turn..."}
                 </button>
               </div>
             </div>
@@ -529,6 +614,7 @@ export function GameBoard({
                       isEntering={animation.enteringInstanceIds.has(
                         minion.instanceId,
                       )}
+                      isShaking={shakeInstanceId === minion.instanceId}
                     />
                   ))
                 )}
@@ -583,6 +669,7 @@ export function GameBoard({
               awaitingTargetInstanceId={
                 targeting?.kind === "playCard" ? targeting.instanceId : null
               }
+              shakingInstanceId={shakeInstanceId}
               onActivateCard={handleActivateHandCard}
             />
           </div>

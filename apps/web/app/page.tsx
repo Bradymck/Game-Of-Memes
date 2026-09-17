@@ -10,6 +10,7 @@ import {
   STARTER_SET,
   validateDeck,
 } from "@gom/content";
+import { toast } from "sonner";
 import { GameBoard } from "@/components/game-board";
 import { ArcadeWalletButton } from "@/components/arcade-wallet-button";
 import { useVibeMarketCards } from "@/hooks/useVibeMarketCards";
@@ -98,7 +99,7 @@ function PreMatchScreen({
     if (cards.length === 0) {
       setCollectionError(
         error ??
-          "No cards found in your wallet yet — try the starter deck instead.",
+          "No cards found in your wallet yet: try the starter deck instead.",
       );
       return;
     }
@@ -108,6 +109,11 @@ function PreMatchScreen({
         built.info.validation.errors.map((e) => e.message).join(" "),
       );
       return;
+    }
+    if (built.info.starterFillerCount > 0) {
+      toast.info(
+        `${built.info.starterFillerCount} starter card${built.info.starterFillerCount === 1 ? "" : "s"} added to reach a full ${built.deck.length}-card deck.`,
+      );
     }
     const ai = getStarterDeck(randomSeed());
     onStart(
@@ -217,16 +223,18 @@ function Match({
   config: MatchConfig;
   difficulty: Difficulty;
 }) {
-  const [currentDifficulty, setCurrentDifficulty] = useState(difficulty);
-
+  // `difficulty` is fixed for this match's whole life — chosen on the
+  // pre-match screen above, displayed read-only inside GameBoard. Leave
+  // Match reloads the page (back to the pre-match screen) to pick a
+  // different one; Play Again keeps this exact value. See
+  // GameBoardProps' doc comment for why this is no longer mutable state.
   return (
     <main className="h-screen w-screen overflow-hidden">
       <GameBoard
         playerDeck={config.playerDeck}
         aiDeck={config.aiDeck}
         registry={config.registry}
-        difficulty={currentDifficulty}
-        onDifficultyChange={setCurrentDifficulty}
+        difficulty={difficulty}
         onExit={() => window.location.reload()}
       />
     </main>
