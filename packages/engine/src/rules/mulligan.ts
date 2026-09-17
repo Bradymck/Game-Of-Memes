@@ -27,10 +27,19 @@ export function resolveMulligan(
     (c) => !keepSet.has(c.instanceId),
   );
 
-  const shuffledDeck = fisherYates([...mulliganed, ...player.zones.deck], rng);
+  // Draw replacements from the deck as it stood BEFORE the mulliganed
+  // cards go back in, then shuffle those discards into what's left —
+  // never the other way around. Shuffling the discards in first (and
+  // slicing the first N cards off the combined pile) could hand the same
+  // card right back to the player who just threw it away, defeating the
+  // point of mulliganing it.
   const redrawCount = mulliganed.length;
+  const shuffledDeck = fisherYates(player.zones.deck, rng);
   const redrawn = shuffledDeck.slice(0, redrawCount);
-  const remainingDeck = shuffledDeck.slice(redrawCount);
+  const remainingDeck = fisherYates(
+    [...mulliganed, ...shuffledDeck.slice(redrawCount)],
+    rng,
+  );
 
   let nextState = updatePlayer(state, playerId, (p) => ({
     ...p,

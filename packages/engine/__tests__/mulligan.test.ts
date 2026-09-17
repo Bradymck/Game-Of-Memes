@@ -27,6 +27,40 @@ describe("Mulligan", () => {
     expect(result.state.players[P1]!.zones.deck).toHaveLength(deckSizeBefore);
   });
 
+  it("never redraws a card that was just mulliganed away, when the deck has enough cards", () => {
+    // Reviewer's repro: the discarded cards used to get shuffled BACK INTO
+    // the deck before drawing replacements — so a redraw could hand the
+    // player the exact card they just threw away. With a 26-card deck
+    // left after discarding a full 4-card hand, drawing 4 replacements
+    // from the PRE-discard deck first (then shuffling the discards back
+    // in afterward) makes that structurally impossible, not just unlikely.
+    const { ctx, state } = freshMatch();
+    const discarded = state.players[P1]!.zones.hand.map((c) => c.instanceId);
+
+    const result = applyCommand(
+      state,
+      { type: "Mulligan", playerId: P1, keepInstanceIds: [] },
+      ctx,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const redrawn = result.state.players[P1]!.zones.hand.map(
+      (c) => c.instanceId,
+    );
+    expect(redrawn).toHaveLength(discarded.length);
+    for (const id of redrawn) {
+      expect(discarded).not.toContain(id);
+    }
+    // Nothing vanished either — the discarded cards are back in the deck.
+    const deckIds = new Set(
+      result.state.players[P1]!.zones.deck.map((c) => c.instanceId),
+    );
+    for (const id of discarded) {
+      expect(deckIds.has(id)).toBe(true);
+    }
+  });
+
   it("a player with nothing to mulligan still sends the command and flips hasMulliganed", () => {
     const { ctx, state } = freshMatch();
     const hand = state.players[P1]!.zones.hand.map((c) => c.instanceId);
