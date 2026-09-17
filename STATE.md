@@ -859,14 +859,19 @@ defines and tests.
 
 Verification gates for this stage: `pnpm -r typecheck`, `pnpm -r lint` (0
 errors), `pnpm -r test`, `pnpm --filter @gom/web build`, `pnpm --filter
-@gom/match build` (`wrangler deploy --dry-run`, local bundling only). As
-of the hardening pass: `packages/engine` 209 tests, `packages/protocol` 92
-tests, `apps/match` 68 tests, `packages/content` 31 tests (unchanged),
-`packages/ai` 20 tests (unchanged) — all green. `apps/web` is NOT included
-in this pass's verification: it's explicitly out of scope (another agent's
-concurrent work) and `tsc` there now fails for one reason CAUSED by this
-pass's additive `MatchEndReason` change — see "Phase 4a hardening pass" ->
-"Known gap" below for exactly what and why it wasn't fixed here.
+@gom/match build` (`wrangler deploy --dry-run`, local bundling only). As of
+the residual review pass (see "Phase 4a residual review pass" below —
+current tip of `phase4/match-server`): `pnpm -r typecheck` and `pnpm -r
+lint` both clean across every workspace package (0 errors, only the 16
+pre-existing `apps/web` warnings noted above); `pnpm -r test` green
+end-to-end: `packages/engine` 209, `packages/protocol` 92, `packages/content`
+47, `packages/ai` 20, `apps/match` 90, `apps/web` 104 — 562 tests total,
+run repeatedly with no flakes observed. `apps/web` IS included in this
+pass's verification and passes cleanly; the "Known gap" this section used
+to describe (`game-over-screen.tsx` failing `tsc` on the engine's additive
+`"aborted"` `MatchEndReason`) was fixed on this branch (a rebase onto
+`phase3/solo-on-engine` surfaced it; see that commit) before this pass
+started — see "Phase 4a residual review pass" for what's current.
 
 ## Phase 4a hardening pass (15 independently-reviewed findings, all fixed)
 
@@ -1023,26 +1028,162 @@ wrong-matchId ticket all live in `apps/match/__tests__/security.test.ts`.
   Sent as `Authorization: Bearer <token>` on every lobby HTTP call, and as
   `identity.<token>` in `Sec-WebSocket-Protocol` for both a fresh WS
   connect and a reconnect.
-- Ticket payload: `{matchId, playerId, jti, exp, aud: "gom-match"}`,
-  minted by `Lobby` on both-ready, single-use, 30s TTL — presented ONLY on
-  a fresh WS connect, as `ticket.<token>` appended to the same
-  subprotocol list.
+- Ticket payload: `{matchId, playerId, jti, iat, exp, aud: "gom-match"}`
+  (`iat` added by the residual review pass below), minted by `Lobby` on
+  both-ready, single-use, 30s TTL — presented ONLY on a fresh WS connect,
+  as `ticket.<token>` appended to the same subprotocol list.
 - WS subprotocol: `gom.v1, identity.<token>` (reconnect) or `gom.v1,
   identity.<token>, ticket.<token>` (fresh connect). No `?playerId=` query
   param on the WS URL at all.
 - Server messages: `welcome` (no `reconnectToken` anymore), `events`,
-  `resync`, `rejected` (now includes `STALE_SEQ`/`FUTURE_SEQ`/
-  `RATE_LIMITED`/`FRAME_TOO_LARGE`/`SERVER_ONLY_COMMAND`), `duplicate`
-  (new), `error`.
+  `resync`, `rejected` (`STALE_SEQ`/`FUTURE_SEQ`/`RATE_LIMITED`/
+  `SERVER_ONLY_COMMAND`, plus `FRAME_TOO_LARGE`/`MALFORMED_MESSAGE`/
+  `PROTOCOL_VERSION_MISMATCH`/`MATCH_NOT_FOUND` as of the residual review
+  pass below — `clientSeq` optional on all four, no real one exists yet
+  when they fire), `duplicate` (new), `error` (reserved for exceptional
+  failures — nothing in this package currently emits it; see the residual
+  review pass).
 
-**Known gap:** `apps/web/components/game-over-screen.tsx` fails `tsc`
-after this pass, because `@gom/engine`'s `MatchEndReason` union gained
-`"aborted"` (finding 4) and that file's `Record<MatchEndReason, string>`
-copy map doesn't have an `aborted` entry. `apps/web` is explicitly out of
-scope for this pass (another agent's concurrent work) per this task's own
-hard rules, so it was deliberately left unfixed rather than edited — the
-fix, whenever `apps/web` is next touched, is a one-line addition of an
-`aborted` key to that map.
+**Known gap (RESOLVED):** `apps/web/components/game-over-screen.tsx`
+briefly failed `tsc` after this pass, because `@gom/engine`'s
+`MatchEndReason` union gained `"aborted"` (finding 4) and that file's
+`Record<MatchEndReason, string>` copy map didn't have an `aborted` entry.
+Fixed when a rebase of this branch onto `phase3/solo-on-engine` surfaced
+it (a one-line `aborted: "Match aborted"` addition, plus a regression test
+pinning all four labels) — `apps/web` typechecks clean and is included in
+every gate run as of the "Phase 4a residual review pass" below.
+
+## Phase 4a residual review pass (six residual review findings fixed)
+
+Built on `phase4/match-server` in the same isolated worktree, after a
+second-pass review of the hardening pass above found six residuals
+(labeled HIGH/MEDIUM/LOW-MED/LOW/PARTIAL by severity). Touched
+`apps/match`, `packages/protocol`, this file, and `apps/match/README.md`
+only. No deployment, no Cloudflare account, no network beyond git —
+same local-only Miniflare test posture as every prior stage.
+
+1. **HIGH — `Lobby.handleReady` had no status guard.** A retried `POST
+   /lobby/:code/ready` after the match had already started re-ran the
+   ENTIRE start path (both seats' `ready` flags were already `true`),
+   minting a second `matchId`, seeding a second `MatchRoom`, and
+   overwriting both seats' tickets — silently abandoning the first
+   `MatchRoom` while a seat that never retried still held a ticket for
+   it. Fixed: `status === "started"` now short-circuits to the lobby's
+   current, unchanged state (idempotent — no new match, no new tickets);
+   `status === "expired"` returns 410. Tests:
+   `__tests__/lobby.test.ts`'s "residual 1" describe block (a retried
+   ready returns the identical `matchId`/`ticket`; the seat that
+   completed the pair AND the other seat both get the idempotent
+   response; an expired lobby's ready returns 410).
+
+2. **MEDIUM — the per-seat rate limiter ran after `since`/`resync`.**
+   `MatchRoom.webSocketMessage` dispatched `{type:"since"}`/
+   `{type:"resync"}` to their handlers BEFORE the per-seat token bucket
+   was ever checked — a flood of either cost nothing, unlike every other
+   frame. Fixed: the token bucket is now the FIRST thing checked on every
+   inbound frame, before it's even sized or decoded. Tests:
+   `__tests__/hardening.test.ts`'s since-spam tests (spamming `since`
+   exhausts the same budget as commands and gets `RATE_LIMITED`/closes
+   with 4008, identically to command spam).
+
+3. **MEDIUM — identity/ticket verification checked `exp` but not `iat` or
+   a max TTL.** `verifyIdentity`/`verifyTicket` only ever checked `exp <=
+   nowSeconds` — a token with a legitimate-looking `exp` in the near
+   future but no ceiling on `exp - iat` (or a backdated/forward-dated
+   `iat`) verified fine. Fixed: both now reject a missing/future `iat`
+   (`IAT_INVALID`, small clock-skew allowance) and reject `exp - iat`
+   (or `exp` relative to the verifier's own clock) exceeding
+   `IDENTITY_MAX_TTL_SECONDS` (600s default) / `TICKET_MAX_TTL_SECONDS`
+   (120s default) — `TTL_EXCEEDED`. `TicketPayload` gained a required
+   `iat` field (`Lobby.ts` now mints it). The minting discipline stage 4b
+   must follow is documented in `apps/match/README.md`'s new "Token/ticket
+   TTL contract" section. Tests: `__tests__/identity.test.ts` and
+   `__tests__/ticket.test.ts`'s matching "residual 3" describe blocks
+   (future `iat`, TTL over the ceiling, exactly at the ceiling, a
+   caller-supplied `maxTtlSeconds` override).
+
+4. **LOW-MED — rate limits ran after auth and keyed by IP with a shared
+   "unknown" catch-all.** Every lobby route verified identity BEFORE
+   checking its rate limit, so an unauthenticated flood was never
+   metered; a caller with no `CF-Connecting-IP` fell back to the literal
+   string `"unknown"`, sharing ONE bucket at full route capacity with
+   every other IP-less caller. Fixed: an IP-keyed (or `<route>:no-ip`,
+   at a dedicated much stricter budget) gate now runs on every lobby
+   route and the WS upgrade BEFORE identity is verified, and a second
+   gate keyed by the verified `sub` runs AFTER — see
+   `apps/match/README.md`'s new "Rate limiting" section. Tests:
+   `__tests__/hardening.test.ts`'s three new cases (an unauthenticated
+   flood trips the pre-identity IP gate rather than always 401; the
+   no-ip bucket trips far sooner than a normal per-IP one; exhausting one
+   identity's per-sub budget never affects a different identity's).
+
+5. **LOW — four `RejectedCode` values were declared but dead.**
+   `FRAME_TOO_LARGE`/`MALFORMED_MESSAGE`/`PROTOCOL_VERSION_MISMATCH`/
+   `MATCH_NOT_FOUND` existed on `RejectedCodeSchema` but `MatchRoom` sent
+   an untyped `error` message at every one of those sites instead. Fixed:
+   all four sites now emit a typed `rejected` with the matching code;
+   `clientSeq` is optional on `rejected` (three of the four fire before a
+   `ClientMessage` is even parsed, so there's no real one to attach) —
+   `MATCH_NOT_FOUND` (a message addressed to a different `matchId`) DOES
+   carry the real `clientSeq`, since full parsing already succeeded by
+   the time that check runs. The now-fully-unused `sendError` helper was
+   removed (protocol's `error`/`ErrorMessageSchema` stays — reserved for
+   a genuinely uncategorized failure, just nothing currently emits it).
+   Tests: `__tests__/hardening.test.ts`'s "typed protocol/transport
+   rejections" describe block (one test per code) plus the updated
+   oversized-frame test (now asserts `FRAME_TOO_LARGE`, not a generic
+   `error`).
+
+6. **PARTIAL (finding 13) — timers persisted in a separate `atomicWrite`
+   after `broadcastEvents`, and `welcome`/`resync`/`since` re-clamped
+   `Math.max(0, ...)`.** `refreshTimersAfterStateChange` read, mutated,
+   and wrote `timers` via its OWN `atomicWrite` call, always AFTER
+   whichever `broadcastEvents` call had just persisted `matchState` —
+   two separate transactions for one logical state transition. Separately,
+   three read sites re-introduced exactly the "-1 (no events) vs. 0 (one
+   event)" ambiguity finding 13 already fixed for `since`'s own zero-rows
+   branch, by clamping `highWaterMark()`/`toSeq` to 0 before putting it on
+   the wire. Fixed: `refreshTimersAfterStateChange` is now
+   `deriveTimersAfterStateChange` — a PURE computation, no write — called
+   BEFORE broadcasting so its result lands in the SAME `atomicWrite` as
+   `matchState`/`seats`/`events` at every call site (`applyClientCommand`,
+   `handleTurnTimeout`'s two possible broadcasts, `handleDisconnectGrace`,
+   `handleMulliganTimeout`, `handleRoomExpiry` — the last of these also
+   picked up a correctness improvement: `Abort` now clears EVERY timer via
+   the same derivation, not just `roomExpiryAt`). Every `Math.max(0, ...)`
+   clamp on `serverSeq` is gone; `@gom/protocol`'s `WelcomeMessageSchema`/
+   `ResyncMessageSchema`/`EventsMessageSchema.serverSeq` now allow `-1`
+   (`.min(-1)`, matching `SinceRequestSchema.lastSeenSeq`'s existing
+   convention) instead of `.nonnegative()`. Tests:
+   `__tests__/serverSeq.test.ts` (new) pins a fresh match's `welcome`
+   to the EXACT real high-water mark read directly from storage — not
+   merely "non-negative" — and a `since` request right after one new
+   event to the exact new mark, then a follow-up `since` at that same
+   mark to an empty tail at that exact mark. True crash-mid-transaction
+   atomicity isn't mechanically testable through this harness (no fault-
+   injection point in `@cloudflare/vitest-pool-workers`); the fix is
+   verified structurally (one `atomicWrite` call per logical transition,
+   confirmed by code inspection) rather than by a test that induces a
+   partial write.
+
+**Gates, current tip of `phase4/match-server`:** `pnpm -r typecheck`
+clean; `pnpm -r lint` clean (0 errors); `pnpm -r test` — `packages/engine`
+209, `packages/protocol` 92, `packages/content` 47, `packages/ai` 20,
+`apps/match` 90, `apps/web` 104 (562 total), run twice with no flakes;
+`pnpm --filter @gom/web build` succeeds (placeholder Privy env, webpack
+build, only pre-existing warnings).
+
+**Known residual limits, carried forward honestly:**
+
+- True crash-mid-transaction atomicity (finding/residual 6) is asserted
+  by code structure, not a fault-injection test — see above.
+- The no-IP rate-limit bucket (`<route>:no-ip`) is still a single shared
+  bucket across every caller lacking `CF-Connecting-IP` on a given route;
+  it's now appropriately stricter, not eliminated as a shared resource
+  (there is no other signal to key on before identity is verified).
+- No deployment, no Cloudflare account, no client — stage 4b (the
+  Next.js identity-minting route, `GameClient`, lobby UI) is still not
+  built.
 
 ## Current State (what apps/web does today)
 
