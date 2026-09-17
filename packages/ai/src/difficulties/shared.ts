@@ -54,6 +54,17 @@ export function groupCandidates(candidates: Command[]): GroupedCandidates {
       case "Attack":
         grouped.attack.push(command);
         break;
+      case "Timeout":
+      case "Abort":
+        // Server-only (`@gom/engine`'s `types/commands.ts`): never
+        // produced by `legalCommands()`/`playCardVariants()`, which is
+        // the only source of `candidates` this function ever receives —
+        // an AI policy has no path that could construct one. Kept as an
+        // explicit throw (not folded into `default`) so this switch stays
+        // exhaustive if the engine's `Command` union grows again.
+        throw new Error(
+          `groupCandidates: unexpected server-only command "${command.type}"`,
+        );
       default: {
         const exhaustive: never = command;
         return exhaustive;
