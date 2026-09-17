@@ -85,4 +85,38 @@ describe("CommandSchema", () => {
       CommandSchema.parse({ type: "Surrender", playerId: "p1" }),
     ).toThrow();
   });
+
+  it("round-trips the server-only Timeout command (shape parity with the engine)", () => {
+    const cmd = { type: "Timeout" as const, playerId: "p1" };
+    expect(CommandSchema.parse(cmd)).toEqual(cmd);
+  });
+
+  it("round-trips the server-only Abort command (shape parity with the engine)", () => {
+    const cmd = { type: "Abort" as const };
+    expect(CommandSchema.parse(cmd)).toEqual(cmd);
+  });
+
+  // Finding 14: every inbound command schema is `.strict()` now — an
+  // unrecognized extra key (e.g. a stray `matchId` smuggled into the
+  // command itself, or a client trying to graft fields from one command
+  // shape onto another) must fail to parse rather than be dropped.
+  it("rejects a well-known command carrying an extra unrecognized field", () => {
+    expect(() =>
+      CommandSchema.parse({
+        type: "EndTurn",
+        playerId: "p1",
+        extra: "not allowed",
+      }),
+    ).toThrow();
+  });
+
+  it("rejects a target ref carrying an extra unrecognized field", () => {
+    expect(() =>
+      TargetRefSchema.parse({
+        kind: "hero",
+        playerId: "p2",
+        extra: "not allowed",
+      }),
+    ).toThrow();
+  });
 });

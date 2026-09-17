@@ -83,7 +83,8 @@ const FIXTURES: MatchEvent[] = [
   },
   { type: "MatchEnded", reason: "hero_death", winnerId: "p1" },
   { type: "MatchEnded", reason: "concede", winnerId: "p2" },
-  { type: "MatchEnded", reason: "timeout", winnerId: null },
+  { type: "MatchEnded", reason: "timeout", winnerId: "p2" },
+  { type: "MatchEnded", reason: "aborted", winnerId: null },
 ];
 
 describe("MatchEventSchema", () => {

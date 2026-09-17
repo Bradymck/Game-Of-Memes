@@ -27,6 +27,7 @@ export const MatchEndReasonSchema: z.ZodType<MatchEndReason> = z.enum([
   "hero_death",
   "concede",
   "timeout",
+  "aborted",
 ]);
 
 const MatchStartedEventSchema = z.object({

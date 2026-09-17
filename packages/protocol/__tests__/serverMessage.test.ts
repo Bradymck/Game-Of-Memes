@@ -80,9 +80,45 @@ describe("ServerMessageSchema", () => {
       v: PROTOCOL_VERSION,
       serverSeq: 0,
       view: VIEW_FIXTURE,
-      reconnectToken: "tok_abc123",
     };
     expect(ServerMessageSchema.parse(msg)).toEqual(msg);
+  });
+
+  // Finding 3: the rotating reconnect token is gone entirely — reconnect
+  // now re-uses the identity token, so `welcome` has nothing left to
+  // rotate. A message still carrying the old field must fail `.strict()`.
+  it("rejects a welcome message still carrying the removed reconnectToken", () => {
+    expect(() =>
+      ServerMessageSchema.parse({
+        type: "welcome",
+        v: PROTOCOL_VERSION,
+        serverSeq: 0,
+        view: VIEW_FIXTURE,
+        reconnectToken: "tok_abc123",
+      }),
+    ).toThrow();
+  });
+
+  it("round-trips a duplicate-ack message", () => {
+    const msg = {
+      type: "duplicate" as const,
+      v: PROTOCOL_VERSION,
+      clientSeq: 3,
+    };
+    expect(ServerMessageSchema.parse(msg)).toEqual(msg);
+  });
+
+  it("round-trips a rejected message with the new sequencing codes", () => {
+    for (const code of ["STALE_SEQ", "FUTURE_SEQ"] as const) {
+      const msg = {
+        type: "rejected" as const,
+        v: PROTOCOL_VERSION,
+        clientSeq: 0,
+        reason: "sequencing",
+        code,
+      };
+      expect(ServerMessageSchema.parse(msg)).toEqual(msg);
+    }
   });
 
   it("round-trips a rejected message with an engine error code", () => {
@@ -143,6 +179,39 @@ describe("SinceRequestSchema", () => {
       lastSeenSeq: 12,
     };
     expect(SinceRequestSchema.parse(msg)).toEqual(msg);
+  });
+
+  // Finding 13: `-1` is the "I have seen nothing yet" sentinel — a client
+  // must be able to express it to receive the full tail starting at
+  // serverSeq 0 (a strict `-1 < 0` bound made this inexpressible before).
+  it('round-trips lastSeenSeq: -1 (the "seen nothing yet" sentinel)', () => {
+    const msg = {
+      type: "since" as const,
+      v: PROTOCOL_VERSION,
+      lastSeenSeq: -1,
+    };
+    expect(SinceRequestSchema.parse(msg)).toEqual(msg);
+  });
+
+  it("rejects lastSeenSeq below -1", () => {
+    expect(() =>
+      SinceRequestSchema.parse({
+        type: "since",
+        v: PROTOCOL_VERSION,
+        lastSeenSeq: -2,
+      }),
+    ).toThrow();
+  });
+
+  it("rejects an unrecognized extra field", () => {
+    expect(() =>
+      SinceRequestSchema.parse({
+        type: "since",
+        v: PROTOCOL_VERSION,
+        lastSeenSeq: 0,
+        extra: true,
+      }),
+    ).toThrow();
   });
 });
 

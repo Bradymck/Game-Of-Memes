@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CreateLobbyResponseSchema,
+  IdentityPayloadSchema,
   JoinLobbyRequestSchema,
   LobbyStateResponseSchema,
   MatchTicketPayloadSchema,
@@ -26,34 +27,58 @@ describe("CreateLobbyResponseSchema", () => {
 
 describe("JoinLobbyRequestSchema", () => {
   it("round-trips", () => {
-    const req = { playerId: "p1", deck: Array(30).fill("common-pup") };
+    const req = { deck: Array(30).fill("common-pup") };
     expect(JoinLobbyRequestSchema.parse(req)).toEqual(req);
   });
 
-  it("rejects an empty playerId", () => {
+  // Finding 1: `playerId` used to be a body field, letting any caller join
+  // as anyone. It is no longer part of this schema at all — the verified
+  // identity token is the only source of "who is joining" — and `.strict()`
+  // means a client (stale or malicious) that still sends one gets a hard
+  // parse failure instead of the field being silently dropped.
+  it("rejects a body carrying a playerId field", () => {
     expect(() =>
-      JoinLobbyRequestSchema.parse({ playerId: "", deck: [] }),
+      JoinLobbyRequestSchema.parse({
+        playerId: "victim",
+        deck: Array(30).fill("common-pup"),
+      }),
+    ).toThrow();
+  });
+
+  // Finding 7: unbounded deck at join. The array is capped at the
+  // ruleset's deck size and each entry at a generous max length.
+  it("rejects a deck longer than the ruleset's deck size", () => {
+    expect(() =>
+      JoinLobbyRequestSchema.parse({ deck: Array(31).fill("common-pup") }),
+    ).toThrow();
+  });
+
+  it("rejects an individual definition id longer than 64 characters", () => {
+    expect(() =>
+      JoinLobbyRequestSchema.parse({ deck: ["x".repeat(65)] }),
     ).toThrow();
   });
 });
 
 describe("LobbyStateResponseSchema", () => {
-  it("round-trips a waiting lobby", () => {
+  it("round-trips a waiting lobby using seat labels, never a raw playerId", () => {
     const res = {
       roomCode: "ABCD23",
       status: "waiting" as const,
-      seats: [{ playerId: "p1", ready: false, hasTicket: false }],
+      seats: [
+        { seat: "p1" as const, ready: false, hasTicket: false, you: true },
+      ],
     };
     expect(LobbyStateResponseSchema.parse(res)).toEqual(res);
   });
 
-  it("round-trips a started lobby with a matchId", () => {
+  it("round-trips a started lobby with a matchId, only the caller's seat marked you", () => {
     const res = {
       roomCode: "ABCD23",
       status: "started" as const,
       seats: [
-        { playerId: "p1", ready: true, hasTicket: true },
-        { playerId: "p2", ready: true, hasTicket: true },
+        { seat: "p1" as const, ready: true, hasTicket: true, you: true },
+        { seat: "p2" as const, ready: true, hasTicket: true, you: false },
       ],
       matchId: "m1",
     };
@@ -65,8 +90,8 @@ describe("LobbyStateResponseSchema", () => {
       roomCode: "ABCD23",
       status: "started" as const,
       seats: [
-        { playerId: "p1", ready: true, hasTicket: true },
-        { playerId: "p2", ready: true, hasTicket: true },
+        { seat: "p1" as const, ready: true, hasTicket: true, you: true },
+        { seat: "p2" as const, ready: true, hasTicket: true, you: false },
       ],
       matchId: "m1",
       ticket: "payload.signature",
@@ -83,12 +108,27 @@ describe("LobbyStateResponseSchema", () => {
       }),
     ).toThrow();
   });
+
+  it("rejects a seat carrying a raw playerId instead of a seat label", () => {
+    expect(() =>
+      LobbyStateResponseSchema.parse({
+        roomCode: "ABCD23",
+        status: "waiting",
+        seats: [{ playerId: "p1", ready: false, hasTicket: false }],
+      }),
+    ).toThrow();
+  });
 });
 
 describe("ReadyRequestSchema / ReadyResponseSchema", () => {
-  it("round-trips a ready request", () => {
-    const req = { playerId: "p1" };
-    expect(ReadyRequestSchema.parse(req)).toEqual(req);
+  // Finding 1: no fields at all now — which seat is readying comes only
+  // from the verified identity token, never a request body.
+  it("round-trips an empty ready request", () => {
+    expect(ReadyRequestSchema.parse({})).toEqual({});
+  });
+
+  it("rejects a body carrying a playerId field", () => {
+    expect(() => ReadyRequestSchema.parse({ playerId: "p1" })).toThrow();
   });
 
   it("round-trips a ready response with a ticket", () => {
@@ -98,43 +138,103 @@ describe("ReadyRequestSchema / ReadyResponseSchema", () => {
 });
 
 describe("MatchTicketPayloadSchema", () => {
-  it("round-trips", () => {
+  it("round-trips with the gom-match audience", () => {
     const payload = {
       matchId: "m1",
       playerId: "p1",
       jti: "jti_1",
       exp: 1_800_000_000,
+      aud: "gom-match" as const,
     };
     expect(MatchTicketPayloadSchema.parse(payload)).toEqual(payload);
+  });
+
+  // Finding 1: domain separation. An identity-shaped payload (even one
+  // with a plausible `aud`-like field) must never parse as a ticket.
+  it("rejects a payload with any other audience", () => {
+    expect(() =>
+      MatchTicketPayloadSchema.parse({
+        matchId: "m1",
+        playerId: "p1",
+        jti: "jti_1",
+        exp: 1_800_000_000,
+        aud: "gom-lobby",
+      }),
+    ).toThrow();
+  });
+});
+
+describe("IdentityPayloadSchema", () => {
+  it("round-trips with the gom-lobby audience", () => {
+    const payload = {
+      sub: "0xabc",
+      iat: 1_000,
+      exp: 2_000,
+      aud: "gom-lobby" as const,
+    };
+    expect(IdentityPayloadSchema.parse(payload)).toEqual(payload);
+  });
+
+  // Domain separation, the other direction: a ticket-shaped/audienced
+  // payload must never parse as identity.
+  it("rejects a payload with any other audience", () => {
+    expect(() =>
+      IdentityPayloadSchema.parse({
+        sub: "0xabc",
+        iat: 1_000,
+        exp: 2_000,
+        aud: "gom-match",
+      }),
+    ).toThrow();
   });
 });
 
 describe("WebSocket subprotocol encode/decode", () => {
-  it("round-trips a ticket through format/parse", () => {
-    const header = formatWsSubprotocol("ticket", "abc.def-ghi");
-    expect(header).toBe(`gom.v${PROTOCOL_VERSION}, ticket.abc.def-ghi`);
+  it("round-trips a fresh connect (identity + ticket)", () => {
+    const header = formatWsSubprotocol("id-token-abc", "ticket-token-xyz");
+    expect(header).toBe(
+      `gom.v${PROTOCOL_VERSION}, identity.id-token-abc, ticket.ticket-token-xyz`,
+    );
     expect(parseWsSubprotocol(header)).toEqual({
       version: PROTOCOL_VERSION,
-      kind: "ticket",
-      token: "abc.def-ghi",
+      identityToken: "id-token-abc",
+      ticketToken: "ticket-token-xyz",
     });
   });
 
-  it("round-trips a reconnect token through format/parse", () => {
-    const header = formatWsSubprotocol("reconnect", "tok_xyz");
-    expect(header).toBe(`gom.v${PROTOCOL_VERSION}, reconnect.tok_xyz`);
+  it("round-trips a reconnect (identity only, no ticket segment)", () => {
+    const header = formatWsSubprotocol("id-token-abc");
+    expect(header).toBe(`gom.v${PROTOCOL_VERSION}, identity.id-token-abc`);
     expect(parseWsSubprotocol(header)).toEqual({
       version: PROTOCOL_VERSION,
-      kind: "reconnect",
-      token: "tok_xyz",
+      identityToken: "id-token-abc",
+      ticketToken: null,
     });
   });
 
-  it("returns null for a header missing the credential part", () => {
+  it("returns null for a header missing the identity part", () => {
     expect(parseWsSubprotocol(`gom.v${PROTOCOL_VERSION}`)).toBeNull();
+    expect(
+      parseWsSubprotocol(`gom.v${PROTOCOL_VERSION}, ticket.abc`),
+    ).toBeNull();
   });
 
   it("returns null for a null header", () => {
     expect(parseWsSubprotocol(null)).toBeNull();
+  });
+
+  // Finding 14: `parseWsSubprotocol` used to accept "gom.v1junk" because
+  // `Number.parseInt` ignores trailing garbage. The version segment must
+  // now match `^gom\.v(\d+)$` exactly.
+  it("rejects a version segment with trailing junk", () => {
+    expect(parseWsSubprotocol("gom.v1junk, identity.abc")).toBeNull();
+  });
+
+  it("rejects an empty identity token", () => {
+    expect(parseWsSubprotocol("gom.v1, identity.")).toBeNull();
+  });
+
+  it("rejects an empty ticket token when the segment is present", () => {
+    expect(parseWsSubprotocol("gom.v1, identity.abc, ticket.")).toBeNull();
   });
 });

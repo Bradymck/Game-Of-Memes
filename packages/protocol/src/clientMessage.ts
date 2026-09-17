@@ -14,12 +14,14 @@ import { PROTOCOL_VERSION } from "./version";
  * cheap to check) can reject it outright instead of silently applying a
  * foreign command.
  */
-export const ClientMessageSchema = z.object({
-  v: z.literal(PROTOCOL_VERSION),
-  clientSeq: z.number().int().nonnegative(),
-  matchId: z.string(),
-  command: CommandSchema,
-});
+export const ClientMessageSchema = z
+  .object({
+    v: z.literal(PROTOCOL_VERSION),
+    clientSeq: z.number().int().nonnegative(),
+    matchId: z.string(),
+    command: CommandSchema,
+  })
+  .strict();
 
 export type ClientMessage = z.infer<typeof ClientMessageSchema>;
 
