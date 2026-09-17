@@ -9,7 +9,7 @@ import type { CollectionRegistryEntry } from "../registry/schema";
 import { PLACEHOLDER_CARD_IMAGE } from "../constants";
 import { getDesignOverride } from "../registry/designs/index";
 import type { NormalizedAttributes } from "./normalize";
-import { designKey, isRichDesign } from "./designKey";
+import { designKey, editionDisplayName, isRichDesign } from "./designKey";
 import { fnv1a32 } from "./hash";
 import { pickBaselineKeyword } from "./keywordPool";
 import { pickGenericEffects } from "./effectBank";
@@ -257,8 +257,18 @@ export function classify(
   // imply a single specific card when this one definition actually backs
   // every token of this rarity in the collection. Only a RICH design's
   // name is genuinely per-design and safe to surface here.
+  //
+  // Finding NEW-3: an `editionOverride` design's raw `displayName` is
+  // ALSO just a per-token numbered label ("Rotten Riches #1") that tells
+  // nothing apart from its 4 siblings — `editionDisplayName` folds the
+  // design's own edition value in ("Rotten Riches (1 of 1)"), the exact
+  // same name `designKey`/`pickDesignName` already used to build `id`
+  // above, so a card's displayed name and its id agree on what makes it
+  // unique.
   const name = rich
-    ? (opts.displayName ?? defaultName(registryEntry, rarity))
+    ? (editionDisplayName(normalized, registryEntry, opts.displayName) ??
+      opts.displayName ??
+      defaultName(registryEntry, rarity))
     : defaultName(registryEntry, rarity);
 
   const definition: CardDefinition = {

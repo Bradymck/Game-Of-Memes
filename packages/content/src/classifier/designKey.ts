@@ -63,18 +63,63 @@ function slugify(input: string): string {
  * `richTraitKeys` entry that merely differentiates the design indirectly
  * (e.g. `game`, where the character IS the design but "name" wasn't
  * itself one of the collection's custom attributes). An edition-override
- * design (see `hasEditionOverride` above) never matches either of the
- * loops below in practice — `editionOverride.traitKey` is deliberately
- * kept OUT of `richTraitKeys` — so it always falls through to
- * `displayName`, which is exactly "named by their design name" per
- * finding #2's rotten-riches requirement. */
+ * design (see `hasEditionOverride` above) is handled separately by
+ * `editionDisplayName` below, BEFORE either of these loops ever runs. */
 const NAME_LIKE_KEYS = ["name", "character", "title"];
+
+/** Strips a trailing "#123"-style token number so many copies of the same
+ * design (same custom traits, different token numbers) still collapse to
+ * the same design key/name. */
+function stripTokenNumber(value: string): string {
+  return value.replace(/#\s*\d+\s*$/, "").trim() || value;
+}
+
+/**
+ * Finding NEW-3: rotten-riches' 5 real `editionOverride` designs
+ * ("1 of 1", "2 of 4", "3 of 4", "4 of 4", "1 of 4") each mint under a
+ * per-token numbered `displayName` ("Rotten Riches #1".."#5") that all
+ * collapse to the SAME base string once `stripTokenNumber` strips the
+ * "#N" — before this fix, `pickDesignName`'s plain `displayName` fallback
+ * (there is no name-like custom trait on these rows, and
+ * `editionOverride.traitKey` is deliberately kept out of `richTraitKeys`,
+ * see `hasEditionOverride`'s own doc comment) produced the IDENTICAL
+ * picked name ("Rotten Riches") for all 5, forcing `pipeline/
+ * buildContent.ts`'s collision-disambiguation path to tell them apart —
+ * which it did with a vendor-id suffix (finding NEW-2's OWN bug), and
+ * displayed all 5 under the same misleading "Rotten Riches #1".."#5"
+ * per-TOKEN name rather than a name that actually describes the design.
+ * Folding the edition value into the name itself ("Rotten Riches (1 of
+ * 1)") fixes both problems at once: the 5 real edition values are already
+ * pairwise distinct, so this alone makes the 5 designs' NATURAL keys
+ * distinct (no vendor-id suffix needed), and the name now actually
+ * communicates what makes each of these one-of-a-kind items unique.
+ * Returns `undefined` (never called) for a normal, non-edition design so
+ * `pickDesignName`'s existing NAME_LIKE_KEYS / richTraitKeys / displayName
+ * fallbacks are completely unaffected for every other collection.
+ */
+export function editionDisplayName(
+  normalized: NormalizedAttributes,
+  registryEntry: CollectionRegistryEntry,
+  displayName: string | undefined,
+): string | undefined {
+  const override = registryEntry.editionOverride;
+  if (!override) return undefined;
+  const editionValue = normalized.custom[override.traitKey];
+  if (typeof editionValue !== "string" || editionValue.length === 0) {
+    return undefined;
+  }
+  const rawBase = displayName ?? registryEntry.displayName;
+  const base = stripTokenNumber(rawBase);
+  return `${base} (${editionValue})`;
+}
 
 function pickDesignName(
   normalized: NormalizedAttributes,
   registryEntry: CollectionRegistryEntry,
   displayName: string | undefined,
 ): string {
+  const edition = editionDisplayName(normalized, registryEntry, displayName);
+  if (edition) return edition;
   for (const key of NAME_LIKE_KEYS) {
     const value = normalized.custom[key];
     if (value) return value;
@@ -83,12 +128,7 @@ function pickDesignName(
     const value = normalized.custom[key];
     if (value) return value;
   }
-  if (displayName) {
-    // Strip a trailing "#123"-style token number so two copies of the
-    // exact same rich design (same custom traits, different token
-    // numbers) still collapse to the same design key.
-    return displayName.replace(/#\s*\d+\s*$/, "").trim() || displayName;
-  }
+  if (displayName) return stripTokenNumber(displayName);
   return "design";
 }
 

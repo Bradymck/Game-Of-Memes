@@ -124,7 +124,7 @@ describe("classify — worked examples", () => {
     expect(definition.effects).toEqual([]);
   });
 
-  it("a design carrying registry.editionOverride's traitKey becomes a Creature at forcedRarity, named by its displayName, regardless of its own on-chain rarity (finding #2)", () => {
+  it("a design carrying registry.editionOverride's traitKey becomes a Creature at forcedRarity, named by its displayName folded with its edition value, regardless of its own on-chain rarity (finding #2, name/id folding per finding NEW-3)", () => {
     const entry: CollectionRegistryEntry = {
       ...sparseEntry("worked-example-edition"),
       editionOverride: { traitKey: "edition", forcedRarity: "Legendary" },
@@ -137,17 +137,56 @@ describe("classify — worked examples", () => {
       displayName: "Worked Example #1",
     });
 
-    // `pickDesignName`'s displayName fallback strips a trailing "#123"
-    // token-number suffix (so many copies of one design collapse to the
-    // same id) — "Worked Example #1" -> "worked-example".
-    expect(definition.id).toBe("worked-example-edition/worked-example");
+    // REWRITTEN (finding NEW-3, verified against real rotten-riches data):
+    // this used to assert the id was the bare stripped displayName
+    // ("worked-example-edition/worked-example") and the name was the raw
+    // per-token numbered label ("Worked Example #1") — exactly the real
+    // bug: rotten-riches' 5 real edition designs all strip down to the
+    // SAME base ("Rotten Riches"), so both the id and the displayed name
+    // were indistinguishable across all 5 real one-of-ones. Both now fold
+    // in the design's own edition value.
+    expect(definition.id).toBe("worked-example-edition/worked-example-1-of-1");
     expect(definition.type).toBe("Creature");
     expect(definition.rarity).toBe("Legendary");
     expect(definition.manaCost).toBe(7);
     expect(definition.attack).toBe(6);
     expect(definition.health).toBe(7);
-    expect(definition.name).toBe("Worked Example #1");
+    expect(definition.name).toBe("Worked Example (1 of 1)");
     expect(() => CardDefinitionSchema.parse(definition)).not.toThrow();
+  });
+
+  it("two edition-override designs sharing a stripped base displayName get distinct ids/names once folded (finding NEW-3 regression)", () => {
+    // This is the exact shape of the real bug: rotten-riches' 5 real
+    // designs are named "Rotten Riches #1".."#5" — `stripTokenNumber`
+    // collapses ALL of them to "Rotten Riches" before this fix ever
+    // looked at the `Edition` trait, so two DIFFERENT one-of-ones
+    // computed the IDENTICAL natural design key and had to be told apart
+    // by `buildContent.ts`'s vendor-id disambiguation suffix instead of
+    // by anything meaningful.
+    const entry: CollectionRegistryEntry = {
+      ...sparseEntry("worked-example-edition-3"),
+      editionOverride: { traitKey: "edition", forcedRarity: "Legendary" },
+    };
+    const first = classify(
+      normalizeAttributes([
+        { trait_type: "Rarity", value: "Mythic" },
+        { trait_type: "Edition", value: "1 of 1" },
+      ]),
+      entry,
+      { displayName: "Worked Example #1" },
+    );
+    const second = classify(
+      normalizeAttributes([
+        { trait_type: "Rarity", value: "Mythic" },
+        { trait_type: "Edition", value: "2 of 4" },
+      ]),
+      entry,
+      { displayName: "Worked Example #2" },
+    );
+    expect(first.id).not.toBe(second.id);
+    expect(first.name).not.toBe(second.name);
+    expect(first.id).toBe("worked-example-edition-3/worked-example-1-of-1");
+    expect(second.id).toBe("worked-example-edition-3/worked-example-2-of-4");
   });
 
   it("a design with no editionOverride match keeps its real on-chain rarity", () => {
