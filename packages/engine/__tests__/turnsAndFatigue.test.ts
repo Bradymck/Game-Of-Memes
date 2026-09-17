@@ -1,8 +1,14 @@
 import { describe, it, expect } from "vitest";
 import { applyCommand } from "../src/engine";
+import { resolveEffects } from "../src/effects/resolveQueue";
 import { DEFAULT_RULESET } from "../src/constants";
 import { repeatedDeck } from "./fixtures/content";
-import { P1, P2, freshMainPhaseMatch } from "./fixtures/harness";
+import {
+  P1,
+  P2,
+  freshMainPhaseMatch,
+  playCardByDefinition,
+} from "./fixtures/harness";
 
 describe("Fatigue", () => {
   it("escalates damage 1, 2, 3... per player and reports it via FatigueDamage events", () => {
@@ -160,5 +166,77 @@ describe("Frozen", () => {
       (c) => c.instanceId === instanceId,
     )!;
     expect(card.frozen).toBe(false);
+  });
+
+  it("applied during its own controller's turn survives that turn's end, clearing only at the end of their NEXT turn", () => {
+    // Reviewer's repro: `clearFrozenAtTurnEnd` used to clear every frozen
+    // minion of the ending player unconditionally — so freeze applied to
+    // one of the active player's OWN minions during their OWN turn
+    // expired at the very end of that same turn, before it ever actually
+    // restricted anything (a Frozen character already can't act on the
+    // turn it was frozen, regardless).
+    const { ctx, state: mainState } = freshMainPhaseMatch({
+      deckP1: repeatedDeck("vanilla-1-1"),
+    });
+    const played = playCardByDefinition(ctx, mainState, P1, "vanilla-1-1");
+
+    const frozen = resolveEffects(
+      played.state,
+      [
+        {
+          effect: { kind: "freeze", selector: { kind: "chosen" } },
+          sourceInstanceId: played.instanceId,
+          controllerId: P1,
+          chosenTarget: { kind: "minion", instanceId: played.instanceId },
+        },
+      ],
+      ctx,
+    ).state;
+    expect(
+      frozen.players[P1]!.zones.board.find(
+        (c) => c.instanceId === played.instanceId,
+      )!.frozen,
+    ).toBe(true);
+
+    // End of the SAME turn it was frozen on: must still be frozen.
+    const afterOwnTurnEnds = applyCommand(
+      frozen,
+      { type: "EndTurn", playerId: P1 },
+      ctx,
+    );
+    if (!afterOwnTurnEnds.ok) throw new Error(afterOwnTurnEnds.error.message);
+    expect(
+      afterOwnTurnEnds.state.players[P1]!.zones.board.find(
+        (c) => c.instanceId === played.instanceId,
+      )!.frozen,
+    ).toBe(true);
+
+    // P2's turn coming and going doesn't touch P1's board either.
+    const afterP2Turn = applyCommand(
+      afterOwnTurnEnds.state,
+      { type: "EndTurn", playerId: P2 },
+      ctx,
+    );
+    if (!afterP2Turn.ok) throw new Error(afterP2Turn.error.message);
+    expect(
+      afterP2Turn.state.players[P1]!.zones.board.find(
+        (c) => c.instanceId === played.instanceId,
+      )!.frozen,
+    ).toBe(true);
+
+    // Only at the end of P1's NEXT own turn does it finally clear.
+    const afterNextOwnTurnEnds = applyCommand(
+      afterP2Turn.state,
+      { type: "EndTurn", playerId: P1 },
+      ctx,
+    );
+    if (!afterNextOwnTurnEnds.ok) {
+      throw new Error(afterNextOwnTurnEnds.error.message);
+    }
+    expect(
+      afterNextOwnTurnEnds.state.players[P1]!.zones.board.find(
+        (c) => c.instanceId === played.instanceId,
+      )!.frozen,
+    ).toBe(false);
   });
 });

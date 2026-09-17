@@ -36,12 +36,23 @@ export function summonEntryAttackState(def: CardDefinition): {
 }
 
 /** Adds `keyword` to `card` (deduped), plus the keyword's side effects:
- * DivineShield arms the shield flag; Charge on a still-sick minion lets it
- * act this turn. Never mutates `card`. Returns the same reference if the
- * card already has the keyword and there's nothing else to change. */
+ * DivineShield arms the shield flag; Charge on a still-SUMMONING-SICK
+ * minion lets it act this turn. Never mutates `card`. Returns the same
+ * reference if the card already has the keyword and there's nothing else
+ * to change.
+ *
+ * `currentTurn` (`MatchState.turnNumber` at the moment this resolves) is
+ * required to tell "still summoning-sick" apart from "already used its
+ * attack(s) this turn" — both read `canAttack === false`, but only the
+ * first should have Charge refresh its attack state. `card.summonedTurn
+ * === currentTurn` is sick (it has never lived through a
+ * `refreshForTurnStart` since entering the board); a minion summoned on an
+ * earlier turn that has simply attacked already is NOT sick, and granting
+ * it Charge again must not hand it a bonus attack. */
 export function grantKeyword(
   card: CardInstance,
   keyword: Keyword,
+  currentTurn: number,
 ): CardInstance {
   const alreadyHas = hasKeyword(card, keyword);
   const keywords = alreadyHas ? card.keywords : [...card.keywords, keyword];
@@ -53,7 +64,8 @@ export function grantKeyword(
 
   let canAttack = card.canAttack;
   let attacksRemaining = card.attacksRemaining;
-  if (keyword === "Charge" && !card.canAttack) {
+  const isSummoningSick = card.summonedTurn === currentTurn;
+  if (keyword === "Charge" && !card.canAttack && isSummoningSick) {
     canAttack = true;
     attacksRemaining = keywords.includes("Windfury") ? 2 : 1;
   }
@@ -74,7 +86,12 @@ export function grantKeyword(
  * buffs; keeps base stats and damage taken. Marks `silenced` so
  * `effects/triggers.ts` and `effects/auras.ts` stop treating this instance
  * as a source of its definition's battlecry/deathrattle/aura bindings —
- * silence does not stop it from *receiving* auras from other sources. */
+ * silence does not stop it from *receiving* auras from other sources.
+ *
+ * Also clears `frozen` (a silenced character loses ALL of its current
+ * conditions, not just its granted keywords) and clamps `attacksRemaining`
+ * to at most 1: stripping Windfury here (via `keywords: []`) must not
+ * leave a second, now-unearned attack banked from earlier this turn. */
 export function silenceCard(card: CardInstance): CardInstance {
   return {
     ...card,
@@ -83,5 +100,8 @@ export function silenceCard(card: CardInstance): CardInstance {
     permanentAttackBuff: 0,
     permanentHealthBuff: 0,
     silenced: true,
+    frozen: false,
+    frozenOnTurn: null,
+    attacksRemaining: Math.min(card.attacksRemaining, 1),
   };
 }

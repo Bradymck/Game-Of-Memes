@@ -228,7 +228,9 @@ function applyPrimitive(
           zones: {
             ...p.zones,
             board: p.zones.board.map((c) =>
-              c.instanceId === target.instanceId ? { ...c, frozen: true } : c,
+              c.instanceId === target.instanceId
+                ? { ...c, frozen: true, frozenOnTurn: s.turnNumber }
+                : c,
             ),
           },
         }));
@@ -258,7 +260,7 @@ function applyPrimitive(
             ...p.zones,
             board: p.zones.board.map((c) =>
               c.instanceId === target.instanceId
-                ? grantKeyword(c, effect.keyword)
+                ? grantKeyword(c, effect.keyword, s.turnNumber)
                 : c,
             ),
           },
@@ -324,6 +326,8 @@ function applyPrimitive(
             frozen: false,
             silenced: false,
             durabilityRemaining: null,
+            summonedTurn: s.turnNumber,
+            frozenOnTurn: null,
           };
           const boardIndex = s.players[playerId]!.zones.board.length;
           s = updatePlayer(s, playerId, (p) => ({

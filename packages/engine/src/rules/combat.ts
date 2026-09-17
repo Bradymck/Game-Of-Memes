@@ -22,6 +22,11 @@ export function applyDamageToMinion(
   const card = player.zones.board.find((c) => c.instanceId === instanceId);
   if (!card) return { state, events: [] };
 
+  // Zero (or negative, defensively) damage is a no-op — it must not
+  // consume Divine Shield. The shield check below is only reached, and
+  // only ever fires, for damage that actually does something.
+  if (amount <= 0) return { state, events: [] };
+
   if (card.divineShieldActive) {
     const nextState = updatePlayer(state, playerId, (p) => ({
       ...p,

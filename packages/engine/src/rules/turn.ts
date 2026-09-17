@@ -51,7 +51,15 @@ function refreshForTurnStart(
 /**
  * Frozen clears at the end of the frozen minion's controller's own turn
  * (real Hearthstone rule: a frozen character can't attack, and unfreezes
- * once its controller's turn ends without it having attacked).
+ * once its controller's turn ends without it having attacked) — but only
+ * once it has survived through at least one full turn boundary.
+ * `frozenOnTurn` records the turn the freeze was APPLIED on: if that's the
+ * SAME turn that's now ending (`frozenOnTurn === state.turnNumber` — e.g.
+ * an effect froze one of the active player's own minions during their own
+ * turn), clearing it here would expire the freeze before it ever
+ * restricted anything, since a Frozen character can't act on the very
+ * turn it was frozen regardless. Only clear once `frozenOnTurn <
+ * state.turnNumber`.
  */
 function clearFrozenAtTurnEnd(
   state: MatchState,
@@ -62,7 +70,10 @@ function clearFrozenAtTurnEnd(
     zones: {
       ...player.zones,
       board: player.zones.board.map((card) =>
-        card.frozen ? { ...card, frozen: false } : card,
+        card.frozen &&
+        (card.frozenOnTurn === null || card.frozenOnTurn < state.turnNumber)
+          ? { ...card, frozen: false, frozenOnTurn: null }
+          : card,
       ),
     },
   }));

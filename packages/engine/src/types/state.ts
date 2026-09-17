@@ -43,6 +43,25 @@ export interface CardInstance {
    * decremented by the engine's own turn-end upkeep (see `rules/turn.ts`),
    * never by content effects directly. */
   durabilityRemaining: number | null;
+  /** `MatchState.turnNumber` at the moment this instance was placed on a
+   * board (`engine.ts`'s `playCreature`, or the `summon` effect primitive).
+   * The sole source of truth for "is this minion still summoning-sick" —
+   * sick iff `summonedTurn === state.turnNumber` (it has not yet lived
+   * through a `refreshForTurnStart` for its controller). Distinct from
+   * `canAttack`, which also reads `false` for an already-exhausted minion
+   * that attacked earlier this same turn — `grantKeyword`'s Charge handling
+   * (`effects/keywords.ts`) needs the two told apart so re-granting Charge
+   * to a minion that simply used its attack already doesn't refresh it.
+   * Meaningless (left at its creation-time default) for a hand/deck
+   * instance that has never been on a board. */
+  summonedTurn: number;
+  /** `MatchState.turnNumber` at the moment `frozen` was last set `true`
+   * (the `freeze` effect primitive, `effects/resolveQueue.ts`). `null`
+   * whenever `frozen` is `false`. `rules/turn.ts`'s `clearFrozenAtTurnEnd`
+   * only clears a Frozen character once `frozenOnTurn < state.turnNumber`
+   * — i.e. freeze always survives through at least one full turn boundary,
+   * even when it was applied during its own controller's turn. */
+  frozenOnTurn: number | null;
 }
 
 export interface PlayerZones {
