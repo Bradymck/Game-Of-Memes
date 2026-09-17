@@ -12,5 +12,8 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts"
+  },
+  "devDependencies": {
+    "fast-check": "^3.23.2"
   }
 }

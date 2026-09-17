@@ -1,0 +1,60 @@
+import type { MatchState, PlayerId } from "../types/state";
+import type { MatchEvent } from "../types/events";
+import type { Rng } from "../rng";
+import { fisherYates } from "../rng";
+import { updatePlayer } from "./zones";
+import { beginMainPhase } from "./turn";
+
+/**
+ * Cards not kept go back into the deck, the deck is reshuffled, and the
+ * player redraws the same number of cards to refill their hand. A player
+ * with nothing to mulligan (keepInstanceIds === full hand) still sends the
+ * command — it just redraws zero cards and flips `hasMulliganed`. Once both
+ * players have mulliganed, transitions into the main phase.
+ */
+export function resolveMulligan(
+  state: MatchState,
+  playerId: PlayerId,
+  keepInstanceIds: string[],
+  rng: Rng,
+): { state: MatchState; events: MatchEvent[] } {
+  const player = state.players[playerId]!;
+  const keepSet = new Set(keepInstanceIds);
+  const kept = player.zones.hand.filter((c) => keepSet.has(c.instanceId));
+  const mulliganed = player.zones.hand.filter(
+    (c) => !keepSet.has(c.instanceId),
+  );
+
+  const shuffledDeck = fisherYates([...mulliganed, ...player.zones.deck], rng);
+  const redrawCount = mulliganed.length;
+  const redrawn = shuffledDeck.slice(0, redrawCount);
+  const remainingDeck = shuffledDeck.slice(redrawCount);
+
+  let nextState = updatePlayer(state, playerId, (p) => ({
+    ...p,
+    hasMulliganed: true,
+    zones: {
+      ...p.zones,
+      hand: [...kept, ...redrawn],
+      deck: remainingDeck,
+    },
+  }));
+
+  const events: MatchEvent[] = redrawn.map((card) => ({
+    type: "CardDrawn" as const,
+    playerId,
+    instanceId: card.instanceId,
+    definitionId: card.definitionId,
+  }));
+
+  const allMulliganed = Object.values(nextState.players).every(
+    (p) => p.hasMulliganed,
+  );
+  if (allMulliganed) {
+    const started = beginMainPhase(nextState);
+    nextState = started.state;
+    events.push(...started.events);
+  }
+
+  return { state: nextState, events };
+}
