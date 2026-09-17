@@ -312,7 +312,21 @@ importers:
         specifier: ^8.70.0
         version: 8.70.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3)
 
-  packages/protocol: {}
+  packages/protocol:
+    dependencies:
+      '@gom/engine':
+        specifier: workspace:*
+        version: link:../engine
+      zod:
+        specifier: 3.25.76
+        version: 3.25.76
+    devDependencies:
+      eslint:
+        specifier: ^9
+        version: 9.39.5(jiti@2.7.0)
+      typescript-eslint:
+        specifier: ^8.70.0
+        version: 8.70.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3)
 
 packages:
 

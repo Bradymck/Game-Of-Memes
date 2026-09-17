@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "lint": "echo \"@gom/protocol: no lint config yet, added when real code lands\"",
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests"
   },
@@ -12,5 +12,13 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@gom/engine": "workspace:*",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "eslint": "^9",
+    "typescript-eslint": "^8.70.0"
   }
 }
