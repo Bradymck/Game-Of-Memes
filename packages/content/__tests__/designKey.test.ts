@@ -149,7 +149,16 @@ describe("designKey — rich distinctness", () => {
     expect(id).not.toContain("sonic");
   });
 
-  it("two rich designs with the same name but different other custom traits get different ids", () => {
+  it("two rich designs with the same name but different other custom traits now COLLAPSE to the same id (finding #3)", () => {
+    // REWRITTEN: this used to assert the OPPOSITE — that a fingerprint of
+    // every custom trait value kept these two designs distinct. That
+    // fingerprint approach broke on `vibe-most-wanted`'s real data:
+    // `crime` there is 51 DISTINCT FREE-FORM SENTENCES across 54 designs
+    // (verified live), so folding it into a design's IDENTITY would
+    // fragment what is really one character/design into many ids the
+    // moment its flavor text so much as varies. Rich identity is the
+    // picked NAME alone now — two rows sharing a name are, by this
+    // collection's own reviewed convention, the SAME design.
     const entry = richEntry();
     const a = designKey(
       normalizeAttributes([
@@ -167,6 +176,7 @@ describe("designKey — rich distinctness", () => {
       ]),
       entry,
     );
-    expect(a).not.toBe(b);
+    expect(a).toBe(b);
+    expect(a).toBe("test-rich/ricky");
   });
 });

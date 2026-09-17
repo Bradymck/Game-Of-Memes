@@ -60,11 +60,28 @@ describe("COLLECTION_REGISTRY", () => {
     }
   });
 
-  it("exactly the two documented rich collections declare richTraitKeys", () => {
+  it("exactly the two verified-live rich collections declare richTraitKeys", () => {
+    // Finding #2: verified against the live Wield all-metadata endpoint —
+    // `mythic-y2kgames` (rich on `game`) and `vibe-most-wanted` (rich on
+    // `name`/`crime`). `jbm-ohio-city` was WRONGLY guessed rich by an
+    // earlier review and is confirmed generic/sparse now (0 of its 20
+    // real designs carry any custom trait).
     const rich = COLLECTION_REGISTRY.filter((e) => e.richTraitKeys.length > 0);
     expect(new Set(rich.map((e) => e.collectionSlug))).toEqual(
-      new Set(["mythic-y2kgames", "jbm-ohio-city"]),
+      new Set(["mythic-y2kgames", "vibe-most-wanted"]),
     );
+  });
+
+  it("rotten-riches is the one collection with an editionOverride, keyed on a trait not in its richTraitKeys", () => {
+    const withOverride = COLLECTION_REGISTRY.filter((e) => e.editionOverride);
+    expect(withOverride.map((e) => e.collectionSlug)).toEqual([
+      "rotten-riches",
+    ]);
+    for (const entry of withOverride) {
+      expect(entry.richTraitKeys).not.toContain(
+        entry.editionOverride!.traitKey,
+      );
+    }
   });
 
   it("getCollectionEntry / getCollectionEntryByContractAddress resolve consistently (case-insensitive address)", () => {

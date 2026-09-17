@@ -18,7 +18,7 @@ import { ContentManifestSchema } from "../src/manifest";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const RAW_DIR = join(__dirname, "..", "raw");
 const GENERATED_DIR = join(__dirname, "..", "generated");
-const CONTENT_VERSION = "0.1.0";
+const CONTENT_VERSION = "0.2.0";
 
 function loadRealRawSnapshots(): Record<string, RawSnapshot> {
   const snapshots: Record<string, RawSnapshot> = {};
