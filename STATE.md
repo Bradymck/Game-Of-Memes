@@ -1,5 +1,5 @@
 # Game of Memes - State & Revival Plan
-_Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial review findings fixed, then a second pass' 5 residuals fixed)_
+_Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial review findings fixed, then a second pass' 5 residuals fixed. Phase 4 stage 4a done — protocol + match server, local-only)_
 
 ## Phase status
 
@@ -9,7 +9,7 @@ _Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial rev
 | 1 | Pure engine + AI + headless sim | **Done** |
 | 2 | Content layer + classifier + one read path | Pending |
 | 3 | Single-player on the engine, in-browser (Milestone A) | **Done** (stage 3a: content minimal slice + local match runtime; stage 3b: UI rewire + `lib/game-context.tsx` deletion; stage 3c: verified in a real browser; stage 3d: 15 adversarial review findings fixed; stage 3e: 5 residual findings from a second pass fixed, see below) |
-| 4 | Protocol + match server + lobby + ticket auth (Milestone B) | Pending |
+| 4 | Protocol + match server + lobby + ticket auth (Milestone B) | **In progress** (stage 4a: `packages/protocol` + `apps/match` Durable Objects, fully tested, local-only; stage 4b: `apps/web` client, `/api/match/ticket`, lobby UI — pending) |
 | 5 | Public PVP client (Milestone C) | Pending |
 | 6 | Persistence + leaderboard (Milestone D) | Pending |
 | 7 | Docs honest pass, responsive pass, backlog filed | Pending |
@@ -742,6 +742,111 @@ built-deck-from-collection are exercised by unit tests against a mocked
 browser (stage 3c) — this pass did not touch a real wallet or the Privy
 flow at all, per this repo's testing rules, so that path is still
 "verified by the owner personally," not by automation.
+
+## What Phase 4 changed (stage 4a — protocol + match server, local-only)
+
+Built on `phase3/solo-on-engine` in an isolated worktree
+(`phase4/match-server`); touched only `packages/protocol`, `apps/match`,
+and this file, per the stage's own scope rule. **Nothing here is
+deployed.** No Cloudflare account was used, `wrangler login` was never
+run, and no network call to Cloudflare's API was made — every test runs
+against `@cloudflare/vitest-pool-workers`'s local Miniflare simulation,
+and `wrangler dev`/`wrangler deploy --dry-run` are local-only build/dev
+checks.
+
+**`packages/protocol` (real code, was a Phase 0 scaffold):** zod schemas
+as the wire's source of truth, each mirroring an `@gom/engine` type
+field-for-field via the same `z.ZodType<EngineType>` pattern
+`packages/content` already established, plus an explicit
+`Expect<MutuallyAssignable<z.infer<typeof Schema>, EngineType>>`
+compile-time check per schema (`typeAssert.ts`) — a schema drifting from
+the engine's real `Command`/`MatchEvent`/`PlayerView` types fails `tsc`,
+not a runtime test. `PROTOCOL_VERSION = 1`. `ClientMessageSchema`
+(`{v, clientSeq, matchId, command}`), `ServerMessageSchema` (discriminated
+`events | resync | rejected | error | welcome`), plus client-side
+`since`/`resync` *requests* sent over the same socket (not `Command`s).
+Lobby REST shapes (`CreateLobbyResponse`, `JoinLobbyRequest`,
+`LobbyStateResponse` — now carries an optional per-caller `ticket` field
+for polling, `ReadyRequest`, `MatchTicketPayload`) and
+`formatWsSubprotocol`/`parseWsSubprotocol` for the `gom.v<N>,
+<ticket|reconnect>.<token>` `Sec-WebSocket-Protocol` contract. 71 tests,
+all round-trip fixtures plus one asserting a stale/future `v` is rejected.
+
+**`apps/match` (real code, was a Phase 0 scaffold):** a Cloudflare Worker
+(`src/index.ts`) fronting two SQLite-backed Durable Object classes
+(`wrangler.toml`'s `new_sqlite_classes` migration):
+
+- `Lobby` (`idFromName(roomCode)`, 6-char codes excluding `0/O/1/I/L`, 10-
+  minute expiry alarm): `waiting -> connected -> ready -> started ->
+  expired`. Seats assigned by occupancy (arrival order), idempotent re-join
+  for the same `playerId`, `409` once full. Both-ready validates both decks
+  (`@gom/content`'s `validateDeck` against the free starter set —
+  injectable per `apps/match/src/content/registry.ts` so Phase 2's real
+  content pipeline is a one-function swap), seeds a `MatchRoom`, mints one
+  single-use ticket per seat. The seat whose `ready` call completes the
+  pair gets its ticket in that same response; the other seat gets its own
+  on its next `GET /lobby/:code?playerId=` poll.
+- `MatchRoom` (`idFromName(matchId)`): the one authority — every game-rule
+  decision comes from `@gom/engine`'s real `createMatch`/`applyCommand`/
+  `view`/`projectEvents`, never re-derived. WebSocket Hibernation API
+  (`acceptWebSocket`/`getWebSockets`/tags), storage split between plain
+  KV-shaped `meta`/`matchState`/`seats`/`timers` and a real SQL `events`
+  table (`serverSeq INTEGER PRIMARY KEY`) for queryable reconnect tails.
+  Ticket auth: the Worker verifies HMAC-SHA256 signature/expiry/Origin
+  statelessly (`src/auth/ticket.ts`, Web Crypto, no JWT library); the DO
+  itself enforces single-use `jti` and evicts any prior socket for the
+  same seat (accept-then-close ordering so the outgoing socket's
+  `webSocketClose` never mistakes the handoff for a real disconnect).
+  Reconnect uses a separate rotating per-seat token (opaque, DO-issued,
+  replaced on every successful reconnect) via `gom.v1, reconnect.<token>`.
+  One alarm, earliest-deadline record across three timer categories
+  (`src/durable/timers.ts`): 75s turn timeout (synthesizes `EndTurn`
+  through `applyCommand`; 3 consecutive timeouts for the same player force
+  a `Concede`), 60s disconnect grace per seat (`Concede` on expiry), and a
+  2-hour room-expiry safety net (this repo's own addition beyond the
+  plan's explicit spec — a ceiling against a fully-abandoned match holding
+  the DO open forever; documented in the code, not silently invented).
+  **One narrow, documented exception to "the DO never re-implements
+  rules"**: a 3-strike or room-expiry auto-loss calls `applyCommand`'s real
+  `Concede` branch (so `winnerId`/`phase` are 100% engine-derived) and then
+  relabels that event's `reason` field from `"concede"` to `"timeout"` —
+  safe because `reason` isn't part of `MatchState` at all, so
+  `fold(commands) == state` is untouched by the relabel.
+- Per-IP token-bucket rate limiting on lobby create/join/ready and the WS
+  upgrade path, in-memory per Worker isolate — documented as a v0
+  limitation (not global, resets on isolate eviction), not fixed here.
+
+**Tests (`apps/match/__tests__`, 20 tests, all against the real Miniflare
+runtime, none mocked):** `ticket.test.ts` (mint/verify, tampering, wrong
+secret, expiry, malformed tokens); `lobby.test.ts` (full create -> join ->
+join -> both-ready -> tickets flow, full-room 409, idempotent re-join,
+unknown room 404); `match.scripted.test.ts` (two real WebSocket clients,
+mulligan through several turns via commands picked off each seat's own
+`PlayerView` flags, asserting per-seat projection never leaks the other
+seat's hidden instance ids and `serverSeq` is monotonic); `reconnect.
+test.ts` (disconnect mid-match, reconnect with the rotated token, `since`
+tail is exactly the missed events with no dupes on a repeat request, then
+a `resync` view compared byte-for-byte against the engine's own `view()`
+call via `runInDurableObject`); `security.test.ts` (ticket replay
+rejected, second connection evicts the first with close code `4001`,
+wrong-seat command rejected, a retried `clientSeq` is acked without
+re-applying); `alarms.test.ts` (`runDurableObjectAlarm` forces the turn
+timeout to fire and synthesize `EndTurn`; three consecutive timeouts end
+the match with `reason: "timeout"`; a disconnected seat's grace alarm
+concedes it with `reason: "concede"`).
+
+**What stage 4b (not built here) must implement against this API:**
+`apps/web`'s `/api/match/ticket` route (today nothing calls `POST /lobby*`
+— that's stage 4b's job), a `GameClient` opening `wss://.../match/:id/ws`
+with the `Sec-WebSocket-Protocol` contract above, lobby UI (share link +
+`?room=` auto-join) behind a `NEXT_PUBLIC_PVP_DEV` flag, and turn-timer/
+reconnect/mulligan UX consuming the `welcome`/`events`/`resync`/`rejected`
+messages this stage already defines and tests.
+
+Verification gates for this stage: `pnpm -r typecheck`, `pnpm -r lint` (0
+errors), `pnpm -r test` (404 tests across all packages), `pnpm --filter
+@gom/web build`, `pnpm --filter @gom/match build` (`wrangler deploy
+--dry-run`, local bundling only).
 
 ## Current State (what apps/web does today)
 
