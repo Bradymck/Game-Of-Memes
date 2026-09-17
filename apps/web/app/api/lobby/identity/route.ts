@@ -1,0 +1,98 @@
+/**
+ * Stage 4b1: the ONLY place that may mint a `@gom/match` identity token
+ * (see `apps/match/README.md`'s "Identity token contract for stage 4b" —
+ * `apps/match` itself never mints one, only verifies). Two ways to reach
+ * it:
+ *
+ * 1. A real, logged-in Privy caller: `Authorization: Bearer <privy access
+ *    token>` (from the client's `getAccessToken()`). Verified server-side
+ *    via `PrivyVerifier` (`lib/identity/privyVerifier.ts`) before anything
+ *    is minted — an identity token is never mintable for an
+ *    unauthenticated caller. `playerId = the verified Privy userId` (their
+ *    Privy DID, e.g. `did:privy:clxxxx...`) — chosen over a linked wallet
+ *    address because resolving one needs a separate, rate-limited Privy
+ *    API call and would fail outright for a legitimately-authenticated
+ *    user who only has an email/social login with no wallet at all; see
+ *    `privyVerifier.ts`'s doc comment for the full reasoning. Documented
+ *    here per this stage's own requirement to record the choice.
+ *
+ * 2. Dev-only guest mode: `NEXT_PUBLIC_PVP_DEV === "true"` AND no
+ *    `Authorization` header presented -> mints a `guest:<uuid>` identity
+ *    bound to a signed, HttpOnly cookie (`lib/identity/guestCookie.ts`) so
+ *    the same browser keeps the same guest id across requests, without
+ *    ever trusting a client-chosen id. Never available unless the flag is
+ *    exactly `"true"` — see `matchServerConfig.ts::isPvpDevEnabled`.
+ *
+ * Response: `{token, playerId, exp}` — `token` is the signed identity
+ * token (`Authorization: Bearer <token>` on every lobby HTTP call,
+ * `identity.<token>` in `Sec-WebSocket-Protocol` for the match WebSocket;
+ * see `lib/lobbyApi.ts`/`lib/gameClient.ts`). `exp` (unix seconds) lets a
+ * caller schedule its own refresh before expiry — there is no refresh
+ * endpoint; re-POSTing here is the only way to get a new token.
+ *
+ * Env vars (names only — real values live in Keychain/deployment config,
+ * never this repo; see `credentials.md`):
+ *   - `PRIVY_APP_ID` / `PRIVY_APP_SECRET` — server-side Privy app
+ *     credentials for `PrivyClient` (NOT the `NEXT_PUBLIC_PRIVY_APP_ID`
+ *     the client already uses for login — that one is public by design;
+ *     these two are not).
+ *   - `LOBBY_IDENTITY_SECRET` — server-only HMAC secret. Must be the EXACT
+ *     same value `apps/match`'s Worker is configured with as
+ *     `IDENTITY_HMAC_SECRET` (shared out-of-band, e.g. both read from the
+ *     same Keychain entry at deploy time) — a token minted with a
+ *     different secret fails `verifyIdentity` outright.
+ *   - `NEXT_PUBLIC_PVP_DEV` — gates the dev guest path (see above).
+ *
+ * TTL: mints `exp - iat = 300` seconds (5 minutes) — comfortably under
+ * `@gom/protocol`'s `IDENTITY_MAX_TTL_SECONDS` (600s) hard ceiling, not
+ * against it; see that constant's own doc comment for why "well under,
+ * not at, the ceiling" matters.
+ *
+ * Rate limiting: a simple per-IP in-memory bucket (`lib/identity/
+ * rateLimit.ts`) — a documented limitation (not the durable, shared limit
+ * `apps/match`'s own `RateLimiter` DO provides), sufficient for this
+ * stage's dev-flagged, low-traffic route.
+ *
+ * This file is deliberately a thin wrapper: the actual logic (and every
+ * test) lives in `lib/identity/handleIdentityRequest.ts` — Next.js's App
+ * Router only allows a `route.ts` to export recognized route fields
+ * (`GET`/`POST`/`dynamic`/etc.), so the testable core can't live here
+ * directly without failing `next build`'s route type-checking.
+ */
+import { NextRequest, NextResponse } from "next/server";
+import {
+  handleIdentityRequest,
+  type IdentityRouteDeps,
+} from "@/lib/identity/handleIdentityRequest";
+import {
+  createPrivyVerifier,
+  type PrivyVerifier,
+} from "@/lib/identity/privyVerifier";
+
+export const dynamic = "force-dynamic";
+
+/** Lazily constructs (and memoizes the wrapper for) the real Privy-backed
+ * verifier — never at module load time, so importing this route doesn't
+ * require `PRIVY_APP_ID`/`PRIVY_APP_SECRET` to already be set (e.g. a
+ * dev-guest-only environment that never configured real Privy
+ * credentials at all). A misconfigured deployment gets a 401 on a real
+ * Privy-token attempt, not a crashed route. */
+let cachedRealVerifier: PrivyVerifier | null = null;
+function getRealVerifier(): PrivyVerifier {
+  if (!cachedRealVerifier) {
+    cachedRealVerifier = {
+      async verify(token) {
+        const appId = process.env.PRIVY_APP_ID;
+        const appSecret = process.env.PRIVY_APP_SECRET;
+        if (!appId || !appSecret) return null;
+        return createPrivyVerifier(appId, appSecret).verify(token);
+      },
+    };
+  }
+  return cachedRealVerifier;
+}
+
+export async function POST(req: NextRequest): Promise<NextResponse> {
+  const deps: IdentityRouteDeps = { verifier: getRealVerifier() };
+  return handleIdentityRequest(req, deps);
+}
