@@ -1,0 +1,39 @@
+{
+  "collectionSlug": "based-kids",
+  "contractAddress": "0x20306f3C373A445A0C607Bb0eB5Df15d29952FA4",
+  "chainId": 8453,
+  "source": "fixture",
+  "samples": [
+    {
+      "tokenId": "1001",
+      "name": "Based Kids #1001",
+      "image": "https://build.wield.xyz/vibe/boosterbox/metadata/based-kids/1001.png",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 123456
+        },
+        {
+          "trait_type": "Status",
+          "value": "Revealed"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Mint"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.12
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    }
+  ]
+}

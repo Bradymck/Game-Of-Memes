@@ -1,0 +1,118 @@
+{
+  "contentVersion": "0.1.0",
+  "collections": {
+    "based-kids": {
+      "checksum": "e6d077a698e1bfb2",
+      "definitionCount": 1,
+      "rawChecksum": "da30ac1cff3a7878"
+    },
+    "mythic-y2kgames": {
+      "checksum": "ee6d7192605ac1ba",
+      "definitionCount": 3,
+      "rawChecksum": "cae18829e1492905"
+    },
+    "unalike-faces": {
+      "checksum": "3787638851a3c474",
+      "definitionCount": 3,
+      "rawChecksum": "9c3c85f1bfca9bad"
+    },
+    "vibe-most-wanted": {
+      "checksum": "ab02154555545059",
+      "definitionCount": 3,
+      "rawChecksum": "2ed06bded4f3670c"
+    },
+    "the-cartel": {
+      "checksum": "d05f52adf40f3189",
+      "definitionCount": 3,
+      "rawChecksum": "ea8e4670e3a35dfc"
+    },
+    "jbm-ohio-city": {
+      "checksum": "7dbb4a0c2dcbabbe",
+      "definitionCount": 3,
+      "rawChecksum": "02eb07181f0e82f0"
+    },
+    "rotten-riches": {
+      "checksum": "937f8583e06fde23",
+      "definitionCount": 3,
+      "rawChecksum": "20a697744fb5aa3c"
+    }
+  },
+  "designs": {
+    "based-kids/common-generic": {
+      "collectionSlug": "based-kids",
+      "pinnedImage": "https://build.wield.xyz/vibe/boosterbox/metadata/based-kids/1001.png"
+    },
+    "mythic-y2kgames/common-generic": {
+      "collectionSlug": "mythic-y2kgames",
+      "pinnedImage": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F3c24bd61-5d20-4c98-ba38-d8ace0f65f00%2Fpublic"
+    },
+    "mythic-y2kgames/epic-generic": {
+      "collectionSlug": "mythic-y2kgames",
+      "pinnedImage": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fdcbac859-4362-4f93-1253-ef95beb9f900%2Fpublic"
+    },
+    "mythic-y2kgames/rare-generic": {
+      "collectionSlug": "mythic-y2kgames",
+      "pinnedImage": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd9f166cb-c686-4e3e-e8cd-1eb3b3892800%2Fpublic"
+    },
+    "unalike-faces/common-generic": {
+      "collectionSlug": "unalike-faces",
+      "pinnedImage": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd6337de6-b3e8-4e05-badd-6d81ad2b6400%2Fpublic"
+    },
+    "unalike-faces/epic-generic": {
+      "collectionSlug": "unalike-faces",
+      "pinnedImage": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F48faf230-69dd-4d05-c271-00adfaf64800%2Fpublic"
+    },
+    "unalike-faces/rare-generic": {
+      "collectionSlug": "unalike-faces",
+      "pinnedImage": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0c73e8dd-5fc3-429b-5425-a54c24290400%2Fpublic"
+    },
+    "vibe-most-wanted/common-generic": {
+      "collectionSlug": "vibe-most-wanted",
+      "pinnedImage": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc11c7ef2-d2c3-4af6-09d9-3e8093a88200%2Fpublic"
+    },
+    "vibe-most-wanted/epic-generic": {
+      "collectionSlug": "vibe-most-wanted",
+      "pinnedImage": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff4a4ef0e-d3af-44bc-4734-c8a1a7b0d100%2Fpublic"
+    },
+    "vibe-most-wanted/rare-generic": {
+      "collectionSlug": "vibe-most-wanted",
+      "pinnedImage": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F811a5f12-e163-40ba-4c7d-08ed8b8bda00%2Fpublic"
+    },
+    "the-cartel/common-generic": {
+      "collectionSlug": "the-cartel",
+      "pinnedImage": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F98450480-652d-4c92-1202-d7e86c16a400%2Fpublic"
+    },
+    "the-cartel/epic-generic": {
+      "collectionSlug": "the-cartel",
+      "pinnedImage": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fed75dbd0-cd4f-4ef0-4100-e17d97f44800%2Fpublic"
+    },
+    "the-cartel/rare-generic": {
+      "collectionSlug": "the-cartel",
+      "pinnedImage": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fdd1dd6e5-59f4-4263-ab80-19d1f67be000%2Fpublic"
+    },
+    "jbm-ohio-city/common-generic": {
+      "collectionSlug": "jbm-ohio-city",
+      "pinnedImage": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F6315092a-aa5f-4f7f-3136-22e8c2a37400%2Fpublic"
+    },
+    "jbm-ohio-city/epic-generic": {
+      "collectionSlug": "jbm-ohio-city",
+      "pinnedImage": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F63365385-5e70-4171-ce33-b15b72718200%2Fpublic"
+    },
+    "jbm-ohio-city/rare-generic": {
+      "collectionSlug": "jbm-ohio-city",
+      "pinnedImage": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F7ca6effe-cbae-430f-b81f-fdf8f0e10800%2Fpublic"
+    },
+    "rotten-riches/common-generic": {
+      "collectionSlug": "rotten-riches",
+      "pinnedImage": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F36a93421-c3cd-45c2-464c-f27b0e64e700%2Fpublic"
+    },
+    "rotten-riches/epic-generic": {
+      "collectionSlug": "rotten-riches",
+      "pinnedImage": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fbb0966b8-5707-4d11-644b-431182ce6b00%2Fpublic"
+    },
+    "rotten-riches/rare-generic": {
+      "collectionSlug": "rotten-riches",
+      "pinnedImage": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc46da4dd-9967-4da8-6e67-939eca57f700%2Fpublic"
+    }
+  }
+}

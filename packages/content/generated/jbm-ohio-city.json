@@ -1,0 +1,82 @@
+[
+  {
+    "id": "jbm-ohio-city/common-generic",
+    "name": "JBM: Ohio City (Common)",
+    "type": "Spell",
+    "manaCost": 1,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "dealDamage",
+          "selector": {
+            "kind": "chosen"
+          },
+          "amount": 2
+        }
+      }
+    ],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F6315092a-aa5f-4f7f-3136-22e8c2a37400%2Fpublic",
+      "ticker": "$JBMOHIOCIT"
+    }
+  },
+  {
+    "id": "jbm-ohio-city/epic-generic",
+    "name": "JBM: Ohio City (Epic)",
+    "type": "Spell",
+    "manaCost": 4,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "dealDamage",
+          "selector": {
+            "kind": "allMinions",
+            "side": "opponent"
+          },
+          "amount": 2
+        }
+      }
+    ],
+    "rarity": "Epic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F63365385-5e70-4171-ce33-b15b72718200%2Fpublic",
+      "ticker": "$JBMOHIOCIT"
+    }
+  },
+  {
+    "id": "jbm-ohio-city/rare-generic",
+    "name": "JBM: Ohio City (Rare)",
+    "type": "Spell",
+    "manaCost": 2,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "buff",
+          "selector": {
+            "kind": "chosen"
+          },
+          "attack": 1,
+          "health": 1
+        }
+      }
+    ],
+    "rarity": "Rare",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F7ca6effe-cbae-430f-b81f-fdf8f0e10800%2Fpublic",
+      "ticker": "$JBMOHIOCIT"
+    }
+  }
+]

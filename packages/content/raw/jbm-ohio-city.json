@@ -1,0 +1,883 @@
+{
+  "collectionSlug": "jbm-ohio-city",
+  "contractAddress": "0xdc7d37cae0497495f70492ca5824db8f81425695",
+  "chainId": 8453,
+  "source": "live",
+  "samples": [
+    {
+      "tokenId": "1",
+      "name": "JBM: OHIO CITY #1",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F6315092a-aa5f-4f7f-3136-22e8c2a37400%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 634329,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Lightly Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.2499010994,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "2",
+      "name": "JBM: OHIO CITY #2",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fe7b69c7f-6a00-4269-27b4-f64f57989100%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 956955,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Heavily Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.9594782933,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "3",
+      "name": "JBM: OHIO CITY #3",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F63365385-5e70-4171-ce33-b15b72718200%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Epic",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 74807,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Heavily Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.7865108054,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "4",
+      "name": "JBM: OHIO CITY #4",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F41898d08-bd3f-423f-76e9-5e16da294900%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 340376,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Lightly Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.2481934097,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "5",
+      "name": "JBM: OHIO CITY #5",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F6fa74fe3-26a9-4dc1-254e-98fe103e2700%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 433268,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Lightly Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.2126433347,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "6",
+      "name": "JBM: OHIO CITY #6",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F7ca6effe-cbae-430f-b81f-fdf8f0e10800%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Rare",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 324992,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Heavily Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.8982304935,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "7",
+      "name": "JBM: OHIO CITY #7",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F41898d08-bd3f-423f-76e9-5e16da294900%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 359857,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Heavily Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.82696828,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "8",
+      "name": "JBM: OHIO CITY #8",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fad47cfa7-523b-4ef4-011d-257bb7ca6800%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Rare",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 110818,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Moderately Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.4918104406,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "9",
+      "name": "JBM: OHIO CITY #9",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F6fa74fe3-26a9-4dc1-254e-98fe103e2700%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 484510,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Lightly Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.3286014649,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "10",
+      "name": "JBM: OHIO CITY #10",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F6315092a-aa5f-4f7f-3136-22e8c2a37400%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 712692,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Moderately Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.6649357745,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "11",
+      "name": "JBM: OHIO CITY #11",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F6fa74fe3-26a9-4dc1-254e-98fe103e2700%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 471363,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Moderately Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.4858128163,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "12",
+      "name": "JBM: OHIO CITY #12",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F67c0815b-2de6-4e5c-d9af-667e2fc01a00%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Rare",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 197011,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Heavily Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.8890419113,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "13",
+      "name": "JBM: OHIO CITY #13",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc23f8aea-975d-4259-a81c-af8f71aefc00%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Rare",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 278925,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Heavily Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.9212211654,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "14",
+      "name": "JBM: OHIO CITY #14",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F63365385-5e70-4171-ce33-b15b72718200%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Epic",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 89168,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Lightly Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.3850278615,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "15",
+      "name": "JBM: OHIO CITY #15",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F2692e945-9133-412f-20fe-0e2451ed3c00%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 747145,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Lightly Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.38752635,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "16",
+      "name": "JBM: OHIO CITY #16",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F560874eb-9bed-4323-8907-963ec6e6d000%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Epic",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 67104,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Moderately Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.6133595499,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "17",
+      "name": "JBM: OHIO CITY #17",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb023fb38-37c5-43e1-8d34-7fd561cac900%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Epic",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 18742,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Mint"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.1978793916,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "18",
+      "name": "JBM: OHIO CITY #18",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F41898d08-bd3f-423f-76e9-5e16da294900%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 415345,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Pristine"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.0476403469,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "19",
+      "name": "JBM: OHIO CITY #19",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F2692e945-9133-412f-20fe-0e2451ed3c00%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 755136,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Heavily Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.9781875483,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "20",
+      "name": "JBM: OHIO CITY #20",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F38c3570d-1780-4c75-261f-6a04a847cb00%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 573958,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Moderately Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.7159864582,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "21",
+      "name": "JBM: OHIO CITY #21",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc23f8aea-975d-4259-a81c-af8f71aefc00%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Rare",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 267346,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Moderately Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.6585599828,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "22",
+      "name": "JBM: OHIO CITY #22",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F6315092a-aa5f-4f7f-3136-22e8c2a37400%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 653232,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Moderately Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.580431551,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "23",
+      "name": "JBM: OHIO CITY #23",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F7ca6effe-cbae-430f-b81f-fdf8f0e10800%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Rare",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 317882,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Moderately Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.5761757153,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "24",
+      "name": "JBM: OHIO CITY #24",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F38c3570d-1780-4c75-261f-6a04a847cb00%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 530075,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Moderately Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.6691945355,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "25",
+      "name": "JBM: OHIO CITY #25",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc23f8aea-975d-4259-a81c-af8f71aefc00%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Rare",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 256381,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Heavily Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.9779877918,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    }
+  ]
+}

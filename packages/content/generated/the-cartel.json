@@ -1,0 +1,89 @@
+[
+  {
+    "id": "the-cartel/common-generic",
+    "name": "The Cartel (Common)",
+    "type": "Artifact",
+    "manaCost": 2,
+    "durability": 2,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "aura"
+        },
+        "effect": {
+          "kind": "buff",
+          "selector": {
+            "kind": "allMinions",
+            "side": "self"
+          },
+          "attack": 0,
+          "health": 1
+        }
+      }
+    ],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F98450480-652d-4c92-1202-d7e86c16a400%2Fpublic",
+      "ticker": "$THECARTEL"
+    }
+  },
+  {
+    "id": "the-cartel/epic-generic",
+    "name": "The Cartel (Epic)",
+    "type": "Artifact",
+    "manaCost": 5,
+    "durability": 4,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "aura"
+        },
+        "effect": {
+          "kind": "buff",
+          "selector": {
+            "kind": "allMinions",
+            "side": "self"
+          },
+          "attack": 1,
+          "health": 1
+        }
+      }
+    ],
+    "rarity": "Epic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fed75dbd0-cd4f-4ef0-4100-e17d97f44800%2Fpublic",
+      "ticker": "$THECARTEL"
+    }
+  },
+  {
+    "id": "the-cartel/rare-generic",
+    "name": "The Cartel (Rare)",
+    "type": "Artifact",
+    "manaCost": 3,
+    "durability": 3,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "aura"
+        },
+        "effect": {
+          "kind": "buff",
+          "selector": {
+            "kind": "allMinions",
+            "side": "self"
+          },
+          "attack": 0,
+          "health": 1
+        }
+      }
+    ],
+    "rarity": "Rare",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fdd1dd6e5-59f4-4263-ab80-19d1f67be000%2Fpublic",
+      "ticker": "$THECARTEL"
+    }
+  }
+]

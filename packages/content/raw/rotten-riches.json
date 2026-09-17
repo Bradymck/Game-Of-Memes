@@ -1,0 +1,887 @@
+{
+  "collectionSlug": "rotten-riches",
+  "contractAddress": "0xfF18ff973337BCc07d4B5a8Fa741b904014a1172",
+  "chainId": 8453,
+  "source": "live",
+  "samples": [
+    {
+      "tokenId": "1",
+      "name": "Rotten Riches #1",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fbb0966b8-5707-4d11-644b-431182ce6b00%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Epic",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 10735,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Lightly Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.3870509883,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "2",
+      "name": "Rotten Riches #2",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F36a93421-c3cd-45c2-464c-f27b0e64e700%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 832658,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Rarity Assigned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Heavily Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.8234284519,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "3",
+      "name": "Rotten Riches #3",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa2c13d4a-162a-4c5b-988c-6b7624935200%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 822526,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Rarity Assigned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Moderately Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.525184659,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "4",
+      "name": "Rotten Riches #4",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa639d0d4-f4e8-4d06-8723-20e9204dc700%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 697402,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Rarity Assigned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Moderately Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.6704051963,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "5",
+      "name": "Rotten Riches #5",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc2abb9a7-8773-4f50-b676-6b2e6434ec00%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 458139,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Rarity Assigned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Heavily Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.9262186753,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "6",
+      "name": "Rotten Riches #6",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc46da4dd-9967-4da8-6e67-939eca57f700%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Rare",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 231214,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Lightly Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.3720368406,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "7",
+      "name": "Rotten Riches #7",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F23dc53ca-6a4a-4b93-06ed-f57ca61f3900%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 478192,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Rarity Assigned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Pristine"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.0220811266,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "8",
+      "name": "Rotten Riches #8",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F2185d674-c847-480f-b8e8-48076084a300%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Epic",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 59208,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Moderately Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.5316121005,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "9",
+      "name": "Rotten Riches #9",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc26625c7-b521-4636-d3f3-3eb973afb500%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 779624,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Rarity Assigned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Mint"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.1178967818,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "10",
+      "name": "Rotten Riches #10",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Faf36b63c-1f84-4245-d905-7ba9dddbb400%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Rare",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 105517,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Heavily Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.7902239397,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "11",
+      "name": "Rotten Riches #11",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5bb413b4-e7fd-4cbb-fac6-4911cb15d100%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 631671,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Rarity Assigned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Heavily Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.9794803372,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "12",
+      "name": "Rotten Riches #12",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fe2bfd9aa-ccae-4bed-0eeb-a4262a773c00%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 373914,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Rarity Assigned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Moderately Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.4754396275,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "13",
+      "name": "Rotten Riches #13",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F4c1ad2b4-a1c3-4048-fe5e-3e47acfa8400%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 954140,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Rarity Assigned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Pristine"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.0472580188,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "14",
+      "name": "Rotten Riches #14",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb8fe19e5-8074-4b0e-c71d-db672fb7f800%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 705902,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Rarity Assigned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Moderately Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.6870082693,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "15",
+      "name": "Rotten Riches #15",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F1a6ea018-496c-4392-202e-62198890bf00%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Epic",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 24963,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Mint"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.1231923329,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "16",
+      "name": "Rotten Riches #16",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F8b153651-d548-4264-4868-057d89de2500%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Epic",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 63757,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Lightly Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.4004499597,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "17",
+      "name": "Rotten Riches #17",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ffc61dd9d-9866-42c2-4dee-58c0e27d3e00%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Rare",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 210478,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Moderately Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.6679761788,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        },
+        {
+          "trait_type": "Foil",
+          "value": "Yes"
+        }
+      ]
+    },
+    {
+      "tokenId": "18",
+      "name": "Rotten Riches #18",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F9572e672-2b09-41cd-bfec-122b0c6df400%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 680436,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Rarity Assigned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Mint"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.1684941047,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "19",
+      "name": "Rotten Riches #19",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fac37b016-1218-4470-40ae-ab716f989c00%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 604983,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Rarity Assigned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Mint"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.1891621518,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "20",
+      "name": "Rotten Riches #20",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F9de2a48b-28ce-4b41-d45c-fa80bd577e00%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 962257,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Rarity Assigned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Moderately Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.5562760565,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "21",
+      "name": "Rotten Riches #21",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F949bbf6f-c46b-4338-bf11-5da910880500%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 688458,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Rarity Assigned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Pristine"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.0482453419,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "22",
+      "name": "Rotten Riches #22",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F12f07ce6-f5c9-493c-4deb-a6b75433f100%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 626981,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Rarity Assigned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Lightly Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.3466973561,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "23",
+      "name": "Rotten Riches #23",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F791ea907-71d1-4274-816d-505b6deb9700%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 543247,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Rarity Assigned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Heavily Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.8244489687,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "24",
+      "name": "Rotten Riches #24",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F9d460798-1de7-4c50-86ed-22ef8a038400%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 972230,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Rarity Assigned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Lightly Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.3822573287,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "25",
+      "name": "Rotten Riches #25",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa4ae921b-c3b6-47f2-b501-6e161316d600%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 695154,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Rarity Assigned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Moderately Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.6494636317,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    }
+  ]
+}

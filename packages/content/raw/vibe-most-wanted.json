@@ -1,0 +1,883 @@
+{
+  "collectionSlug": "vibe-most-wanted",
+  "contractAddress": "0xF14C1dC8Ce5fE65413379F76c43fA1460C31E728",
+  "chainId": 8453,
+  "source": "live",
+  "samples": [
+    {
+      "tokenId": "1",
+      "name": "Vibe Most Wanted #1",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc11c7ef2-d2c3-4af6-09d9-3e8093a88200%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 450710,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Heavily Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.9846220477,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "2",
+      "name": "Vibe Most Wanted #2",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F48532394-43ef-46fa-49f1-c2ea600f6400%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 664110,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Mint"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.0741870914,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "3",
+      "name": "Vibe Most Wanted #3",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F811a5f12-e163-40ba-4c7d-08ed8b8bda00%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Rare",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 176003,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Moderately Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.7081297303,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "9",
+      "name": "Vibe Most Wanted #9",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff4a4ef0e-d3af-44bc-4734-c8a1a7b0d100%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Epic",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 52409,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Heavily Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.8529960466,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "10",
+      "name": "Vibe Most Wanted #10",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc0e67dfa-3b4a-4c14-7460-783866f87900%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Rare",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 311476,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Mint"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.0849544451,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "11",
+      "name": "Vibe Most Wanted #11",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa7a49109-1d1a-464f-9b72-0bc2e4ce3f00%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 889090,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Rarity Assigned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Heavily Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.8633166922,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "12",
+      "name": "Vibe Most Wanted #12",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc0e67dfa-3b4a-4c14-7460-783866f87900%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Rare",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 288521,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Moderately Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.6795067515,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "13",
+      "name": "Vibe Most Wanted #13",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff4a4ef0e-d3af-44bc-4734-c8a1a7b0d100%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Epic",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 84402,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Heavily Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.819836394,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "14",
+      "name": "Vibe Most Wanted #14",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F869c891c-0b23-4ff9-6ad0-649159956200%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 681065,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Rarity Assigned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Heavily Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.822848644,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "15",
+      "name": "Vibe Most Wanted #15",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff4a4ef0e-d3af-44bc-4734-c8a1a7b0d100%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Epic",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 81106,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Rarity Assigned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Heavily Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.7752951018,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "16",
+      "name": "Vibe Most Wanted #16",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa7a49109-1d1a-464f-9b72-0bc2e4ce3f00%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 834614,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Rarity Assigned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Moderately Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.4613865778,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "17",
+      "name": "Vibe Most Wanted #17",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F811a5f12-e163-40ba-4c7d-08ed8b8bda00%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Rare",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 195725,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Rarity Assigned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Mint"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.1352503298,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "18",
+      "name": "Vibe Most Wanted #18",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa7a49109-1d1a-464f-9b72-0bc2e4ce3f00%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 964477,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Rarity Assigned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Moderately Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.58473484,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "19",
+      "name": "Vibe Most Wanted #19",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F48532394-43ef-46fa-49f1-c2ea600f6400%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 616466,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Heavily Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.7769067874,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "20",
+      "name": "Vibe Most Wanted #20",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa7a49109-1d1a-464f-9b72-0bc2e4ce3f00%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 863524,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Moderately Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.6244472312,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "21",
+      "name": "Vibe Most Wanted #21",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F869c891c-0b23-4ff9-6ad0-649159956200%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 782515,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Lightly Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.3295980279,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "22",
+      "name": "Vibe Most Wanted #22",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F869c891c-0b23-4ff9-6ad0-649159956200%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 831876,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Heavily Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.9140913127,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "23",
+      "name": "Vibe Most Wanted #23",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc11c7ef2-d2c3-4af6-09d9-3e8093a88200%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 398844,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Lightly Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.4441102557,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "24",
+      "name": "Vibe Most Wanted #24",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa7a49109-1d1a-464f-9b72-0bc2e4ce3f00%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 875453,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Moderately Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.4500957578,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "28",
+      "name": "Vibe Most Wanted #28",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F48532394-43ef-46fa-49f1-c2ea600f6400%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 610523,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Mint"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.1113627225,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "29",
+      "name": "Vibe Most Wanted #29",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F48532394-43ef-46fa-49f1-c2ea600f6400%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 578678,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Lightly Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.3118445305,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "30",
+      "name": "Vibe Most Wanted #30",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F869c891c-0b23-4ff9-6ad0-649159956200%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 816101,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Lightly Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.2711347976,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "31",
+      "name": "Vibe Most Wanted #31",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F48532394-43ef-46fa-49f1-c2ea600f6400%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 509529,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Mint"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.1390161753,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "32",
+      "name": "Vibe Most Wanted #32",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F811a5f12-e163-40ba-4c7d-08ed8b8bda00%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Rare",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 196512,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Mint"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.1977508978,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    },
+    {
+      "tokenId": "33",
+      "name": "Vibe Most Wanted #33",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa7a49109-1d1a-464f-9b72-0bc2e4ce3f00%2Fpublic",
+      "attributes": [
+        {
+          "trait_type": "Rarity",
+          "value": "Common",
+          "display_type": "string"
+        },
+        {
+          "trait_type": "Randomness",
+          "value": 920024,
+          "display_type": "number"
+        },
+        {
+          "trait_type": "Status",
+          "value": "Burned"
+        },
+        {
+          "trait_type": "Wear",
+          "value": "Moderately Played"
+        },
+        {
+          "trait_type": "Wear Value",
+          "value": 0.6237363118,
+          "display_type": "number",
+          "max_value": 1
+        },
+        {
+          "trait_type": "Foil",
+          "value": "None"
+        }
+      ]
+    }
+  ]
+}

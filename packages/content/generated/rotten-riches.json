@@ -1,0 +1,84 @@
+[
+  {
+    "id": "rotten-riches/common-generic",
+    "name": "Rotten Riches (Common)",
+    "type": "Spell",
+    "manaCost": 1,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "dealDamage",
+          "selector": {
+            "kind": "chosen"
+          },
+          "amount": 2
+        }
+      }
+    ],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F36a93421-c3cd-45c2-464c-f27b0e64e700%2Fpublic",
+      "ticker": "$ROTTENRICH"
+    }
+  },
+  {
+    "id": "rotten-riches/epic-generic",
+    "name": "Rotten Riches (Epic)",
+    "type": "Artifact",
+    "manaCost": 5,
+    "durability": 4,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "aura"
+        },
+        "effect": {
+          "kind": "buff",
+          "selector": {
+            "kind": "allMinions",
+            "side": "self"
+          },
+          "attack": 1,
+          "health": 1
+        }
+      }
+    ],
+    "rarity": "Epic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fbb0966b8-5707-4d11-644b-431182ce6b00%2Fpublic",
+      "ticker": "$ROTTENRICH"
+    }
+  },
+  {
+    "id": "rotten-riches/rare-generic",
+    "name": "Rotten Riches (Rare)",
+    "type": "Spell",
+    "manaCost": 2,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "buff",
+          "selector": {
+            "kind": "chosen"
+          },
+          "attack": 1,
+          "health": 1
+        }
+      }
+    ],
+    "rarity": "Rare",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc46da4dd-9967-4da8-6e67-939eca57f700%2Fpublic",
+      "ticker": "$ROTTENRICH"
+    }
+  }
+]

@@ -1,0 +1,78 @@
+[
+  {
+    "id": "vibe-most-wanted/common-generic",
+    "name": "Vibe Most Wanted (Common)",
+    "type": "Spell",
+    "manaCost": 1,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "draw",
+          "side": "self",
+          "amount": 1
+        }
+      }
+    ],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc11c7ef2-d2c3-4af6-09d9-3e8093a88200%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/epic-generic",
+    "name": "Vibe Most Wanted (Epic)",
+    "type": "Spell",
+    "manaCost": 4,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "heal",
+          "selector": {
+            "kind": "heroSelf"
+          },
+          "amount": 6
+        }
+      }
+    ],
+    "rarity": "Epic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff4a4ef0e-d3af-44bc-4734-c8a1a7b0d100%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  },
+  {
+    "id": "vibe-most-wanted/rare-generic",
+    "name": "Vibe Most Wanted (Rare)",
+    "type": "Spell",
+    "manaCost": 2,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "dealDamage",
+          "selector": {
+            "kind": "chosen"
+          },
+          "amount": 3
+        }
+      }
+    ],
+    "rarity": "Rare",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F811a5f12-e163-40ba-4c7d-08ed8b8bda00%2Fpublic",
+      "ticker": "$VIBEMOSTWA"
+    }
+  }
+]

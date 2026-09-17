@@ -1,0 +1,78 @@
+[
+  {
+    "id": "mythic-y2kgames/common-generic",
+    "name": "Mythic y2kGames (Common)",
+    "type": "Spell",
+    "manaCost": 1,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "draw",
+          "side": "self",
+          "amount": 1
+        }
+      }
+    ],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F3c24bd61-5d20-4c98-ba38-d8ace0f65f00%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/epic-generic",
+    "name": "Mythic y2kGames (Epic)",
+    "type": "Spell",
+    "manaCost": 4,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "heal",
+          "selector": {
+            "kind": "heroSelf"
+          },
+          "amount": 6
+        }
+      }
+    ],
+    "rarity": "Epic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fdcbac859-4362-4f93-1253-ef95beb9f900%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/rare-generic",
+    "name": "Mythic y2kGames (Rare)",
+    "type": "Spell",
+    "manaCost": 2,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "dealDamage",
+          "selector": {
+            "kind": "chosen"
+          },
+          "amount": 3
+        }
+      }
+    ],
+    "rarity": "Rare",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd9f166cb-c686-4e3e-e8cd-1eb3b3892800%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  }
+]

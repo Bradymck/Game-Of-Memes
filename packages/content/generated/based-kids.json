@@ -1,0 +1,28 @@
+[
+  {
+    "id": "based-kids/common-generic",
+    "name": "Based Kids (Common)",
+    "type": "Spell",
+    "manaCost": 1,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "dealDamage",
+          "selector": {
+            "kind": "chosen"
+          },
+          "amount": 2
+        }
+      }
+    ],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://build.wield.xyz/vibe/boosterbox/metadata/based-kids/1001.png",
+      "ticker": "$BASEDKIDS"
+    }
+  }
+]

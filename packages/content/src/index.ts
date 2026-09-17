@@ -17,6 +17,139 @@ export { createRegistry } from "./registry";
 
 export { STARTER_SET } from "./starter";
 
+// --- Stage 2a: collection registry -----------------------------------
+// NOTE: imported via the explicit "./registry/index" path, never the bare
+// "./registry" specifier above (which resolves to the PRE-EXISTING
+// `registry.ts` file — `createRegistry`, the engine `ContentRegistry`
+// builder — since a file takes precedence over a same-named sibling
+// directory in every resolver this monorepo uses). Keeping this deep and
+// explicit avoids that collision ever mattering, rather than relying on
+// file-over-directory precedence being consistent everywhere.
+export {
+  COLLECTION_REGISTRY,
+  getCollectionEntry,
+  getCollectionEntryByContractAddress,
+  listCollectionSlugs,
+  CollectionRegistryEntrySchema,
+  RegistryPolicySchema,
+  TraitMappingRuleSchema,
+  parseCollectionRegistryEntry,
+  resolveEffectivePolicy,
+  isClassifiable,
+  SYNTHETIC_TOKENS,
+  syntheticTokenIds,
+} from "./registry/index";
+export type {
+  CollectionRegistryEntry,
+  RegistryPolicy,
+  TraitMappingRule,
+  InterfaceDetection,
+} from "./registry/index";
+
+// --- Stage 2a: classifier ---------------------------------------------
+export {
+  classify,
+  normalizeAttributes,
+  sanitizeTraitString,
+  designKey,
+  isRichDesign,
+  fnv1a32,
+  toHex32,
+  stableChecksum,
+  hashRoll,
+  hashPick,
+  pickBaselineKeyword,
+  pickGenericEffects,
+  EFFECT_BANK_VERSION,
+  applyLexicon,
+} from "./classifier/index";
+export type {
+  ClassifyOptions,
+  NormalizedAttributes,
+  RawAttribute,
+  LexiconMatch,
+} from "./classifier/index";
+
+// --- Stage 2a: instances + chain ownership resolution ------------------
+export { resolveInstance } from "./instances/index";
+export type {
+  RawTokenMetadata,
+  ResolveInstanceInput,
+  ResolveInstanceResult,
+  ResolveInstanceFailure,
+} from "./instances/index";
+
+export { ipfsToHttp, resolveOwnedInstances, PACK_ABI } from "./chain/index";
+export type {
+  WieldOwnedItem,
+  WieldOwnerPage,
+  WieldOwnerFetch,
+  ChainReader,
+  MetadataFetch,
+  ResolveOwnedInstancesInput,
+  ResolveOwnedInstancesResult,
+  DroppedOwnedItem,
+} from "./chain/index";
+
+// --- Stage 2a: manifest (published-content lookup) ----------------------
+export {
+  ContentManifestSchema,
+  parseContentManifest,
+  manifestToPublishedDesignLookup,
+  EMPTY_PUBLISHED_DESIGN_LOOKUP,
+} from "./manifest";
+export type {
+  ContentManifest,
+  ManifestDesignEntry,
+  CollectionManifestEntry,
+  PublishedDesignLookup,
+} from "./manifest";
+
+// --- Stage 2a: deck format + facets -------------------------------------
+export {
+  UNRESTRICTED_FORMAT,
+  isStarterDefinitionId,
+  validateDeckAgainstFormat,
+  fillWithStarterCards,
+  deriveDeckFacets,
+  collectionLabelForDefinition,
+  LEGACY_COLLECTION_LABEL,
+  SYNTHETIC_COLLECTION_LABEL,
+  STARTER_COLLECTION_LABEL,
+} from "./deck/index";
+export type {
+  DeckFormat,
+  FormatDeckError,
+  FormatValidationResult,
+  DeckFacets,
+  FacetCount,
+} from "./deck/index";
+
+// --- Stage 2a: content pipeline (pure core; CLI scripts live in
+// top-level pipeline/, outside this package's typecheck) ----------------
+export {
+  buildContent,
+  diffContent,
+  verifyContent,
+  stableStringify,
+} from "./pipeline/index";
+export type {
+  BuildContentInput,
+  BuildContentResult,
+  DiffResult,
+  DiffEntry,
+  VerifyResult,
+  VerifyIssue,
+  VerifyContentInput,
+  RawSnapshot,
+  RawTokenSample,
+} from "./pipeline/index";
+export {
+  RawSnapshotSchema,
+  RawTokenSampleSchema,
+  parseRawSnapshot,
+} from "./pipeline/index";
+
 export { adaptLegacyCards, legacyDefinitionId } from "./adapters/legacyCards";
 export type {
   LegacyCard,
