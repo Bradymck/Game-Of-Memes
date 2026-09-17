@@ -6,7 +6,8 @@
   "scripts": {
     "lint": "echo \"@gom/engine: no lint config yet, added when real code lands\"",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "golden:make": "tsx scripts/make-golden.ts"
   },
   "main": "./src/index.ts",
   "types": "./src/index.ts",

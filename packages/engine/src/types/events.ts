@@ -17,11 +17,23 @@ export interface TurnStartedEvent {
   turnNumber: number;
 }
 
+/**
+ * `instanceId`/`definitionId` are optional (rather than a second union
+ * member) so a redacted event is still a plain `CardDrawnEvent`, not a
+ * different `MatchEvent` variant `MatchEvent` consumers would need to
+ * special-case. Every `CardDrawnEvent` the engine itself constructs
+ * (`rules/draw.ts`, `rules/mulligan.ts`) always sets both fields and never
+ * sets `hidden`. `hidden: true` with both fields absent appears ONLY on the
+ * output of `projectEvents()` (stage 3), when it redacts an opponent's draw
+ * for a player who must not learn the drawn card's identity — see
+ * `projectEvents.ts`'s redaction table.
+ */
 export interface CardDrawnEvent {
   type: "CardDrawn";
   playerId: PlayerId;
-  instanceId: string;
-  definitionId: string;
+  instanceId?: string;
+  definitionId?: string;
+  hidden?: true;
 }
 
 export interface CardBurnedEvent {

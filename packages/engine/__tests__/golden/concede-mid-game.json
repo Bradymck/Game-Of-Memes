@@ -1,0 +1,240 @@
+{
+  "name": "concede-mid-game",
+  "matchId": "concede-mid-game",
+  "seed": "golden-concede",
+  "decks": {
+    "p1": [
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "spell-heal-4-chosen",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "spell-heal-4-chosen",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "spell-heal-4-chosen",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "spell-heal-4-chosen",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "spell-heal-4-chosen",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "spell-heal-4-chosen",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "spell-heal-4-chosen",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "spell-heal-4-chosen",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "spell-heal-4-chosen",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "spell-heal-4-chosen"
+    ],
+    "p2": [
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "spell-heal-4-chosen",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "spell-heal-4-chosen",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "spell-heal-4-chosen",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "spell-heal-4-chosen",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "spell-heal-4-chosen",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "spell-heal-4-chosen",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "spell-heal-4-chosen",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "spell-heal-4-chosen",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "spell-heal-4-chosen",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "spell-heal-4-chosen"
+    ]
+  },
+  "commands": [
+    {
+      "type": "Mulligan",
+      "playerId": "p1",
+      "keepInstanceIds": [
+        "p1-2",
+        "p1-8",
+        "p1-9",
+        "p1-3"
+      ]
+    },
+    {
+      "type": "Mulligan",
+      "playerId": "p2",
+      "keepInstanceIds": [
+        "p2-29",
+        "p2-18",
+        "p2-10",
+        "p2-3"
+      ]
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p1"
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p2"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p1",
+      "instanceId": "p1-9",
+      "boardIndex": 0
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p1"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p2",
+      "instanceId": "p2-3",
+      "boardIndex": 0
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p2"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p1",
+      "instanceId": "p1-20",
+      "target": {
+        "kind": "minion",
+        "instanceId": "p2-3"
+      }
+    },
+    {
+      "type": "Attack",
+      "playerId": "p1",
+      "attackerInstanceId": "p1-9",
+      "target": {
+        "kind": "hero",
+        "playerId": "p2"
+      }
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p1"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p2",
+      "instanceId": "p2-14",
+      "target": {
+        "kind": "hero",
+        "playerId": "p1"
+      }
+    },
+    {
+      "type": "Attack",
+      "playerId": "p2",
+      "attackerInstanceId": "p2-3",
+      "target": {
+        "kind": "hero",
+        "playerId": "p1"
+      }
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p2"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p1",
+      "instanceId": "p1-7",
+      "boardIndex": 1
+    },
+    {
+      "type": "Attack",
+      "playerId": "p1",
+      "attackerInstanceId": "p1-9",
+      "target": {
+        "kind": "minion",
+        "instanceId": "p2-3"
+      }
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p1"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p2",
+      "instanceId": "p2-29",
+      "target": {
+        "kind": "minion",
+        "instanceId": "p1-7"
+      }
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p2",
+      "instanceId": "p2-20",
+      "target": {
+        "kind": "minion",
+        "instanceId": "p1-7"
+      }
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p2"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p1",
+      "instanceId": "p1-22",
+      "boardIndex": 1
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p1",
+      "instanceId": "p1-2",
+      "target": {
+        "kind": "hero",
+        "playerId": "p2"
+      }
+    },
+    {
+      "type": "Attack",
+      "playerId": "p1",
+      "attackerInstanceId": "p1-7",
+      "target": {
+        "kind": "hero",
+        "playerId": "p2"
+      }
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p1"
+    },
+    {
+      "type": "Concede",
+      "playerId": "p2"
+    }
+  ],
+  "expectedHash": "43405ea65e0ae974",
+  "expectedEventCount": 46
+}

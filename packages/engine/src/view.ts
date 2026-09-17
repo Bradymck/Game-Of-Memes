@@ -1,0 +1,302 @@
+import { getEffectiveStats } from "./effects/auras";
+import { requiresChosenTarget } from "./effects/selectors";
+import { legalCommands } from "./engine";
+import { checkAttack, getLegalAttackTargets } from "./rules/predicates";
+import type { EngineContext, Keyword } from "./types/cards";
+import type {
+  CardInstance,
+  MatchState,
+  Phase,
+  PlayerId,
+  PlayerState,
+} from "./types/state";
+
+/**
+ * The hidden-information projection of `MatchState` for one player. Built
+ * fresh from `state` on every read (never cached/stored) so it can never go
+ * stale relative to the authoritative state.
+ *
+ * NEVER present anywhere in this file's output: `seed`, `rngCursor`, the
+ * opponent's hand contents, or deck order/contents (only `deckCount`). See
+ * `__tests__/view.test.ts` for the property test asserting this by
+ * `Object.keys` deep-walk.
+ *
+ * DEVIATION FROM THE PLAN'S ABBREVIATED SIGNATURE: the plan writes
+ * `view(state, playerId) -> PlayerView`, but `MinionView`'s effective stats
+ * (`getEffectiveStats`) and `CardInstanceView.canPlay`/`requiresTarget`
+ * (`legalCommands`, `requiresChosenTarget`) both need the `ContentRegistry`
+ * to resolve card definitions (mana cost, effect bindings, aura sources) —
+ * there is no way to compute either without it. `view()` therefore takes a
+ * third `ctx: EngineContext` parameter, the same context every other
+ * ctx-needing engine entry point (`applyCommand`, `legalCommands`,
+ * `getEffectiveStats`) already requires. Same pattern as `CardInstance`'s
+ * own doc comment in `types/state.ts` justifying fields the plan's
+ * shorthand omitted but implementation requires.
+ */
+
+export interface CardInstanceView {
+  instanceId: string;
+  definitionId: string;
+  /** True iff at least one legal `PlayCard` command exists for this
+   * instance right now (untargeted, or with some currently-valid target) —
+   * derived from the exact same `legalCommands` the server itself would
+   * accept, not a re-implementation of mana/board-cap/target rules. */
+  canPlay: boolean;
+  /** True iff this card's `battlecry` binding(s) contain a `chosen`
+   * selector, i.e. playing it requires a client-supplied `target`. Lets a
+   * client (or `isLegalFromView`) distinguish "not playable at all" from
+   * "playable, but you must pick a target first" without needing its own
+   * copy of the content registry's effect bindings. */
+  requiresTarget: boolean;
+}
+
+export interface MinionView {
+  instanceId: string;
+  definitionId: string;
+  ownerId: PlayerId;
+  /** Effective (base + permanent buffs + live auras) attack. */
+  attack: number;
+  /** Effective current health (effective max health - damage taken). */
+  health: number;
+  /** Effective max health. */
+  maxHealth: number;
+  keywords: Keyword[];
+  /** True iff this instance's OWNER could legally issue an `Attack` command
+   * with it right now (reuses `rules/predicates.ts::checkAttack` +
+   * `getLegalAttackTargets` against the real `state`, not a re-derivation).
+   * Computed the same way regardless of which side of the view this minion
+   * is on: for the opponent's minions on your turn this is always `false`
+   * (`NOT_YOUR_TURN`), which is correct and reveals nothing hidden (whose
+   * turn it is, and every input `checkAttack` reads, is public). */
+  canAttack: boolean;
+  attacksRemaining: number;
+  divineShieldActive: boolean;
+  frozen: boolean;
+  silenced: boolean;
+}
+
+export interface ArtifactView {
+  instanceId: string;
+  definitionId: string;
+  durabilityRemaining: number | null;
+}
+
+export interface GraveyardCardView {
+  instanceId: string;
+  definitionId: string;
+}
+
+export interface SelfView {
+  heroHealth: number;
+  heroArmor: number;
+  mana: number;
+  maxMana: number;
+  hand: CardInstanceView[];
+  board: MinionView[];
+  graveyard: GraveyardCardView[];
+  artifact: ArtifactView | null;
+  deckCount: number;
+  fatigueCounter: number;
+  /** NOT in the plan's abbreviated field list. Needed so `isLegalFromView`
+   * can decide `ALREADY_MULLIGANED` for your own `Mulligan` command without
+   * a `MatchState` — not hidden info (a player always knows their own
+   * mulligan status), so exposing it leaks nothing. Self-only: deciding the
+   * legality of anyone else's `Mulligan` command is out of scope for
+   * `isLegalFromView` regardless (see that file's doc comment). */
+  hasMulliganed: boolean;
+}
+
+export interface OpponentView {
+  /** NOT in the plan's abbreviated field list. Player identities are
+   * public in a two-player match; without this there would be no way to
+   * construct a `TargetRef{kind:"hero", playerId}` naming the opponent, or
+   * for `isLegalFromView` to build `getOpponentId`-shaped lookups. Same
+   * "necessary, neither optional" justification as `CardInstance.ownerId`
+   * in `types/state.ts`. */
+  id: PlayerId;
+  heroHealth: number;
+  heroArmor: number;
+  mana: number;
+  maxMana: number;
+  handCount: number;
+  board: MinionView[];
+  graveyard: GraveyardCardView[];
+  artifact: ArtifactView | null;
+  deckCount: number;
+  fatigueCounter: number;
+}
+
+export interface PlayerView {
+  matchId: string;
+  contentVersion: string;
+  phase: Phase;
+  turnNumber: number;
+  activePlayerId: PlayerId;
+  you: PlayerId;
+  winnerId: PlayerId | null;
+  self: SelfView;
+  opponent: OpponentView;
+}
+
+function computeCanAttack(
+  state: MatchState,
+  ownerId: PlayerId,
+  instanceId: string,
+): boolean {
+  if (state.phase !== "main" || state.activePlayerId !== ownerId) {
+    return false;
+  }
+  for (const target of getLegalAttackTargets(state, ownerId)) {
+    if (checkAttack(state, ownerId, instanceId, target).legal) return true;
+  }
+  return false;
+}
+
+function buildMinionView(
+  state: MatchState,
+  ctx: EngineContext,
+  card: CardInstance,
+): MinionView {
+  const stats = getEffectiveStats(state, card.instanceId, ctx);
+  return {
+    instanceId: card.instanceId,
+    definitionId: card.definitionId,
+    ownerId: card.ownerId,
+    attack: stats.attack,
+    health: stats.health,
+    maxHealth: stats.maxHealth,
+    keywords: card.keywords,
+    canAttack: computeCanAttack(state, card.ownerId, card.instanceId),
+    attacksRemaining: card.attacksRemaining,
+    divineShieldActive: card.divineShieldActive,
+    frozen: card.frozen,
+    silenced: card.silenced,
+  };
+}
+
+function buildArtifactView(artifact: CardInstance | null): ArtifactView | null {
+  if (!artifact) return null;
+  return {
+    instanceId: artifact.instanceId,
+    definitionId: artifact.definitionId,
+    durabilityRemaining: artifact.durabilityRemaining,
+  };
+}
+
+function buildGraveyardView(cards: CardInstance[]): GraveyardCardView[] {
+  return cards.map((c) => ({
+    instanceId: c.instanceId,
+    definitionId: c.definitionId,
+  }));
+}
+
+/** Mirrors `rules/predicates.ts`'s private `anyBindingRequiresChosenTarget`
+ * (and `engine.ts`'s private `playCardVariants`' identical inline check) —
+ * both already duplicate this exact one-line filter rather than exporting
+ * it; this is a third, equally-thin instance of the same established
+ * pattern, built only from the exported `requiresChosenTarget` primitive. */
+function cardRequiresChosenTarget(
+  ctx: EngineContext,
+  definitionId: string,
+): boolean {
+  const def = ctx.content.get(definitionId);
+  if (!def) return false;
+  return def.effects.some(
+    (b) => b.trigger.kind === "battlecry" && requiresChosenTarget(b.effect),
+  );
+}
+
+function buildHandView(
+  ctx: EngineContext,
+  hand: CardInstance[],
+  playableInstanceIds: Set<string>,
+): CardInstanceView[] {
+  return hand.map((c) => ({
+    instanceId: c.instanceId,
+    definitionId: c.definitionId,
+    canPlay: playableInstanceIds.has(c.instanceId),
+    requiresTarget: cardRequiresChosenTarget(ctx, c.definitionId),
+  }));
+}
+
+function buildSelfView(
+  state: MatchState,
+  ctx: EngineContext,
+  player: PlayerState,
+  playableInstanceIds: Set<string>,
+): SelfView {
+  return {
+    heroHealth: player.heroHealth,
+    heroArmor: player.heroArmor,
+    mana: player.mana,
+    maxMana: player.maxMana,
+    hand: buildHandView(ctx, player.zones.hand, playableInstanceIds),
+    board: player.zones.board.map((c) => buildMinionView(state, ctx, c)),
+    graveyard: buildGraveyardView(player.zones.graveyard),
+    artifact: buildArtifactView(player.artifact),
+    deckCount: player.zones.deck.length,
+    fatigueCounter: player.fatigueCounter,
+    hasMulliganed: player.hasMulliganed,
+  };
+}
+
+function buildOpponentView(
+  state: MatchState,
+  ctx: EngineContext,
+  opponentId: PlayerId,
+  player: PlayerState,
+): OpponentView {
+  return {
+    id: opponentId,
+    heroHealth: player.heroHealth,
+    heroArmor: player.heroArmor,
+    mana: player.mana,
+    maxMana: player.maxMana,
+    handCount: player.zones.hand.length,
+    board: player.zones.board.map((c) => buildMinionView(state, ctx, c)),
+    graveyard: buildGraveyardView(player.zones.graveyard),
+    artifact: buildArtifactView(player.artifact),
+    deckCount: player.zones.deck.length,
+    fatigueCounter: player.fatigueCounter,
+  };
+}
+
+export function view(
+  state: MatchState,
+  forPlayerId: PlayerId,
+  ctx: EngineContext,
+): PlayerView {
+  const self = state.players[forPlayerId];
+  if (!self) {
+    throw new Error(`view: unknown player "${forPlayerId}"`);
+  }
+  const opponentId = Object.keys(state.players).find(
+    (id) => id !== forPlayerId,
+  );
+  if (!opponentId) {
+    throw new Error(`view: no opponent found for "${forPlayerId}"`);
+  }
+  const opponent = state.players[opponentId]!;
+
+  // Computed once, from the real `legalCommands`, and sliced per hand card
+  // below — guarantees `canPlay` can never disagree with what `applyCommand`
+  // would actually accept.
+  const legal = legalCommands(state, forPlayerId, ctx);
+  const playableInstanceIds = new Set(
+    legal
+      .filter((c) => c.type === "PlayCard")
+      .map((c) => (c as { instanceId: string }).instanceId),
+  );
+
+  return {
+    matchId: state.matchId,
+    contentVersion: state.contentVersion,
+    phase: state.phase,
+    turnNumber: state.turnNumber,
+    activePlayerId: state.activePlayerId,
+    you: forPlayerId,
+    winnerId: state.winnerId,
+    self: buildSelfView(state, ctx, self, playableInstanceIds),
+    opponent: buildOpponentView(state, ctx, opponentId, opponent),
+  };
+}

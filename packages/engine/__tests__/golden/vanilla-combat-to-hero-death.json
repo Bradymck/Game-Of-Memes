@@ -1,0 +1,210 @@
+{
+  "name": "vanilla-combat-to-hero-death",
+  "matchId": "vanilla-combat-to-hero-death",
+  "seed": "golden-vanilla-combat",
+  "decks": {
+    "p1": [
+      "vanilla-2-2",
+      "m-a5-h3-charge",
+      "m-a10-h5-charge",
+      "vanilla-3-3",
+      "vanilla-2-2",
+      "m-a5-h3-charge",
+      "m-a10-h5-charge",
+      "vanilla-3-3",
+      "vanilla-2-2",
+      "m-a5-h3-charge",
+      "m-a10-h5-charge",
+      "vanilla-3-3",
+      "vanilla-2-2",
+      "m-a5-h3-charge",
+      "m-a10-h5-charge",
+      "vanilla-3-3",
+      "vanilla-2-2",
+      "m-a5-h3-charge",
+      "m-a10-h5-charge",
+      "vanilla-3-3",
+      "vanilla-2-2",
+      "m-a5-h3-charge",
+      "m-a10-h5-charge",
+      "vanilla-3-3",
+      "vanilla-2-2",
+      "m-a5-h3-charge",
+      "m-a10-h5-charge",
+      "vanilla-3-3",
+      "vanilla-2-2",
+      "m-a5-h3-charge"
+    ],
+    "p2": [
+      "vanilla-2-2",
+      "m-a5-h3-charge",
+      "m-a10-h5-charge",
+      "vanilla-3-3",
+      "vanilla-2-2",
+      "m-a5-h3-charge",
+      "m-a10-h5-charge",
+      "vanilla-3-3",
+      "vanilla-2-2",
+      "m-a5-h3-charge",
+      "m-a10-h5-charge",
+      "vanilla-3-3",
+      "vanilla-2-2",
+      "m-a5-h3-charge",
+      "m-a10-h5-charge",
+      "vanilla-3-3",
+      "vanilla-2-2",
+      "m-a5-h3-charge",
+      "m-a10-h5-charge",
+      "vanilla-3-3",
+      "vanilla-2-2",
+      "m-a5-h3-charge",
+      "m-a10-h5-charge",
+      "vanilla-3-3",
+      "vanilla-2-2",
+      "m-a5-h3-charge",
+      "m-a10-h5-charge",
+      "vanilla-3-3",
+      "vanilla-2-2",
+      "m-a5-h3-charge"
+    ]
+  },
+  "commands": [
+    {
+      "type": "Mulligan",
+      "playerId": "p2",
+      "keepInstanceIds": [
+        "p2-29",
+        "p2-19",
+        "p2-2",
+        "p2-27"
+      ]
+    },
+    {
+      "type": "Mulligan",
+      "playerId": "p1",
+      "keepInstanceIds": [
+        "p1-2",
+        "p1-19",
+        "p1-8",
+        "p1-9"
+      ]
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p2",
+      "instanceId": "p2-2",
+      "boardIndex": 0
+    },
+    {
+      "type": "Attack",
+      "playerId": "p2",
+      "attackerInstanceId": "p2-2",
+      "target": {
+        "kind": "hero",
+        "playerId": "p1"
+      }
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p2"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p1",
+      "instanceId": "p1-2",
+      "boardIndex": 0
+    },
+    {
+      "type": "Attack",
+      "playerId": "p1",
+      "attackerInstanceId": "p1-2",
+      "target": {
+        "kind": "hero",
+        "playerId": "p2"
+      }
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p1"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p2",
+      "instanceId": "p2-18",
+      "boardIndex": 1
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p2",
+      "instanceId": "p2-29",
+      "boardIndex": 2
+    },
+    {
+      "type": "Attack",
+      "playerId": "p2",
+      "attackerInstanceId": "p2-29",
+      "target": {
+        "kind": "hero",
+        "playerId": "p1"
+      }
+    },
+    {
+      "type": "Attack",
+      "playerId": "p2",
+      "attackerInstanceId": "p2-2",
+      "target": {
+        "kind": "hero",
+        "playerId": "p1"
+      }
+    },
+    {
+      "type": "Attack",
+      "playerId": "p2",
+      "attackerInstanceId": "p2-18",
+      "target": {
+        "kind": "minion",
+        "instanceId": "p1-2"
+      }
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p2"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p1",
+      "instanceId": "p1-24",
+      "boardIndex": 0
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p1"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p2",
+      "instanceId": "p2-12",
+      "boardIndex": 2
+    },
+    {
+      "type": "Attack",
+      "playerId": "p2",
+      "attackerInstanceId": "p2-2",
+      "target": {
+        "kind": "minion",
+        "instanceId": "p1-24"
+      }
+    },
+    {
+      "type": "Attack",
+      "playerId": "p2",
+      "attackerInstanceId": "p2-29",
+      "target": {
+        "kind": "hero",
+        "playerId": "p1"
+      }
+    }
+  ],
+  "expectedHash": "8d17b660f48b70f4",
+  "expectedEventCount": 42
+}

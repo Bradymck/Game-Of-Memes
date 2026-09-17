@@ -14,3 +14,8 @@ export * from "./effects/keywords";
 export * from "./effects/triggers";
 export * from "./effects/resolveQueue";
 export { sweepDeaths, checkHeroDeaths } from "./rules/deaths";
+export * from "./view";
+export * from "./projectEvents";
+export * from "./isLegalFromView";
+export * from "./serialize";
+export * from "./sim/replay";
