@@ -4,11 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "lint": "echo \"@gom/engine: no lint config yet, added when real code lands\"",
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
-    "golden:make": "tsx scripts/make-golden.ts",
-    "sim": "tsx sim/cli.ts"
+    "golden:make": "tsx scripts/make-golden.ts"
   },
   "main": "./src/index.ts",
   "types": "./src/index.ts",
@@ -17,6 +16,7 @@
   },
   "devDependencies": {
     "fast-check": "^3.23.2",
-    "@gom/ai": "workspace:*"
+    "eslint": "^9",
+    "typescript-eslint": "^8.70.0"
   }
 }

@@ -1,37 +1,45 @@
-import { buildCandidates } from "@gom/ai";
-import type { AIPolicy } from "@gom/ai";
-import { applyCommand, createMatch } from "../src/engine";
-import { view } from "../src/view";
-import { createRng } from "../src/rng";
-import { DEFAULT_RULESET } from "../src/constants";
+import { buildCandidates } from "../src/candidates";
+import type { AIPolicy } from "../src/policy";
 import {
+  applyCommand,
+  createMatch,
+  view,
+  createRng,
+  DEFAULT_RULESET,
   allKnownInstanceIds,
   checkStepInvariants,
-} from "../src/sim/invariants";
+} from "@gom/engine";
 import type {
   CardDefinition,
   ContentRegistry,
   EngineContext,
-} from "../src/types/cards";
-import type { MatchState, PlayerId, Ruleset } from "../src/types/state";
+  MatchState,
+  PlayerId,
+  Ruleset,
+  Rng,
+} from "@gom/engine";
 import { sampleDeck } from "./deckSampler";
-import type { Rng } from "../src/rng";
 
 /**
  * Headless AI-vs-AI simulation harness: no Node APIs, no `console`, no
  * `Math.random` — everything platform-specific (arg parsing, `process`,
  * printing JSON) lives in `sim/cli.ts` instead. Drives each match with the
  * exact loop shape the plan specifies: `createMatch`, then repeatedly ask
- * the active player's `AIPolicy` (from `@gom/ai`) for a command out of
+ * the active player's `AIPolicy` for a command out of
  * `buildCandidates(view(state, activeId, ctx))` and apply it, running the
- * stage-3 invariant checks (`src/sim/invariants.ts` — the SAME functions
- * `__tests__/invariants.property.test.ts` uses) after every command.
+ * engine's own invariant checks (`@gom/engine`'s `checkStepInvariants` —
+ * the SAME function `packages/engine/__tests__/invariants.property.test.ts`
+ * uses) after every command.
  *
- * `@gom/ai` is a devDependency of `@gom/engine` used only by this file and
- * `sim/cli.ts` — neither is part of the library barrel (`src/index.ts`),
- * so `packages/engine`'s actual shipped surface still has zero runtime
- * dependencies. This mirrors `fast-check` being a devDependency used only
- * by `__tests__/*`.
+ * Lives in `packages/ai` (moved here from `packages/engine/sim` — see
+ * ADR-worthy history in the fix that closed the `@gom/engine <-> @gom/ai`
+ * dependency cycle this file used to cause): it's the one place that
+ * legitimately needs BOTH a real match engine AND `@gom/ai`'s policies in
+ * the same process, and `@gom/ai` already depends on `@gom/engine` as a
+ * normal runtime dependency, so this direction has no cycle. Neither this
+ * file nor `sim/cli.ts` is part of `packages/ai`'s library barrel
+ * (`src/index.ts`) — dev/ops tooling, not shipped surface, same treatment
+ * `packages/engine/scripts/make-golden.ts` gets for its own package.
  */
 
 const PLAYER_A: PlayerId = "A";

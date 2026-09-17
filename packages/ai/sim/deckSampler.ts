@@ -1,6 +1,5 @@
-import { fisherYates } from "../src/rng";
-import type { Rng } from "../src/rng";
-import type { CardDefinition } from "../src/types/cards";
+import { fisherYates } from "@gom/engine";
+import type { Rng, CardDefinition } from "@gom/engine";
 
 /**
  * Builds one legal, seeded 30-card deck from a definition pool: 2 copies

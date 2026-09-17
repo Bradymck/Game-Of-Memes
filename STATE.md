@@ -96,18 +96,23 @@ rules engine (`createMatch`/`applyCommand`/`legalCommands`/`view`/
   summoned at least once in the same match; ids are now tracked empirically
   instead (an instance is "known" the moment it's actually observed
   somewhere).
-- `packages/engine/sim/` (top-level, not part of the published library
-  barrel — same treatment as `scripts/make-golden.ts`): `fixtures/
+- `packages/ai/sim/` (top-level, not part of the published library barrel
+  — same treatment as `packages/engine/scripts/make-golden.ts`; moved here
+  from `packages/engine/sim/` after Phase 1 review — that location gave
+  `@gom/engine` a devDependency on `@gom/ai` just to run its own tests, a
+  real cycle since `@gom/ai` already depends on `@gom/engine`): `fixtures/
   vanillaSet.ts` (41 plain-data `CardDefinition`s across Creature/Spell/
   Artifact and all five rarities, Taunt included — an early stand-in for
   `packages/content`'s eventual starter set); `deckSampler.ts` (seeded
   30-card decks, 2-copy cap, 1-copy cap for Legendary/Mythic); `aiVsAi.ts`
   (`runMatches({matches, seed, policyA, policyB, content, deckSampler?,
   ruleset?}) -> SimStats`, driving each match through the real
-  `createMatch`/`buildCandidates`/`applyCommand` loop and the invariant
-  checker above); `cli.ts` (the one file allowed Node APIs — excluded from
-  `tsconfig.json`'s `include`, same as `scripts/make-golden.ts`).
-- Sim CLI: `pnpm --filter @gom/engine sim -- --matches N --seed S --a
+  `createMatch`/`buildCandidates`/`applyCommand` loop and `@gom/engine`'s
+  own `checkStepInvariants`); `cli.ts` (the one file allowed Node APIs —
+  excluded from `tsconfig.json`'s `include`, same as `make-golden.ts`).
+  `packages/engine/src/sim/{invariants,replay}.ts` stay in the engine —
+  pure, platform-free, and needed by the engine's own test suite.
+- Sim CLI: `pnpm --filter @gom/ai sim -- --matches N --seed S --a
   easy|normal|hard --b easy|normal|hard` (root `pnpm sim` forwards to it),
   prints one `SimStats` JSON line (pnpm's own `> script name` banner lines
   print before it unless you pass `--silent`/`-s`).
@@ -120,12 +125,15 @@ rules engine (`createMatch`/`applyCommand`/`legalCommands`/`view`/
   4 requires instead: `buildCandidates` never yields anything
   `isLegalFromView` rejects, and no policy ever answers outside its own
   candidate list).
-- 1000-match verification (`--seed 42 --a hard --b normal`, `DEFAULT_RULESET`,
-  `sim/fixtures/vanillaSet.ts` content): 481 wins for hard, 519 for normal,
-  0 draws, avg 22.32 turns/match, avg 71.235 commands/match, 166 max
-  commands in any one match (well under the 300 hard cap), **0 invariant
-  violations**, full batch in ~3.4s. Run twice with the same seed: byte-
-  identical JSON output (empty diff) — see this PR's description for the
+- 1000-match verification (`pnpm --filter @gom/ai sim -- --matches 1000
+  --seed 42 --a hard --b normal`, `DEFAULT_RULESET`,
+  `packages/ai/sim/fixtures/vanillaSet.ts` content — re-run after the
+  post-review rules fixes, numbers below supersede the original Phase 1
+  run): 464 wins for hard, 536 for normal, 0 draws, avg 22.56 turns/match,
+  avg 72.126 commands/match, 175 max commands in any one match (well under
+  the 300 hard cap), **0 invariant violations**. Run twice with the same
+  seed: byte-identical JSON output (empty diff) — see this PR's description
+  for the
   exact commands.
 
 ## Current State (what apps/web does today)

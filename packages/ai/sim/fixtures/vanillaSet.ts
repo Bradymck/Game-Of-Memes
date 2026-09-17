@@ -1,5 +1,4 @@
-import type { CardDefinition } from "../../src/types/cards";
-import type { CardEffectBinding } from "../../src/types/effects";
+import type { CardDefinition, CardEffectBinding } from "@gom/engine";
 
 /**
  * ~40 plain-data card definitions spanning Creature/Spell/Artifact and all
