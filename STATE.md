@@ -1,5 +1,5 @@
 # Game of Memes - State & Revival Plan
-_Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial review findings fixed, then a second pass' 5 residuals fixed. Phase 4 stage 4a done — protocol + match server, local-only. Phase 4 stage 4b1 done — apps/web identity route, GameClient, useOnlineMatch; no UI yet. Phase 4 stage 4b2 done — dev-flagged online lobby + match screen; Milestone B reached LOCALLY, proven by a two-browser-context Playwright e2e including a mid-match reconnect. Phase 4 stage 4c done — the whole dev-flagged PVP flow verified live in a real browser pair (one real Chrome tab + one isolated headless Playwright context), 2 client bugs found and fixed, 1 reported. Phase 4 stage 4d done — an independent adversarial review of the `phase4b/pvp-client` branch, 14 findings fixed, including the stats-undercount-after-reconnect defect stage 4c reported but left open)_
+_Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial review findings fixed, then a second pass' 5 residuals fixed. Phase 4 stage 4a done — protocol + match server, local-only. Phase 4 stage 4b1 done — apps/web identity route, GameClient, useOnlineMatch; no UI yet. Phase 4 stage 4b2 done — dev-flagged online lobby + match screen; Milestone B reached LOCALLY, proven by a two-browser-context Playwright e2e including a mid-match reconnect. Phase 4 stage 4c done — the whole dev-flagged PVP flow verified live in a real browser pair (one real Chrome tab + one isolated headless Playwright context), 2 client bugs found and fixed, 1 reported. Phase 4 stage 4d done — an independent adversarial review of the `phase4b/pvp-client` branch, 14 findings fixed, including the stats-undercount-after-reconnect defect stage 4c reported but left open. Phase 2 stage 2a done — the full content package on branch `phase2/content`: classifier, collection registry (7 collections), generic effect bank, curated lexicon, deck rules, ownership resolution, and the ingest/build/verify/publish pipeline; content version 0.1.0 built from real live on-chain data for 6 of 7 collections. apps/web is UNTOUCHED — stage 2b wires `/api/collection` + the deck builder)_
 
 ## Phase status
 
@@ -7,7 +7,7 @@ _Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial rev
 |---|---|---|
 | 0 | Repo restructure into pnpm monorepo, honest docs, CI, deletions | **Done** |
 | 1 | Pure engine + AI + headless sim | **Done** |
-| 2 | Content layer + classifier + one read path | Pending |
+| 2 | Content layer + classifier + one read path | Stage 2a **Done** (full `packages/content`, branch `phase2/content`); stage 2b (`apps/web` `/api/collection` + deck builder cutover) Pending |
 | 3 | Single-player on the engine, in-browser (Milestone A) | **Done** (stage 3a: content minimal slice + local match runtime; stage 3b: UI rewire + `lib/game-context.tsx` deletion; stage 3c: verified in a real browser; stage 3d: 15 adversarial review findings fixed; stage 3e: 5 residual findings from a second pass fixed, see below) |
 | 4 | Protocol + match server + lobby + ticket auth (Milestone B) | **Done, locally, verified in a real browser** (stage 4a: `packages/protocol` + `apps/match` Durable Objects, fully tested, local-only; stage 4b1: `apps/web`'s identity route, `GameClient`, `useOnlineMatch`; stage 4b2: dev-flagged lobby UI + online match screen, proven end-to-end by a two-browser-context Playwright suite; stage 4c: the same flow driven by hand in a real Chrome tab + an isolated headless Playwright context, 2 client bugs found and fixed; stage 4d: an independent adversarial review of the pvp-client branch, 14 findings fixed — see "What Phase 4 changed (stage 4d..." below. Still no Cloudflare deployment/account) |
 | 5 | Public PVP client (Milestone C) | Pending |
@@ -1949,3 +1949,206 @@ that instead of porting it.
   excluded from `vitest.config.ts` and no Playwright job exists. This is a
   recorded gap, not a silent one: e2e stays manual (`pnpm --filter @gom/web
   exec playwright test`) until Phase 7's CI hardening pass adds it.
+
+## What Phase 2 changed (stage 2a — content package: classifier, registry, pipeline)
+
+Built on branch `phase2/content` (worktree
+`/Users/ari/Documents/Github/.worktrees/gom-phase2`), CONTENT PACKAGE ONLY —
+`packages/engine`, `packages/ai`, and every `apps/*` are untouched in this
+stage. `packages/content` already existed (schema, `createRegistry`,
+`STARTER_SET`, `validateDeck`, the legacy adapter, from stage 3a) — this
+stage adds the FULL classifier pipeline the plan's "Content layer" section
+describes.
+
+**New modules (`packages/content/src/`):**
+
+- `registry/` — `CollectionRegistryEntrySchema` (zod), 7 checked-in
+  `registry/collections/*.json` files (one per known VibeMarket contract,
+  seeded from `apps/web/lib/vibemarket-contracts.ts`), `registry/index.ts`
+  (loads + validates + indexes them, normalizes `traitMappingRules` casing
+  once at load time), `registry/policy.ts` (`resolveEffectivePolicy` —
+  an authored `generic`/`allowlisted` policy is downgraded to `blocked`
+  unless the BoosterDropV2 interface was actually confirmed during
+  ingest), `registry/tokens.ts` (`SYNTHETIC_TOKENS`, currently one
+  `synthetic/token-1-1` "Forged Copy" the `jbm-ohio-city` lexicon's
+  "forgery" mapping summons).
+- `classifier/` — `normalize.ts` (sanitizes + splits standard-six vs
+  custom trait attributes; custom trait KEYS AND VALUES are both
+  lowercased — a deviation from the plan's literal "lowercase keys" text,
+  required so `lexicon.ts`'s exact-match lookup against the registry's own
+  lowercased rules actually fires on real mixed-case on-chain data),
+  `hash.ts` (FNV-1a 32-bit + a second reversed-string pass combined for
+  `stableChecksum`), `designKey.ts` (sparse
+  `"<slug>/<rarity>-generic"` collapsing; rich
+  `"<slug>/<slugified-name>-<fingerprint>"`), `keywordPool.ts` (the
+  rarity-keyed baseline keyword pool), `effectBank.ts` (the generic
+  Spell/Artifact effect bank, versioned via `EFFECT_BANK_VERSION`),
+  `lexicon.ts` (`applyLexicon` — exact-match plus a documented `"*"`
+  wildcard `traitValue`, since the plan's own example, "a 'game' trait ->
+  Charge", maps regardless of which game — see below), `classify.ts` (the
+  full pure classifier).
+- `instances/resolveInstance.ts` — builds a `CardInstance` from raw
+  tokenURI JSON; `pending`/pinned-art logic reads a `PublishedDesignLookup`
+  (`src/manifest.ts`) rather than ever rendering a raw third-party image
+  URL directly, per the plan's "Art" rule.
+- `chain/` — `resolveOwnedInstances` ports `apps/web/app/api/cards/
+  route.ts`'s Wield-owner-listing + on-chain-multicall logic behind
+  injected `WieldOwnerFetch`/`ChainReader`/`MetadataFetch` interfaces (no
+  `viem` or `fetch` import in this function itself), with NO `limit=200`
+  cap (pages until Wield stops returning a cursor) and both `instances`
+  AND freshly-classified `definitions` in its result. `chain/index.ts`
+  exports the exact `PACK_ABI` the legacy route already uses.
+- `deck/format.ts` + `deck/facets.ts` — `validateDeckAgainstFormat` (adds
+  banned-card and a `"standard"` starter-restriction policy on top of the
+  existing `validateDeck`), `fillWithStarterCards` (deterministic, no RNG,
+  gap-filling per the plan's "starter cards fill any gap" rule),
+  `deriveDeckFacets` (type/cost/collection/rarity/keyword filter facets).
+- `src/pipeline/` (pure, typechecked, unit-tested) — `buildContent`,
+  `diffContent`, `verifyContent`, `stableStringify`, `rawSnapshot.ts`
+  schema. Top-level `pipeline/` (sibling of `src/`, Node scripts run via
+  `tsx`, excluded from `tsc` the same way `packages/engine/scripts/
+  make-golden.ts` and `packages/ai/sim/cli.ts` are) — `ingest.ts`,
+  `build.ts`, `diff.ts`, `verify.ts`, `publish.ts`.
+- `src/constants.ts`, `src/manifest.ts` — small additions; `baseStats.ts`
+  gained an `Artifact`-only `durability` field (the plan's stats table
+  never specified one, which left every classified Artifact defaulting to
+  `@gom/engine`'s `durability ?? 1` — dying at the end of its first turn);
+  `validateDeck.ts`'s `isGenericDefinitionId` now also recognizes a
+  classifier collapsed-sparse id (`"...-generic"`), not just `legacy/`.
+
+**Two deliberate deviations from the plan's literal text** (both because
+the ALREADY-IMPLEMENTED `@gom/engine`/`@gom/content` schemas this stage is
+barred from changing don't have the shape the plan assumed):
+
+1. No `source.kind: "synthetic"` field — `CardDefinition` has no `source`
+   field at all. `STARTER_SET`/`SYNTHETIC_TOKENS` keep their existing
+   id-prefix convention (`synthetic/...`) instead.
+2. No `legendary: true` flag — `validateDeck.ts`'s copy cap already keys
+   off `rarity` directly (`Legendary`/`Mythic` -> cap 1), so a separate
+   flag would be redundant, not missing functionality.
+3. `jbm-ohio-city`'s "poisoning" trait mapping does NOT use the plan's own
+   suggested `aura` + `dealDamage` shape — `@gom/engine`'s
+   `effects/auras.ts` documents that an `aura` trigger is INERT unless
+   paired with a `buff` effect. That literal shape would validate against
+   the schema but be a silently dead card. Substituted a real `battlecry`
+   chip-damage effect that keeps the poison flavor without claiming the
+   real (v1.1, not-yet-built) Poisonous keyword — documented in the
+   registry JSON's own rule `notes`.
+
+**Registry (7 entries, all BoosterDropV2-confirmed live, none `blocked`):**
+
+| Slug | Contract | Policy | Sparse/Rich |
+|---|---|---|---|
+| `based-kids` | `0x2030...52FA4` | generic | Sparse |
+| `mythic-y2kgames` | `0x3eA4...8bC366` | allowlisted | Rich (seeded per plan; see caveat) |
+| `unalike-faces` | `0xEa60...0a56Ea` | generic | Sparse |
+| `vibe-most-wanted` | `0xF14C...c31E728` | generic | Sparse |
+| `the-cartel` | `0xc0B0...2E6eBDd` | generic | Sparse |
+| `jbm-ohio-city` | `0xdc7d...425695` | allowlisted | Rich (seeded per plan; see caveat) |
+| `rotten-riches` | `0xfF18...014a1172` | generic | Sparse |
+
+Names/slugs/descriptions were fetched live from Wield's
+`GET /vibe/boosterbox/contractAddress/{address}` (the one confirmed-working
+Wield endpoint — no bulk "all-metadata" listing endpoint exists; every
+guessed path 404s). **Caveat on the two "rich" collections:** the plan
+names `mythic-y2kgames` (a `game` trait) and `jbm-ohio-city` (`name`/`crime`
+traits) as its two known rich collections with concrete lexicon rules
+(`game -> Charge`; `crime`: `poisoning`/`assault`/`arson`/`grand theft`/
+`forgery`). This build's real `content:ingest` run sampled 25 live opened
+tokens per collection (on-chain, via an Alchemy Base RPC after the free
+public endpoint proved too rate-limited for batched `multicall` reads) —
+**zero** carried either trait; every sampled design showed only the six
+standard `trait_type`s. `richTraitKeys`/`traitMappingRules` are seeded
+per the plan's documented fact regardless (so the rich path activates the
+moment a design actually carrying the trait is ingested, with no code
+change), and `classify()`'s rich + lexicon behavior is independently
+verified by fixture-based unit tests — but today's real generated content
+for these two collections is 100% sparse-generic. `based-kids` also found
+zero opened tokens on-chain in this run (a genuinely low-activity contract,
+not an RPC issue — every other collection got 25 live samples on the same
+run) and falls back to a documented constructed fixture
+(`pipeline/fixtures/rawSamples.ts`).
+
+**Pipeline run (real, not simulated):** `WIELD_API_KEY` was read from
+Keychain into the ingest script's environment (never printed/written to
+disk) but turned out not to be required — no bulk Wield metadata endpoint
+exists, so ingestion is on-chain `getTokenRarity`/`tokenURI` sampling, the
+same approach `apps/web/app/api/cards/route.ts` already uses in
+production. `content:ingest` -> `content:build` (contentVersion `0.1.0`)
+-> `content:verify` all ran for real:
+
+| Collection | Source | Samples | Definitions | Types |
+|---|---|---|---|---|
+| based-kids | fixture | 1 | 1 | Spell |
+| mythic-y2kgames | live | 25 | 3 | Spell x3 |
+| unalike-faces | live | 25 | 3 | Spell x2, Artifact x1 |
+| vibe-most-wanted | live | 25 | 3 | Spell x3 |
+| the-cartel | live | 25 | 3 | Artifact x3 |
+| jbm-ohio-city | live | 25 | 3 | Spell x3 |
+| rotten-riches | live | 25 | 3 | Spell x2, Artifact x1 |
+
+19 definitions total, one per (collection, rarity actually observed) —
+every collection only had Common/Rare/Epic designs among its live samples,
+so no Legendary/Mythic definitions exist yet in this content version (they
+will appear automatically once a Legendary/Mythic token is ingested — the
+classifier doesn't need every rarity present to run). `content:verify`
+passed clean (schema + vocabulary + lexicon-safety + a real temp-dir
+rebuild-and-byte-diff determinism check). Raw snapshots
+(`packages/content/raw/*.json`) and generated output
+(`packages/content/generated/*.json` + `manifest.json`) are both committed
+— no owner addresses anywhere in either (ingest samples by scanning
+tokenId ranges, never by wallet).
+
+**Tests:** 158 tests across 17 new/updated files in
+`packages/content/__tests__/` (111 new stage-2a tests + the 47 pre-existing
+ones, all still green) covering: hostile-input normalization; sparse
+design-key collapsing (1000 tokens -> 1 id) and rich-design distinctness;
+worked classifier examples (a sparse Common landing on Spell with the
+plan's exact generic-bank effect; a rich Legendary with a mapped `crime`
+trait producing a 7/6/7 Creature with the lexicon's deathrattle); hash-roll
+distribution sanity; the keyword pool; lexicon unmapped-value and
+injection-attempt cases (control chars/HTML/prototype-pollution-shaped
+strings all resolve to nothing, never reach a keyword/effect kind);
+`resolveOwnedInstances` with fixture fetch/chain fakes (pagination with no
+cap, rarity-0 skip, ipfs mapping, a rejected-fetch/"timeout" case);
+`validateDeckAgainstFormat`/`fillWithStarterCards`; `deriveDeckFacets`;
+pipeline determinism (real committed raw data built twice, byte-identical)
+and `diffContent`'s added/changed/removed classification. Every generated
+definition is independently re-verified against `CardDefinitionSchema` +
+walked for engine-vocabulary-only effect kinds in `pipeline.test.ts`,
+using the actual committed `raw/`/`generated/` data, not synthetic
+fixtures.
+
+**Gates (stage 2a):** `pnpm --filter @gom/content typecheck && lint &&
+test` clean (0 errors, 0 warnings, 158/158 passed); `pnpm -r typecheck`
+clean (6 packages); `pnpm -r test` — 755 passed, 0 failed (engine 209,
+protocol 125, content 158, ai 20, apps/match 68, apps/web 175);
+`content:build` run twice back-to-back and `content:verify`'s own
+temp-dir rebuild both confirm byte-identical output.
+
+**What stage 2b (`apps/web`) must wire, in the same PR as the cutover:**
+
+- `apps/web/app/api/collection/route.ts` calling `@gom/content`'s
+  `resolveOwnedInstances` (real `viem` `PublicClient` + a real Wield
+  `fetch` as the injected `ChainReader`/`WieldOwnerFetch`), returning
+  `{instances, definitions, contentVersion, starterSet}` — the plan's "one
+  read path".
+- `hooks/useCollection.ts` (or equivalent) consuming that route instead of
+  `useVibeMarketCards`/`useOpenedCards`.
+- Deck builder facets wired to `deriveDeckFacets`, format checks wired to
+  `validateDeckAgainstFormat` (`UNRESTRICTED_FORMAT` for solo/unranked,
+  same as today).
+- Delete in the SAME PR as the cutover (per the plan's "grep-verify zero
+  imports before each deletion" rule): `app/api/cards/route.ts`,
+  `hooks/useVibeMarketCards.ts`, `hooks/useOpenedCards.ts`,
+  `hooks/useUnopenedPacks.ts`, `hooks/useBaseScanPacks.ts`,
+  `lib/basescanIndexer.ts`, `lib/completePackIndexer.ts`,
+  `lib/transferIndexer.ts`, `lib/openedCards.ts`,
+  `lib/pack-opening-types.ts`, `lib/marketStats.ts`'s
+  `calculateCardStats`+siblings, `app/draft/*`, `hooks/usePythVRF.ts`,
+  `components/pack-opening/*`, `app/api/packs/route.ts` — the in-app VRF
+  pack-opening flow, per the plan's "Players open packs on Vibe Market's
+  site" decision.
+- A real `content:publish` run (semver bump + `CHANGELOG.md`) once stage
+  2b's cutover is ready to ship — this stage only ran `ingest`/`build`/
+  `verify`; `manifest.json`'s `publishedAt` is still unset.
