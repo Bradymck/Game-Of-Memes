@@ -1,0 +1,90 @@
+import { DEFAULT_RULESET } from "@gom/engine";
+import type { ContentRegistry, Ruleset } from "@gom/engine";
+
+export type DeckErrorCode = "WRONG_SIZE" | "UNKNOWN_CARD" | "TOO_MANY_COPIES";
+
+export interface DeckError {
+  code: DeckErrorCode;
+  message: string;
+}
+
+export type ValidateDeckResult =
+  { ok: true } | { ok: false; errors: DeckError[] };
+
+const LEGACY_PREFIX = "legacy/";
+
+/**
+ * Ids exempt from the per-definition copy cap below. Per the plan's fixed
+ * deck rules: "generic (collapsed) definitions have no per-definition
+ * cap" because each one already represents an individually-scarce real
+ * NFT (`legacy/<contract>-<tokenId>`, from `adapters/legacyCards.ts`) — a
+ * player can never actually hold two copies of the exact same token, so
+ * there is nothing for a copy cap to police. `isGenericDefinitionId`
+ * checks the `"legacy/"` prefix today; a future non-legacy generic source
+ * (e.g. `packages/content`'s own sparse-collection collapsing) would add
+ * its own recognizable prefix/marker here rather than replacing this
+ * check.
+ */
+export function isGenericDefinitionId(definitionId: string): boolean {
+  return definitionId.startsWith(LEGACY_PREFIX);
+}
+
+function copyCapFor(rarity: string): number {
+  return rarity === "Legendary" || rarity === "Mythic" ? 1 : 2;
+}
+
+/**
+ * One pure function, usable by both the deck builder UI (stage 3b) and
+ * (later) the match server, per the plan's "one pure function" rule.
+ * Enforces exactly `rules.deckSize` cards, every id resolving in
+ * `registry`, and the max-copies-per-definition rule above — nothing
+ * else. Collects every violation rather than stopping at the first, so a
+ * deck builder can show a player everything wrong with a deck in one
+ * pass.
+ */
+export function validateDeck(
+  deck: string[],
+  registry: ContentRegistry,
+  rules: Ruleset = DEFAULT_RULESET,
+): ValidateDeckResult {
+  const errors: DeckError[] = [];
+
+  if (deck.length !== rules.deckSize) {
+    errors.push({
+      code: "WRONG_SIZE",
+      message: `Deck has ${deck.length} card(s); ruleset requires exactly ${rules.deckSize}.`,
+    });
+  }
+
+  const counts = new Map<string, number>();
+  const unknownIds = new Set<string>();
+
+  for (const definitionId of deck) {
+    if (!registry.has(definitionId)) {
+      unknownIds.add(definitionId);
+      continue;
+    }
+    counts.set(definitionId, (counts.get(definitionId) ?? 0) + 1);
+  }
+
+  for (const definitionId of unknownIds) {
+    errors.push({
+      code: "UNKNOWN_CARD",
+      message: `Unknown card definition "${definitionId}".`,
+    });
+  }
+
+  for (const [definitionId, count] of counts) {
+    if (isGenericDefinitionId(definitionId)) continue;
+    const definition = registry.get(definitionId)!;
+    const cap = copyCapFor(definition.rarity);
+    if (count > cap) {
+      errors.push({
+        code: "TOO_MANY_COPIES",
+        message: `"${definitionId}" appears ${count} time(s); max ${cap} allowed for rarity ${definition.rarity}.`,
+      });
+    }
+  }
+
+  return errors.length > 0 ? { ok: false, errors } : { ok: true };
+}
