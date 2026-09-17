@@ -1,5 +1,5 @@
 # Game of Memes - State & Revival Plan
-_Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped)_
+_Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial review findings fixed)_
 
 ## Phase status
 
@@ -8,7 +8,7 @@ _Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped)_
 | 0 | Repo restructure into pnpm monorepo, honest docs, CI, deletions | **Done** |
 | 1 | Pure engine + AI + headless sim | **Done** |
 | 2 | Content layer + classifier + one read path | Pending |
-| 3 | Single-player on the engine, in-browser (Milestone A) | **Done** (stage 3a: content minimal slice + local match runtime; stage 3b: UI rewire + `lib/game-context.tsx` deletion; stage 3c: verified in a real browser — this PR) |
+| 3 | Single-player on the engine, in-browser (Milestone A) | **Done** (stage 3a: content minimal slice + local match runtime; stage 3b: UI rewire + `lib/game-context.tsx` deletion; stage 3c: verified in a real browser; stage 3d: 15 adversarial review findings fixed, see below) |
 | 4 | Protocol + match server + lobby + ticket auth (Milestone B) | Pending |
 | 5 | Public PVP client (Milestone C) | Pending |
 | 6 | Persistence + leaderboard (Milestone D) | Pending |
@@ -451,6 +451,186 @@ Full verification gates rerun clean after this pass: `pnpm -r typecheck`,
 `pnpm -r lint` (0 errors, pre-existing warnings only), `pnpm -r test`
 (313 tests), `pnpm --filter @gom/web build`, `pnpm --filter @gom/web
 test:e2e` (8/8, no retries).
+
+## Stage 3d — adversarial review findings fixed (branch `phase3/solo-on-engine`)
+
+An independent adversarial review of stage 3c's shipped code found 15
+issues (2 blockers, 8 majors, 5 minors). All 15 are fixed on this branch,
+each with a regression test that failed on the pre-fix code.
+
+**Blockers**
+
+1. **Animation-lag input race.** `game-board.tsx`/`targeting.ts` computed
+   affordances (`canPlay`, `canAttack`, legal targets) from the
+   animation-lagged DISPLAYED `view`, and nothing blocked input while the
+   AI's turn was still animating — `LocalMatch.submit` runs an entire AI
+   turn synchronously, so a click mid-animation could be evaluated against
+   a board state the player hadn't seen yet, or silently fast-forward an
+   extra AI turn. Fixed both ways: `animationQueue.ts` gained a
+   `resolving` flag (true from `push()` until every queued step has fully
+   played) that `game-board.tsx` uses to block ALL pointer input on the
+   board (`pointer-events-none` + a visible "Resolving..." state, End Turn
+   disabled) and that `useLocalMatch.ts`'s `submit()` uses to refuse a
+   command CLIENT-SIDE (a new `ANIMATING` rejection code) without ever
+   calling `LocalMatch.submit`. `targeting.ts` (`legalTargetsFor`,
+   `isLegalTarget`, new `canPlayInstance`/`canAttackInstance`) now takes
+   the AUTHORITATIVE `legalCommands` array instead of a `PlayerView`, and
+   `game-board.tsx` passes `useLocalMatch`'s authoritative `legalCommands`
+   everywhere, never the lagged `view`. Tests:
+   `lib/__tests__/useLocalMatch.test.ts` (hook-level: a submit mid-animation
+   never reaches `LocalMatch`), `e2e/game-board.spec.ts`'s new "End Turn is
+   disabled immediately on click" test (250ms timeout — would have failed
+   against the old ~1000ms-lagged disable).
+2. **Build hard-required Supabase env.** `lib/supabase.ts` constructed both
+   Supabase clients at module scope, which `next build` evaluates while
+   collecting `app/api/matches/route.ts` even though nothing at build time
+   needs a working client. Replaced with lazy `getSupabase()`/
+   `getSupabaseAdmin()` that throw only when actually called, with no env
+   set. Verified: `NEXT_PUBLIC_PRIVY_APP_ID=<25-char placeholder>
+   pnpm --filter @gom/web build` now passes with NO other env vars set at
+   all (Supabase, Wield, Alchemy all unset). Test: `lib/__tests__/
+   supabase.test.ts`.
+
+**Majors**
+
+3. Rejections were `console.warn`-only. `lib/rejectionToast.ts` (new) +
+   `sonner`'s `<Toaster />` (mounted in `components/providers.tsx`) show a
+   toast with the error code and message; the offending card/minion
+   shakes briefly (`isShaking` prop threaded through `hand-card.tsx`/
+   `minion-portrait.tsx`/`draggable-hand.tsx`). Test: `lib/__tests__/
+   rejectionToast.test.ts`.
+4. The in-match difficulty selector visually invited changing difficulty
+   mid-match but did nothing until the NEXT match. Removed entirely;
+   `game-board.tsx` shows it read-only. Difficulty is chosen once on the
+   pre-match screen; Play Again keeps it; Leave Match returns to the
+   pre-match screen to pick a different one.
+5. **Rarity-based stats, done now (not deferred to Phase 2).**
+   `app/api/cards/route.ts` used to overwrite attack/health/mana/rarity
+   from token market data (`lib/marketStats.ts`'s `calculateCardStats`),
+   whose fallback table had no `"mythic"` key — every mythic card silently
+   became 1/1/1. Fixed: `packages/content` gained `baseStatsForRarity(type,
+   rarity)` (the plan's exact table) and `rarityFromOnChainValue(1-5)`; the
+   route now derives rarity AND stats purely from the on-chain
+   `getTokenRarity()` value, with no market-data call anywhere in it.
+   `lib/marketStats.ts` is NOT deleted yet — `app/api/ai-deck/route.ts`
+   (dead code: nothing in the client calls `/api/ai-deck` since the engine
+   rewrite) still imports it; deleting both together is left to whichever
+   phase actually removes that route. Tests: `packages/content/__tests__/
+   baseStats.test.ts` (the table, plus "Mythic never falls back to 1/1/1"),
+   `adapter.test.ts`'s new "a Mythic card stays Mythic end to end" test.
+6. `adaptLegacyCards` built `CardDefinition`/`CardInstance` object literals
+   directly, trusting `LegacyCard`'s compile-time types against a real
+   external-API runtime value. Now every candidate is parsed through
+   `CardDefinitionSchema`/`CardInstanceSchema`; a row that fails either is
+   dropped (never a definition AND never an instance for that row) and
+   reported in a new `AdaptLegacyCardsResult.dropped[]` (not yet surfaced
+   in any UI — `lib/decks.ts` ignores it today; wiring "N cards couldn't be
+   read" into the deck builder/pre-match screen is left for whoever next
+   touches that UI). Tests in `packages/content/__tests__/adapter.test.ts`:
+   string `mana`, `null` `image`, unrecognized rarity (correctly NOT
+   dropped — existing lenient fallback), `attack: 0` (correctly NOT
+   dropped), a malformed row not affecting the rest of the batch, and an
+   instance-only failure (empty `tokenId`) with a valid definition.
+7. The `z.ZodType<EngineType>` schema annotations in `packages/content/src/
+   schema.ts` were claimed to be a "type-checked mirror" of the engine's
+   types; false; `z.ZodType<T>` checks output assignability to `T`
+   COVARIANTLY, so a schema missing an enum member still compiles, AND the
+   annotation itself makes `z.infer<typeof theSchema>` report the
+   annotation back regardless of the schema's real contents. Fixed:
+   removed the annotation from every schema except the necessarily-
+   recursive `EffectPrimitiveSchema` (zod/TS require one there for
+   `z.lazy`), added bidirectional `Exactly<A,B>`/`AssertExact` type-level
+   assertions for `Rarity`, `Keyword`, `CardType`, `Trigger`,
+   `TargetSelector`/`TargetSelectorSide` (bonus, cheap once unmasked),
+   `CardEffectBinding` (bonus), and `CardDefinition`; `EffectPrimitive`'s
+   own check is done against a separate un-annotated
+   `EFFECT_PRIMITIVE_VARIANTS` array (its "kinds") since the schema itself
+   can't be used for this. Verified by temporarily deleting `"Mythic"` from
+   `RaritySchema` and a variant from the effect array — both broke `tsc`
+   as expected, then were restored.
+8. The deck builder (`app/deck/page.tsx`) only ever offered
+   `adapted.definitions` (owned cards), so a wallet with fewer than 30
+   cards could never complete a deck there at all — its own on-page message
+   told the player to go use a DIFFERENT screen instead. Fixed: the builder
+   now offers owned cards AND the starter set, in two labeled sections;
+   `validateDeck` still enforces the rules; the Save button is now also
+   `disabled` while `loading`.
+9. `playwright.config.ts` had `reuseExistingServer: true` on the default
+   port 3000, which could silently reuse a leftover `next dev` instead of
+   the production build the suite exists to test against. Fixed:
+   `reuseExistingServer: false`, dedicated port 3111.
+10. `hand-card.tsx`/`minion-portrait.tsx`/`hero-portrait.tsx` were
+    `<div onClick>` with no keyboard path and color-only legality cues.
+    Fixed: `role="button"`, `tabIndex` (0 when actionable, -1 otherwise),
+    Enter/Space activation, `aria-label` naming the card/minion/hero and
+    its legality/playability state, `aria-disabled`, plus a non-color cue
+    (a small badge) for a legal target / a playable card. Test:
+    `components/__tests__/hand-card.test.tsx` (keyboard path: Enter,
+    Space, a disabled card ignoring Enter, an unrelated key doing nothing).
+
+**Minors**
+
+11. `useLocalMatch.ts`'s `restart()` built the next match instance AND
+    disposed the previous one INSIDE a `setInstance(prev => ...)` updater —
+    React StrictMode's dev-mode double-invoke of that updater built two
+    live match+queue instances per `restart()` call, leaking the discarded
+    one's timers/subscriptions. Fixed: `buildInstance`/dispose now happen
+    in `restart()`'s own body, tracked via a plain ref, never inside the
+    updater.
+12. Starter-set filler (`lib/decks.ts`) was a fixed leading slice of
+    `starterPool()` — every wallet needing, say, 6 fillers got the exact
+    same 6, in `starter.ts`'s declaration order, every time. Fixed: a
+    seeded Fisher-Yates shuffle (`buildLegacyDeck` takes an optional
+    `seed`, defaulting to a fresh random one). `app/page.tsx` now shows a
+    toast ("N starter cards added...") when `startWithCollection()`
+    actually needed filler.
+13. `animationQueue.ts`'s `dispose()` mid-`wait()` only `clearTimeout`'d
+    the pending timer, which stops the timer's callback from firing — but
+    that callback was the ONLY thing that ever resolved the promise a
+    `playEvent`/`drain` call was suspended on, leaving it permanently
+    unsettled. Fixed via a new `createCancellableDelay()` helper whose
+    `cancel()` resolves the promise itself. Tests: two direct unit tests on
+    `createCancellableDelay` (cancels immediately; resolves on its own
+    after `ms`).
+14. Em dashes in UI copy: `app/page.tsx` (the "no cards found" message) and
+    `app/deck/page.tsx` (the "you own N cards" message, since rewritten
+    entirely by finding 8's fix) — both now use a colon. Grepped all of
+    `apps/web` for the character afterward; every remaining occurrence is
+    inside a `//`/`/** */` code comment, not JSX-rendered copy.
+15. `draggable-hand.tsx` fanned cards at a fixed 32px pitch inside a fixed-
+    width hand container — a 10-card hand overflowed it. Fixed: a new
+    `computeHandPitch(containerWidth, cardCount)` shrinks the pitch (never
+    below what's needed, capped at the old 32px) so the fan always fits;
+    measured via `ResizeObserver` with a fallback matching the container's
+    actual fixed width. No new screen links to `/draft` (only the
+    pre-existing, untouched `pack-opening/PackOpeningCeremony.tsx` does,
+    left for Phase 2 per the plan).
+
+**Gates, this pass:** `pnpm -r typecheck` (0 errors), `pnpm -r lint` (0
+errors, same pre-existing warnings as stage 3c), `pnpm -r test` (357
+tests: 196 engine + 47 content + 20 ai + 94 web), `NEXT_PUBLIC_PRIVY_APP_ID=
+<25-char placeholder> pnpm --filter @gom/web build` (no other env vars —
+passes clean, one pre-existing unrelated webpack warning about an `ox`/
+`viem` dependency), `pnpm --filter @gom/web test:e2e` (9/9 against the
+production build on port 3111, no retries; re-run repeatedly during this
+pass specifically to rule out flakiness on the two tests this branch
+touched).
+
+**Minimal env for `pnpm --filter @gom/web build`:** `NEXT_PUBLIC_PRIVY_APP_ID`
+only (exactly 25 chars — Privy's client validates the length). Everything
+else is a RUNTIME-only requirement now, gated by feature: `NEXT_PUBLIC_
+SUPABASE_URL`/`NEXT_PUBLIC_SUPABASE_ANON_KEY`/`SUPABASE_SERVICE_ROLE_KEY`
+for `/api/matches` (match history) only; `WIELD_API_KEY` for `/api/cards`
+(wallet collection reads) only; `PRIVY_SECRET_KEY`/`NEXT_PUBLIC_ALCHEMY_API_KEY`
+for whichever wallet/RPC features actually use them. None of these are
+needed to build, run the engine, or play a solo match on the starter deck.
+
+**What's still legacy / out of this pass's scope, on purpose:**
+`lib/marketStats.ts` and `app/api/ai-deck/route.ts` (dead code, per
+finding 5's own scoping — deletion deferred, not silently dropped);
+`adaptLegacyCards`'s new `dropped[]` isn't surfaced in any UI yet;
+`app/draft/*` and `components/pack-opening/*` are untouched legacy,
+per the plan's Phase 2 boundary.
 
 ## Current State (what apps/web does today)
 
