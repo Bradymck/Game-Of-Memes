@@ -191,8 +191,15 @@ describe("disconnect grace alarm", () => {
     // Disconnect `secondPlayerId` (whoever it is) — starts a 60s grace
     // timer, which is sooner than the freshly-reset 75s turn timer, so
     // it's the earliest deadline and the one the next alarm firing
-    // resolves.
+    // resolves. `.close()` on the client end is asynchronous server-side
+    // (the DO's own `webSocketClose` handler, which is what actually
+    // schedules the disconnect-grace timer, runs on its own turn of the
+    // event loop) — yield once before forcing the alarm so this doesn't
+    // race ahead of that handler and catch the turn-timeout timer still
+    // as the earliest deadline instead (an occasionally-flaky ordering,
+    // not a MatchRoom bug).
     sockets[secondPlayerId].close(1000, "simulated disconnect");
+    await new Promise((resolve) => setTimeout(resolve, 10));
 
     const ran = await runDurableObjectAlarm(stub);
     expect(ran).toBe(true);
