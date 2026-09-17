@@ -1,4 +1,4 @@
-import type { PlayerId } from "@gom/engine";
+import type { Phase, PlayerId } from "@gom/engine";
 
 /**
  * `MatchRoom`'s four timer categories, per the plan: "Timers via ONE
@@ -87,4 +87,26 @@ export function nextDeadline(timers: MatchTimers): number | null {
     timers.mulliganDeadlineAt,
   ].filter((v): v is number => v !== null);
   return values.length === 0 ? null : Math.min(...values);
+}
+
+/**
+ * Stage 4b1: the ONE deadline `@gom/protocol`'s `welcome`/`events`/
+ * `resync` `deadlineAt` field carries — whichever of `turnTimeoutAt`
+ * (`main`) or `mulliganDeadlineAt` (`mulligan`) applies to the CURRENT
+ * phase, so a client can render a countdown for "the thing that's
+ * actually running right now" without also reasoning about
+ * `disconnectGraceAt`/`roomExpiryAt` (neither is a per-turn/mulligan
+ * deadline a player needs to see — a disconnect grace is about the OTHER
+ * seat's socket, and room expiry is a multi-hour abandonment backstop,
+ * not something worth a UI countdown). `null` in `gameOver` (nothing left
+ * to time out) and in the structurally-possible-but-transient window
+ * before a phase's own deadline has been set yet.
+ */
+export function currentPhaseDeadline(
+  phase: Phase,
+  timers: MatchTimers,
+): number | null {
+  if (phase === "main") return timers.turnTimeoutAt;
+  if (phase === "mulligan") return timers.mulliganDeadlineAt;
+  return null;
 }

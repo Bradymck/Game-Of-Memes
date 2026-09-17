@@ -28,6 +28,7 @@ import {
   MULLIGAN_TIMEOUT_MS,
   ROOM_EXPIRY_MS,
   TURN_TIMEOUT_MS,
+  currentPhaseDeadline,
   earliestTimer,
   emptyTimers,
   nextDeadline,
@@ -393,11 +394,17 @@ export class MatchRoom extends DurableObject<Env> {
     // Residual 6: no clamp — see `highWaterMark`'s and `broadcastEvents`'s
     // doc comments for why `Math.max(0, ...)` here would reintroduce the
     // "no events yet" (`-1`) vs. "one event at serverSeq 0" ambiguity.
+    // Stage 4b1: `deadlineAt`/`lastAppliedClientSeq` — see
+    // `serverMessage.ts`'s doc comments on both fields. `timers` here is
+    // the SAME read this method already did above (to clear this seat's
+    // `disconnectGraceAt` entry), reused rather than re-read from storage.
     const welcome: ServerMessage = {
       type: "welcome",
       v: PROTOCOL_VERSION,
       serverSeq: this.highWaterMark(),
       view: playerView,
+      deadlineAt: currentPhaseDeadline(state.phase, timers),
+      lastAppliedClientSeq: seat.lastAppliedClientSeq,
     };
     server.send(JSON.stringify(welcome));
 
@@ -732,6 +739,16 @@ export class MatchRoom extends DurableObject<Env> {
     // allows `-1` for exactly this reason).
     const serverSeq = toSeq;
     const meta = this.getMeta();
+    // Stage 4b1: `deadlineAt` — see `serverMessage.ts`'s doc comment.
+    // `timers` is whatever THIS broadcast's caller already derived (via
+    // `deriveTimersAfterStateChange`) and persisted in the SAME
+    // `atomicWrite` just above; falling back to a fresh `this.getTimers()`
+    // read only for the (currently unreached, but not type-guaranteed)
+    // case of a caller that didn't pass one.
+    const deadlineAt = currentPhaseDeadline(
+      matchState.phase,
+      timers ?? this.getTimers(),
+    );
 
     for (const playerId of meta.playerIds) {
       const projected = projectEvents(rawEvents, playerId);
@@ -742,6 +759,7 @@ export class MatchRoom extends DurableObject<Env> {
         ackClientSeq:
           ackFor && ackFor.playerId === playerId ? ackFor.clientSeq : undefined,
         events: projected,
+        deadlineAt,
       };
       this.sendToSeat(playerId, msg);
     }
@@ -825,6 +843,8 @@ export class MatchRoom extends DurableObject<Env> {
       v: PROTOCOL_VERSION,
       serverSeq: this.highWaterMark(),
       view: playerView,
+      // Stage 4b1: `deadlineAt` — see `serverMessage.ts`'s doc comment.
+      deadlineAt: currentPhaseDeadline(state.phase, this.getTimers()),
     });
   }
 

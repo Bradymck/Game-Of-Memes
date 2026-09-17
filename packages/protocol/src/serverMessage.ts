@@ -102,6 +102,24 @@ type _RejectedCodeIsExactlyEngineCodesPlusProtocolOnly = Expect<
  * from "one event exists, at serverSeq 0". `MatchRoom` never clamps this
  * anymore (see its `highWaterMark`/`atomicWrite` doc comments); the wire
  * schema has to actually allow the value it now sends. */
+/**
+ * Stage 4b1 addition (additive only — see `apps/match/src/durable/
+ * timers.ts::currentPhaseDeadline`): the wall-clock deadline (ms epoch)
+ * for whatever timer is currently live for the ACTIVE phase — `main`'s
+ * turn timeout or `mulligan`'s mulligan deadline — so a client can render
+ * a countdown without guessing at server-side timer state. `null` when no
+ * such timer is running (`gameOver`, or a `main`/`mulligan` moment this
+ * DO hasn't scheduled one for yet). Not a hidden-info leak: both seats'
+ * clients already know whose turn/phase this is, and the deadline itself
+ * is a shared, non-secret fact about the match clock, not either player's
+ * hand/deck. `.optional()` so this schema stays backward-compatible with
+ * every fixture/test written before this field existed — a message that
+ * omits it round-trips exactly as it did before; `MatchRoom` always sends
+ * a real `number | null` in practice (see its `welcome`/`events`/`resync`
+ * construction sites).
+ */
+const deadlineAtField = z.number().int().nullable().optional();
+
 const EventsMessageSchema = z
   .object({
     type: z.literal("events"),
@@ -109,6 +127,7 @@ const EventsMessageSchema = z
     serverSeq: z.number().int().min(-1),
     ackClientSeq: z.number().int().nonnegative().optional(),
     events: z.array(MatchEventSchema),
+    deadlineAt: deadlineAtField,
   })
   .strict();
 
@@ -118,6 +137,7 @@ const ResyncMessageSchema = z
     v: z.literal(PROTOCOL_VERSION),
     serverSeq: z.number().int().min(-1),
     view: PlayerViewSchema,
+    deadlineAt: deadlineAtField,
   })
   .strict();
 
@@ -171,8 +191,17 @@ const ErrorMessageSchema = z
  * rotating reconnect token (finding 3: dropped entirely — a leaked one was
  * a permanent, bearer-only seat takeover with no recovery). Reconnecting
  * now re-presents the same identity token used everywhere else
- * (`apps/match/src/auth/identity.ts`); `MatchRoom` checks it names this
+ * (`@gom/protocol`'s `auth/identity.ts`); `MatchRoom` checks it names this
  * seat's own player, so there is nothing left here to rotate or leak.
+ *
+ * Stage 4b1 additions (both additive/optional, same reasoning as
+ * `EventsMessageSchema.deadlineAt` above): `deadlineAt` (the active
+ * phase's current turn/mulligan deadline), and `lastAppliedClientSeq` —
+ * the seat's own last-applied `clientSeq` as `MatchRoom` currently has it
+ * recorded, so a client (fresh connect: always `-1`; reconnect: whatever
+ * this seat last got a command applied at) knows the exact next value to
+ * send (`lastAppliedClientSeq + 1`) without guessing or replaying a stale
+ * one into a `STALE_SEQ`/`FUTURE_SEQ` rejection.
  */
 const WelcomeMessageSchema = z
   .object({
@@ -180,6 +209,8 @@ const WelcomeMessageSchema = z
     v: z.literal(PROTOCOL_VERSION),
     serverSeq: z.number().int().min(-1),
     view: PlayerViewSchema,
+    deadlineAt: deadlineAtField,
+    lastAppliedClientSeq: z.number().int().min(-1).optional(),
   })
   .strict();
 
