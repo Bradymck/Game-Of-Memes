@@ -1,5 +1,5 @@
 # Game of Memes - State & Revival Plan
-_Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial review findings fixed)_
+_Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial review findings fixed, then a second pass' 5 residuals fixed)_
 
 ## Phase status
 
@@ -8,7 +8,7 @@ _Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial rev
 | 0 | Repo restructure into pnpm monorepo, honest docs, CI, deletions | **Done** |
 | 1 | Pure engine + AI + headless sim | **Done** |
 | 2 | Content layer + classifier + one read path | Pending |
-| 3 | Single-player on the engine, in-browser (Milestone A) | **Done** (stage 3a: content minimal slice + local match runtime; stage 3b: UI rewire + `lib/game-context.tsx` deletion; stage 3c: verified in a real browser; stage 3d: 15 adversarial review findings fixed, see below) |
+| 3 | Single-player on the engine, in-browser (Milestone A) | **Done** (stage 3a: content minimal slice + local match runtime; stage 3b: UI rewire + `lib/game-context.tsx` deletion; stage 3c: verified in a real browser; stage 3d: 15 adversarial review findings fixed; stage 3e: 5 residual findings from a second pass fixed, see below) |
 | 4 | Protocol + match server + lobby + ticket auth (Milestone B) | Pending |
 | 5 | Public PVP client (Milestone C) | Pending |
 | 6 | Persistence + leaderboard (Milestone D) | Pending |
@@ -631,6 +631,117 @@ finding 5's own scoping — deletion deferred, not silently dropped);
 `adaptLegacyCards`'s new `dropped[]` isn't surfaced in any UI yet;
 `app/draft/*` and `components/pack-opening/*` are untouched legacy,
 per the plan's Phase 2 boundary.
+
+## Stage 3e — five residual review findings fixed (Phase 3 closed out)
+
+A second, independent pass over stage 3d's fix set found 5 smaller
+residuals (2 medium, 3 low) it had missed or introduced. All 5 are fixed
+on this branch, each with a regression test that failed on the pre-fix
+code (confirmed by reverting each fix locally, re-running its test, and
+restoring the fix — not just written and assumed correct).
+
+1. **(medium) Mount-effect cleanup disposed the wrong instance.**
+   `useLocalMatch.ts`'s mount `useEffect` closed over the instance it
+   built (`created`) and disposed THAT in its cleanup, instead of reading
+   `instanceRef.current`. Harmless as long as `restart()` (Play Again) was
+   never called — but once it had been, `restart()` already disposed
+   `created` itself and moved `instanceRef.current` on to the new, live
+   instance; unmounting then disposed the stale `created` a second
+   (no-op) time and left the ACTUAL current instance's timers/
+   subscription running forever. Masked in practice only because every
+   caller's `onExit` reloads the whole page instead of merely unmounting
+   `GameBoard`. Fixed: cleanup now disposes `instanceRef.current` and
+   nulls it. Test: `lib/__tests__/useLocalMatch.test.ts`'s new "finding
+   N1" describe block — disables mulligan so match creation fires a real
+   `TurnStarted` animation timer, restarts, unmounts, and asserts
+   `vi.getTimerCount()` is `0` (was `1` — the leaked restarted queue's
+   timer — against the pre-fix cleanup).
+2. **(medium) A second Mulligan Confirm during the opening animation
+   toasted an error.** `MulliganScreen` read `waiting`/`hand` off the
+   animation-LAGGED `view`, so there was a real window — while `animation.
+   resolving` was true right after the human's own first Confirm — where
+   the lagged `waiting` hadn't flipped `true` yet, letting a second click
+   reach `onConfirm` and get rejected client-side (`ANIMATING`) with a
+   visible toast for what looked to the player like their first click.
+   Fixed: `useLocalMatch.ts` now also exposes `authoritativeView` (fresh
+   off the authoritative state every render, like `legalCommands`);
+   `game-board.tsx` derives the mulligan screen's hand and `waiting` from
+   it instead of the lagged `view`, and `MulliganScreen` gained a
+   `resolving` prop that disables Confirm independently of `waiting`.
+   Test: `components/__tests__/mulligan-screen.test.tsx` — Confirm is
+   disabled when `resolving` is true even though `waiting` is false; stays
+   enabled when `resolving` is omitted.
+3. **(low) Silent client-side rejections.** `game-board.tsx`'s
+   `handleActivateHandCard` (a stale click on a card `canPlayInstance` no
+   longer allows) and `handleHeroClick` (a hero click while targeting is
+   active but the hero isn't a legal target) both `return`ed with zero
+   feedback — indistinguishable from the click not registering at all.
+   Fixed: the DECISION (not just the boolean) moved to two new pure
+   functions in `lib/targeting.ts` — `handCardActivationOutcome` and
+   `heroClickOutcome` — specifically so this is testable at all (`
+   GameBoard` itself can't be rendered in a unit test without a
+   `PrivyProvider`, per `rejectionToast.ts`'s own doc comment, and this
+   repo's testing rules don't touch the Privy flow). `game-board.tsx` is
+   now a thin caller: a `"rejected"` outcome goes through the existing
+   `showRejectionToast`; an idle hero click (nothing being targeted) stays
+   a true no-op, not a rejection. Tests: `lib/__tests__/targeting.test.ts`
+   — `handCardActivationOutcome`/`heroClickOutcome`'s `"ok"`/`"idle"`/
+   `"legal"`/`"rejected"` branches, including the exact `code`s
+   `game-board.tsx` now toasts.
+4. **(low) The `Exactly<A, B>` type-level parity check couldn't see a
+   widened object schema.** `packages/content/src/schema.ts`'s
+   `Exactly<A, B>` was plain mutual `extends` — correct for the union
+   types it was built for, but TS structural assignability never does
+   excess-property checking outside a fresh object literal, so an object
+   schema silently widened with a stray OPTIONAL property (or an engine
+   type gaining one the schema never added) is still "mutually extends"
+   its target in both directions; `Exactly` reported `true` regardless.
+   Fixed: `Exactly<A, B>` now additionally requires the same mutual check
+   to hold on `Required<A>`/`Required<B>` (identity for every primitive/
+   union type already checked here, so no existing assertion changes
+   behavior). Verified two ways, each reverted afterward: (a) a permanent
+   compile-time regression test right next to the fix
+   (`_ExactlyCatchesAnObjectSchemaWidenedWithAnOptionalProperty`) that
+   fails `tsc` if `Exactly` regresses to plain `MutuallyExtends` —
+   confirmed it does fail against the reverted code, then confirmed it
+   compiles clean restored; (b) per the finding's own ask, temporarily
+   added a real stray optional field to `CardDefinitionSchema` and
+   confirmed `pnpm --filter @gom/content typecheck` broke at
+   `_CardDefinitionSchemaIsExact` (it silently didn't before this fix),
+   then removed the field.
+5. **(low) Stale comment.** `packages/content/src/adapters/legacyCards.ts`'s
+   `LegacyCard.rarity` doc comment cited a `rarityMap` in `app/api/cards/
+   route.ts` that no longer exists there (that route now derives rarity
+   from `getTokenRarity()` via `rarityFromOnChainValue` + `.toLowerCase()`,
+   per finding 5 of stage 3d above; a `rarityMap` does still exist, but in
+   the unrelated, already-dead `app/api/ai-deck/route.ts`). Comment
+   corrected to name the actual current trust boundary. No behavior
+   changed, so nothing to regression-test beyond the pre-existing
+   `packages/content/__tests__/adapter.test.ts` coverage of the leniency
+   the comment describes (still green).
+
+**Gates, this pass (round 1, all green):** `pnpm -r typecheck` (0 errors,
+6 projects), `pnpm -r lint` (0 errors, same pre-existing warnings as stage
+3d), `pnpm -r test` (365 tests: 196 engine + 47 content + 20 ai + 102 web
+— up from 357/94 web in stage 3d by the 8 new runtime tests above; finding
+4's own regression test is compile-time, not a `vitest` count),
+`NEXT_PUBLIC_PRIVY_APP_ID=<25-char placeholder> pnpm --filter @gom/web
+build` (clean, same one pre-existing unrelated `ox`/`viem` webpack
+warning), `pnpm --filter @gom/web test:e2e` (9/9 against the production
+build on port 3111).
+
+**Honest residuals, still open after this pass (unchanged from stage 3d,
+listed here so they don't get lost):** `app/api/ai-deck/route.ts` and
+`lib/marketStats.ts` are dead code (nothing in the client calls
+`/api/ai-deck` since the engine rewrite) — deletion deferred to whichever
+phase actually removes that route, not silently dropped. `adaptLegacyCards`'s
+`dropped[]` (malformed wallet rows) is still computed but not surfaced in
+any UI — `lib/decks.ts` ignores it. The wallet-collection deck path and
+built-deck-from-collection are exercised by unit tests against a mocked
+`GET /api/cards` shape, and once by the owner personally in a real
+browser (stage 3c) — this pass did not touch a real wallet or the Privy
+flow at all, per this repo's testing rules, so that path is still
+"verified by the owner personally," not by automation.
 
 ## Current State (what apps/web does today)
 
