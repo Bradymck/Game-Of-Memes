@@ -2,7 +2,8 @@ import { getEffectiveStats } from "./effects/auras";
 import { requiresChosenTarget } from "./effects/selectors";
 import { legalCommands } from "./engine";
 import { checkAttack, getLegalAttackTargets } from "./rules/predicates";
-import type { EngineContext, Keyword } from "./types/cards";
+import type { CardType, EngineContext, Keyword } from "./types/cards";
+import type { EffectPrimitiveKind } from "./types/effects";
 import type {
   CardInstance,
   MatchState,
@@ -48,6 +49,28 @@ export interface CardInstanceView {
    * "playable, but you must pick a target first" without needing its own
    * copy of the content registry's effect bindings. */
   requiresTarget: boolean;
+  /** NOT in the plan's abbreviated field list, added in stage 4 for
+   * `packages/ai`. Neither field is hidden information: a card's mana cost
+   * and type are printed on the card itself, exactly as visible to a real
+   * player holding it as `canPlay`/`requiresTarget` already are (see their
+   * doc comments above) — a client renders these on the card face today
+   * from its own local copy of the content registry; exposing them here
+   * lets a `PlayerView`-only consumer (a policy in `packages/ai`, or any
+   * future thin client) reason about "which of my playable cards is the
+   * most expensive" without needing that registry at all. */
+  manaCost: number;
+  type: CardType;
+  /** NOT in the plan's abbreviated field list, added in stage 4. The
+   * primitive `kind` of this card's first `battlecry` effect binding (the
+   * one thing that resolves the moment this card is played), if it has
+   * one — `undefined` for a card with no battlecry binding at all. Exposes
+   * only the primitive's discriminant, never its selector/amount/target
+   * detail: enough for `packages/ai` to tell "this card deals damage" from
+   * "this card heals" from "this card buffs" (again, all things a real
+   * player already knows just by reading the card), without leaking any
+   * evaluation-order or targeting internals a client has no business
+   * depending on. */
+  battlecryEffectKind?: EffectPrimitiveKind;
 }
 
 export interface MinionView {
@@ -206,17 +229,45 @@ function cardRequiresChosenTarget(
   );
 }
 
+/** The primitive `kind` of `definitionId`'s first `battlecry` binding, if
+ * any — see `CardInstanceView.battlecryEffectKind`'s doc comment. A
+ * `sequence` unwraps to its own first member's kind (recursively) so a
+ * multi-step battlecry still yields a single, meaningful discriminant
+ * rather than the uninformative literal `"sequence"`. */
+function firstBattlecryEffectKind(
+  ctx: EngineContext,
+  definitionId: string,
+): EffectPrimitiveKind | undefined {
+  const def = ctx.content.get(definitionId);
+  if (!def) return undefined;
+  const binding = def.effects.find((b) => b.trigger.kind === "battlecry");
+  if (!binding) return undefined;
+  let effect = binding.effect;
+  while (effect.kind === "sequence") {
+    const first = effect.effects[0];
+    if (!first) return undefined;
+    effect = first;
+  }
+  return effect.kind;
+}
+
 function buildHandView(
   ctx: EngineContext,
   hand: CardInstance[],
   playableInstanceIds: Set<string>,
 ): CardInstanceView[] {
-  return hand.map((c) => ({
-    instanceId: c.instanceId,
-    definitionId: c.definitionId,
-    canPlay: playableInstanceIds.has(c.instanceId),
-    requiresTarget: cardRequiresChosenTarget(ctx, c.definitionId),
-  }));
+  return hand.map((c) => {
+    const def = ctx.content.get(c.definitionId);
+    return {
+      instanceId: c.instanceId,
+      definitionId: c.definitionId,
+      canPlay: playableInstanceIds.has(c.instanceId),
+      requiresTarget: cardRequiresChosenTarget(ctx, c.definitionId),
+      manaCost: def?.manaCost ?? 0,
+      type: def?.type ?? "Creature",
+      battlecryEffectKind: firstBattlecryEffectKind(ctx, c.definitionId),
+    };
+  });
 }
 
 function buildSelfView(
