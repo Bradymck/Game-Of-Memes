@@ -8,7 +8,7 @@ _Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped)_
 | 0 | Repo restructure into pnpm monorepo, honest docs, CI, deletions | **Done** |
 | 1 | Pure engine + AI + headless sim | **Done** |
 | 2 | Content layer + classifier + one read path | Pending |
-| 3 | Single-player on the engine, in-browser (Milestone A) | **Done** (stage 3a: content minimal slice + local match runtime; stage 3b: UI rewire + `lib/game-context.tsx` deletion — this PR) |
+| 3 | Single-player on the engine, in-browser (Milestone A) | **Done** (stage 3a: content minimal slice + local match runtime; stage 3b: UI rewire + `lib/game-context.tsx` deletion; stage 3c: verified in a real browser — this PR) |
 | 4 | Protocol + match server + lobby + ticket auth (Milestone B) | Pending |
 | 5 | Public PVP client (Milestone C) | Pending |
 | 6 | Persistence + leaderboard (Milestone D) | Pending |
@@ -377,6 +377,80 @@ passed, 1 flaky` (the "played by click" test needed its one configured
 retry, still an overall pass) under this machine's heavier moments; never
 a genuine unrecovered failure. Stage 3c should still re-verify once in a
 real browser outside this specific environment.
+
+## Stage 3c — verified in a real browser (Milestone A closed out)
+
+Verified against a production build (`next build && next start`, port
+3100) in the owner's actual Chrome (CDP debug session), with placeholder
+env vars (`NEXT_PUBLIC_PRIVY_APP_ID`, Supabase URL/keys) exported for the
+server process only — no `.env` file touched, no wallet connected.
+
+**Verified working, live:**
+
+- Pre-match screen: three entry paths, difficulty selector, honest
+  "Connect wallet & play collection" affordance (unauthenticated →
+  `login()`, never a broken promise), "Play with my built deck" absent
+  with no stored deck.
+- Mulligan: 4 cards, keep/replace toggle, replace-two-then-confirm redraws
+  correctly, Escape cancels a targeting prompt cleanly.
+- Board: hero HP, mana crystals, deck/hand counts, turn controls, artifact
+  slot all render and update correctly through play — creature play
+  (mana deducts, minion enters), unaffordable-card click is a clean no-op,
+  targeted spell (`Static Spark`/`Quick Mend`) shows legal-target
+  highlighting and resolves, attack resolves mutual damage and removes a
+  dead minion, Taunt is correctly per-minion (no blanket taunt: hero stays
+  targetable alongside non-Taunt enemy minions, matching the new engine's
+  ruleset over the old reference's blanket rule), artifact enters its slot
+  with durability shown, Concede produces a game-over screen with reason
+  and stats, "Play Again" starts a new match with a different seed
+  (confirmed via a different opening hand), "Leave Match" returns to the
+  pre-match screen.
+- `/deck` with no wallet: honest "Connect wallet to build your deck"
+  empty state, no console errors.
+- Zero client-code console errors or React warnings across the whole
+  session. The only console noise was `Error generating app config`
+  (404/400) from Privy's SDK validating the placeholder app id against
+  Privy's own servers — an artifact of the test harness's fake
+  credentials, not an app bug.
+- Keyword badges (Taunt/DivineShield/Frozen/Windfury) are implemented
+  correctly (`components/minion-portrait.tsx`) per source review, but no
+  match this session happened to draw one of those creatures onto the
+  board — not observed live, same as the artifact case the plan already
+  allows for.
+
+**Engine/design finding (reported, not patched — this is a rules
+question, not a client bug per the client contract):** `createMatch`
+(`packages/engine/src/engine.ts:151`) coin-flips the first player on
+every match, including local/solo practice matches (`apps/web/lib/
+localMatch.ts` passes both seats through the same `createMatch` with no
+override). When the AI wins that flip, its entire opening turn
+(mulligan + main-phase actions, e.g. a 1-mana burn spell to the human's
+face) resolves before the human's first real action, so the human's
+*first* view of the live board can legitimately show hero HP under 30
+and an oversized hand (the second player's normal extra turn-start
+draw) — both correct given the coin flip, but neither the "hero health
+30 both sides" moment a first-time player might expect nor something a
+turn banner necessarily gets watched for before the human ever holds
+input. Reproduced by starting a starter-deck match repeatedly: roughly
+half the time the initial board reads 30/30 HP + 4-card hand (human
+first), the other half a different HP total + 5-card hand (AI won the
+flip and already acted). Whether solo/practice mode should force the
+human first (matching the old reference engine's "human always goes
+first" rule) or keep the true coin flip (as the plan's rules-spec
+section explicitly calls out as a deliberate new-engine change) is a
+ruleset decision for Phase 4/5 planning, not something to special-case
+in `apps/web`.
+
+**Not verified (by design — owner's own wallet):** "Connect wallet & play
+collection" beyond confirming the button/label exist, and the wallet-based
+built-deck path. Viewport/responsive resize was not exercised — the CDP
+tool used here has no viewport-resize call, only full-page screenshots at
+the default size (deferred to Phase 7's dedicated responsive pass anyway).
+
+Full verification gates rerun clean after this pass: `pnpm -r typecheck`,
+`pnpm -r lint` (0 errors, pre-existing warnings only), `pnpm -r test`
+(313 tests), `pnpm --filter @gom/web build`, `pnpm --filter @gom/web
+test:e2e` (8/8, no retries).
 
 ## Current State (what apps/web does today)
 
