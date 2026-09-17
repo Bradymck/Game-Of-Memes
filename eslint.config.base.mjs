@@ -13,7 +13,21 @@ import tseslint from "typescript-eslint";
 
 export const baseConfig = tseslint.config(
   {
-    ignores: ["**/node_modules/**", "**/dist/**", "**/.turbo/**"],
+    ignores: [
+      "**/node_modules/**",
+      "**/dist/**",
+      "**/.turbo/**",
+      // Stage 4b2: `wrangler dev`/`wrangler deploy --dry-run` (both
+      // exercised by apps/match's own scripts, and by this repo's
+      // Playwright `webServer` for `e2e/online-match.spec.ts`) write
+      // generated bundle artifacts here — real build output, not source,
+      // and its `this`-aliasing/unused-export patterns are esbuild's, not
+      // this repo's, to fix. Never committed (`.gitignore`'s `.wrangler/`
+      // entry) but previously still linted if it happened to exist on
+      // disk, which made `pnpm -r lint` non-deterministic depending on
+      // whether `wrangler dev` had ever run locally.
+      "**/.wrangler/**",
+    ],
   },
   ...tseslint.configs.recommended,
   {
