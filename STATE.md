@@ -1,5 +1,5 @@
 # Game of Memes - State & Revival Plan
-_Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial review findings fixed, then a second pass' 5 residuals fixed. Phase 4 stage 4a done — protocol + match server, local-only)_
+_Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial review findings fixed, then a second pass' 5 residuals fixed. Phase 4 stage 4a done — protocol + match server, local-only. Phase 4 stage 4b1 done — apps/web identity route, GameClient, useOnlineMatch; no UI yet)_
 
 ## Phase status
 
@@ -9,7 +9,7 @@ _Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial rev
 | 1 | Pure engine + AI + headless sim | **Done** |
 | 2 | Content layer + classifier + one read path | Pending |
 | 3 | Single-player on the engine, in-browser (Milestone A) | **Done** (stage 3a: content minimal slice + local match runtime; stage 3b: UI rewire + `lib/game-context.tsx` deletion; stage 3c: verified in a real browser; stage 3d: 15 adversarial review findings fixed; stage 3e: 5 residual findings from a second pass fixed, see below) |
-| 4 | Protocol + match server + lobby + ticket auth (Milestone B) | **In progress** (stage 4a: `packages/protocol` + `apps/match` Durable Objects, fully tested, local-only; stage 4b: `apps/web` client, `/api/match/ticket`, lobby UI — pending) |
+| 4 | Protocol + match server + lobby + ticket auth (Milestone B) | **In progress** (stage 4a: `packages/protocol` + `apps/match` Durable Objects, fully tested, local-only; stage 4b1: `apps/web`'s identity route, `GameClient`, `useOnlineMatch` — done, no UI; stage 4b2: lobby UI + online match screen — pending) |
 | 5 | Public PVP client (Milestone C) | Pending |
 | 6 | Persistence + leaderboard (Milestone D) | Pending |
 | 7 | Docs honest pass, responsive pass, backlog filed | Pending |
@@ -1184,6 +1184,163 @@ build, only pre-existing warnings).
 - No deployment, no Cloudflare account, no client — stage 4b (the
   Next.js identity-minting route, `GameClient`, lobby UI) is still not
   built.
+
+## What Phase 4 changed (stage 4b1 — apps/web identity route, GameClient, useOnlineMatch; NO UI yet)
+
+Stage 4b1 builds the Next.js identity-minting route, the WebSocket
+`GameClient`, and the `useOnlineMatch` hook — the non-visual half of
+stage 4b. Stage 4b2 (not started) builds the lobby UI and the online
+match screen on top of this.
+
+1. **Shared token primitives moved into `@gom/protocol`.**
+   `apps/match/src/auth/{webCrypto,identity,ticket}.ts` (pure Web Crypto —
+   no Node-only or Workers-only API) moved to `packages/protocol/src/
+   auth/`, so the identity-minting route below and `apps/match`'s
+   verify-only side import ONE implementation instead of two hand-synced
+   copies. `apps/match` now imports `mintIdentity`/`verifyIdentity`/
+   `verifyTicket`/etc. from `@gom/protocol`; its own tests (`identity.
+   test.ts`, `ticket.test.ts`) moved alongside the source into `packages/
+   protocol/__tests__/`. `packages/protocol/tsconfig.json` gained a DOM
+   lib entry (`Request`/`crypto`/`TextEncoder` outside the Workers-types
+   ambient globals `apps/match` relied on); `base64UrlDecode`'s return
+   type is now explicitly `Uint8Array<ArrayBuffer>` for a stricter
+   `BufferSource` check under that lib.
+
+2. **`apps/web/app/api/lobby/identity/route.ts`** (`POST`) — the ONLY
+   place that mints an identity token (per `apps/match/README.md`'s
+   contract). Two paths: a real Privy caller (`Authorization: Bearer
+   <privy access token>`, verified via `@privy-io/server-auth`, wrapped
+   behind a `PrivyVerifier` interface — `apps/web/lib/identity/
+   privyVerifier.ts` — so tests inject a stub and never exercise a real
+   Privy login); or, when `NEXT_PUBLIC_PVP_DEV === "true"` and no
+   `Authorization` header is presented, a dev-only guest identity
+   (`guest:<uuid>`) bound to a signed HttpOnly cookie (`apps/web/lib/
+   identity/guestCookie.ts`, reusing `@gom/protocol`'s `signPayload`/
+   `verifySignedPayload` — never a client-chosen id). `playerId = the
+   verified Privy userId` (their DID), not a linked wallet address — see
+   `privyVerifier.ts`'s doc comment for why. Mints `exp - iat = 300`
+   seconds, well under `@gom/protocol`'s 600s ceiling. A simple per-IP
+   in-memory rate limiter (`apps/web/lib/identity/rateLimit.ts`, a
+   documented limitation, not the durable shared one `apps/match`'s
+   `RateLimiter` DO provides) gates it. The testable core
+   (`handleIdentityRequest`) lives in `apps/web/lib/identity/
+   handleIdentityRequest.ts`, not the route file itself — Next.js's App
+   Router build fails if a `route.ts` exports anything besides recognized
+   route fields. Env vars: `PRIVY_APP_ID`/`PRIVY_APP_SECRET`,
+   `LOBBY_IDENTITY_SECRET` (must equal `apps/match`'s
+   `IDENTITY_HMAC_SECRET`), `NEXT_PUBLIC_PVP_DEV` — see `apps/match/
+   README.md`'s new "Stage 4b1: apps/web's env vars" subsection (not
+   `.env.example`: that file is governance-protected in this repo and
+   this session couldn't get council review to edit it).
+
+3. **`apps/web/lib/matchServerConfig.ts`** — `getMatchServerHttpUrl()`/
+   `getMatchServerWsUrl()` (derived from one `NEXT_PUBLIC_MATCH_SERVER_URL`,
+   never two vars that could drift) and `isPvpDevEnabled()`.
+
+4. **`apps/web/lib/lobbyApi.ts`** — typed `createLobby`/`joinLobby`/
+   `readyLobby`/`getLobby`, each taking the identity token explicitly
+   (a joiner never called `createLobby` in this session, so it can't be
+   threaded implicitly). Parses every response with `@gom/protocol`'s
+   real zod schemas; a non-2xx response throws `LobbyApiError` (`status`,
+   `message`, parsed `body`) covering every status `apps/match`'s lobby
+   routes actually return: 401/404/409/410/422/429.
+
+5. **`apps/web/lib/gameClient.ts`** — `createGameClient({wsUrl, matchId,
+   identityToken, ticket, getIdentityToken, onView, onEvents, onStatus,
+   onRejected}) -> {connect, disconnect, submit, resync, status}`. Three
+   separate callbacks (not one combined "step") matching the wire: a
+   `welcome`/`resync` carries a full `PlayerView` but no events; an
+   `events` message carries projected events but no view (see finding
+   below on why pairing them is the HOOK's job, not this file's).
+   Handshake protocols built via `@gom/protocol`'s `formatWsSubprotocol(...)
+   .split(", ")` — its comma-joined string return value is the WIRE
+   header shape, not a legal single argument to a real `WebSocket`
+   constructor (the WHATWG spec forbids a comma inside one protocol
+   token; passing the joined string as one array element throws a
+   `SyntaxError` in a real browser). `clientSeq` starts at
+   `welcome.lastAppliedClientSeq + 1` (see item 6 below) and resumes from
+   `duplicate.clientSeq + 1` on a duplicate ack. Reconnect: exponential
+   backoff (injectable `{baseMs, maxMs, factor}`) on any close that isn't
+   code `4001` (seat eviction — stops outright, status `"evicted"`) or a
+   `MatchEnded` event already observed (status `"ended"`); a reconnect
+   re-mints via `getIdentityToken()` (the original token may have
+   expired), connects with identity-only protocols (no ticket segment —
+   tickets are single-use), and sends `{type:"since", lastSeenSeq}` right
+   after the reconnect's `welcome`, using the seq last seen BEFORE that
+   welcome. `submit()` is synchronous: `{ok:true}` means "sent", never
+   "accepted" — the real verdict arrives later via `onEvents`/`onRejected`.
+
+6. **Additive server change: `deadlineAt`/`lastAppliedClientSeq`.**
+   `@gom/protocol`'s `WelcomeMessageSchema`/`EventsMessageSchema`/
+   `ResyncMessageSchema` gained two OPTIONAL fields (backward-compatible —
+   every pre-4b1 fixture round-trips unchanged): `deadlineAt` (ms epoch,
+   the active phase's current turn/mulligan timer deadline, `null` in
+   `gameOver`) via a new pure helper, `apps/match/src/durable/
+   timers.ts::currentPhaseDeadline(phase, timers)`; and
+   `lastAppliedClientSeq` (welcome only) — the seat's own last-applied
+   `clientSeq` as `MatchRoom` currently has it recorded, closing a real
+   gap the original plan assumed was already solved: without it, a
+   reconnecting client had NO server-reported way to learn the correct
+   next `clientSeq` to send. `MatchRoom.ts`'s three message-construction
+   sites (welcome, `broadcastEvents`, `handleResyncRequest`) now populate
+   both. New tests: `apps/match/__tests__/deadlines.test.ts` (mulligan ->
+   main deadline handoff against the real `MatchRoom` DO, reconnect
+   `lastAppliedClientSeq`, null on match end) and additive cases in
+   `packages/protocol/__tests__/serverMessage.test.ts`.
+
+7. **`apps/web/lib/useOnlineMatch.ts`** — mirrors `useLocalMatch.ts`'s
+   return shape (`view`, `authoritativeView`, `animation`, `submit`,
+   `legalCommands`, plus `status`/`deadlineAt`/`rejection`/`disconnect`)
+   so `game-board.tsx` (stage 4b2) can render either without a separate
+   code path. Reuses `apps/web/lib/animationQueue.ts` verbatim. **Pairing
+   events with a view:** since the wire never sends both together, the
+   hook keeps a small FIFO of pending event batches and requests exactly
+   one `resync()` at a time — the `onView` that answers pairs with the
+   oldest pending batch and, if more remain, immediately requests the
+   next; this never runs `applyCommand` or any rule locally, only pairs
+   two already-server-computed things. `legalCommands` is `@gom/ai`'s
+   `buildCandidates(authoritativeView)` (already `isLegalFromView`-gated
+   internally) — a PREDICTION from a `PlayerView`, not the server's
+   exhaustive authority the way local play's `legalCommands` is (that one
+   has the real `MatchState`); documented explicitly as a deviation from
+   the plan's shorthand. `submit()` gates client-side, in order: not
+   connected yet -> `DISCONNECTED`; animation still resolving ->
+   `ANIMATING`; `main` phase and not your turn -> `NOT_YOUR_TURN`;
+   connection not `"open"` -> `DISCONNECTED`; otherwise delegates to
+   `GameClient.submit`.
+
+8. **Cross-package proof:** `apps/match/__tests__/webMintedIdentity.test.ts`
+   mints a token via `@gom/protocol`'s `mintIdentity` directly (the same
+   function the web route calls) and POSTs it as a real `Authorization`
+   bearer against the real Worker (`POST /lobby`), asserting success —
+   plus negative cases (wrong secret, wrong `aud`) proving it's a real
+   signature/audience check, not a shape coincidence.
+
+**Test counts (stage 4b1, `pnpm -r test`):** `packages/engine` 209,
+`packages/protocol` 125 (was 92; +auth tests moved in, +5 new
+`deadlineAt`/`lastAppliedClientSeq` cases), `packages/content` 47,
+`packages/ai` 20, `apps/match` 68 (was 90 before the auth-test move — net
++3 `deadlines.test.ts` +3 `webMintedIdentity.test.ts` −28 moved to
+protocol), `apps/web` 141 (was 104; +37: 7 identity-route, 12 lobbyApi, 12
+gameClient, 6 useOnlineMatch). **610 total, all green.**
+
+**Gates:** `pnpm -r typecheck` clean; `pnpm -r lint` clean (0 errors, 16
+pre-existing warnings, none new); `pnpm -r test` — 610 passed, 0 failed;
+`env -i PATH="$PATH" HOME="$HOME" NEXT_PUBLIC_PRIVY_APP_ID=cl... pnpm
+--filter @gom/web build` succeeds (only pre-existing, unrelated webpack
+warnings from `viem`'s Tempo chain definitions).
+
+**What stage 4b2 must still build:** the `NEXT_PUBLIC_PVP_DEV`-gated
+lobby UI (create/join by room code, share link + `?room=` auto-join, deck
+selection, ready-check) and the online match screen wiring
+`useOnlineMatch` into the existing board components (`game-board.tsx`
+etc.) the same way `useLocalMatch` already does — per the plan's
+Milestone B, this is what makes two humans able to actually play a full
+match through this stage's client. Also still open: no real Cloudflare
+deployment or account exists yet (stage 4a's own residual, unchanged);
+`.env.example` needs the stage 4b1 var names added once council review
+clears the governance protection on that file (see item 2 above — the
+names are documented in `apps/match/README.md` in the meantime).
 
 ## Current State (what apps/web does today)
 
