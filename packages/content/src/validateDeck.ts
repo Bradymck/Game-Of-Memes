@@ -25,8 +25,22 @@ const LEGACY_PREFIX = "legacy/";
  * its own recognizable prefix/marker here rather than replacing this
  * check.
  */
+/** Stage 2a addition: the classifier's own collapsed-sparse-design ids
+ * (`classifier/designKey.ts`'s `"<collectionSlug>/<rarity>-generic"`
+ * shape) are exactly the same "one shared definition backs many
+ * individually-scarce real NFTs" case `legacy/`-prefixed ids already
+ * are — a based-kids Common collapses hundreds of distinct tokenIds onto
+ * one `"based-kids/common-generic"` definition, so a 30-card deck of nothing
+ * but that one id is exactly as legal as 30 different `legacy/` tokens,
+ * for the same reason. A RICH design's id never ends in `-generic` (see
+ * `designKey.ts`), so this check can't accidentally exempt a genuinely
+ * scarce rich card. */
+const GENERIC_DESIGN_SUFFIX = "-generic";
+
 export function isGenericDefinitionId(definitionId: string): boolean {
-  return definitionId.startsWith(LEGACY_PREFIX);
+  if (definitionId.startsWith(LEGACY_PREFIX)) return true;
+  const lastSegment = definitionId.slice(definitionId.lastIndexOf("/") + 1);
+  return lastSegment.endsWith(GENERIC_DESIGN_SUFFIX);
 }
 
 function copyCapFor(rarity: string): number {
