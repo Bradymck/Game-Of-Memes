@@ -91,6 +91,14 @@ export default defineConfig({
       // is already a required gate, so this just reuses it instead of
       // separately mitigating a dev-only artifact with retries/warmup.
       //
+      // Stage 4d re-confirmed this the hard way: switching this server to
+      // `next dev` (chasing finding 4's `PVP_DEV_GUESTS` guest-minting
+      // flag — see below) reproduced BOTH the exact HMR-remount flake on
+      // 3 of the solo tests here AND a second, worse instability where the
+      // SECOND+ sequential online match in one dev-server run got stuck
+      // mid-mulligan. Both went away the moment this went back to a
+      // production build — this server stays `next build && next start`.
+      //
       // A DEDICATED port (3111, not Next's default 3000) so a stray `next
       // dev` left running on 3000 from local work can never get silently
       // reused as "the production build" here — combined with
@@ -124,6 +132,16 @@ export default defineConfig({
         // object) for one place that has to agree with the Worker's own
         // `IDENTITY_HMAC_SECRET` below.
         LOBBY_IDENTITY_SECRET: TEST_IDENTITY_HMAC_SECRET,
+        // Finding 4: the dev-guest MINTING path (as opposed to the public
+        // `NEXT_PUBLIC_PVP_DEV` above, which only controls the lobby UI's
+        // visibility) is gated by this SEPARATE, server-only flag — see
+        // `lib/identity/handleIdentityRequest.ts::isDevGuestModeEnabled`'s
+        // doc comment (including why an additional `NODE_ENV` gate was
+        // investigated and dropped as structurally unusable under any
+        // `next start`-served deployment, this one included). Both guest
+        // players in `e2e/online-match.spec.ts` have no real Privy login,
+        // so this suite's production build needs the guest path reachable.
+        PVP_DEV_GUESTS: "true",
       },
     },
     {

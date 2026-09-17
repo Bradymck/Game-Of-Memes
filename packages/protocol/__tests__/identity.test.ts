@@ -18,7 +18,14 @@ const AUD = "gom-lobby" as const;
 function identityPayload(
   overrides: Partial<IdentityPayload> = {},
 ): IdentityPayload {
-  return { sub: "0xabc", iat: 500, exp: 1_100, aud: AUD, ...overrides };
+  return {
+    sub: "0xabc",
+    iat: 500,
+    exp: 1_100,
+    aud: AUD,
+    typ: "identity",
+    ...overrides,
+  };
 }
 
 describe("mintIdentity / verifyIdentity", () => {
@@ -71,6 +78,24 @@ describe("mintIdentity / verifyIdentity", () => {
     };
     const token = await mintIdentity(
       ticketShaped as unknown as IdentityPayload,
+      SECRET,
+    );
+    expect(await verifyIdentity(token, SECRET, 1_000)).toEqual({
+      ok: false,
+      reason: "MALFORMED",
+    });
+  });
+
+  // Finding 9: `typ` is an explicit, deliberate domain tag — checked on
+  // verify — not merely an incidental side effect of `sub`/`aud` shape
+  // differing from some other payload signed with the SAME secret (e.g.
+  // `apps/web/lib/identity/guestCookie.ts`'s dev-guest cookie, which reuses
+  // `LOBBY_IDENTITY_SECRET`). A well-signed, otherwise-valid identity
+  // payload whose `typ` was tampered/omitted must never verify.
+  it("rejects a well-signed payload with the wrong typ", async () => {
+    const wrongTyp = { ...identityPayload(), typ: "guest-cookie" };
+    const token = await mintIdentity(
+      wrongTyp as unknown as IdentityPayload,
       SECRET,
     );
     expect(await verifyIdentity(token, SECRET, 1_000)).toEqual({

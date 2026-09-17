@@ -10,8 +10,10 @@ import { mintIdentityToken, type MintedIdentity } from "@/lib/identityClient";
 import { LobbyApiError, getLobby, joinLobby, readyLobby } from "@/lib/lobbyApi";
 import {
   classifyLobbyPhase,
+  consumedTicketStorageKey,
+  decideLobbyUpdate,
   describeLobbyFailure,
-  isReadyToConnect,
+  extractTicketJti,
   mySeat,
 } from "@/lib/onlineLobby";
 import { useOnlineMatch } from "@/lib/useOnlineMatch";
@@ -35,6 +37,15 @@ const POLL_INTERVAL_MS = 1500;
  * in the lobby a while never has its token expire out from under a poll
  * or the eventual `useOnlineMatch` connect. */
 const IDENTITY_REFRESH_MS = 4 * 60 * 1000;
+/** Finding 10: a single failed poll tick (a transient blip, one rate-
+ * limited request) never tears down the lobby screen — but a NON-HTTP
+ * failure (a raw network error/timeout, no `LobbyApiError` at all) or a
+ * persistent 429 used to be swallowed silently FOREVER, leaving the
+ * player staring at a frozen lobby screen with no feedback at all if
+ * connectivity never recovered. After this many CONSECUTIVE failures,
+ * show an honest error instead of polling on with nothing to show for
+ * it. ~= 4 * 1.5s = 6s of total silence before surfacing anything. */
+const MAX_CONSECUTIVE_POLL_FAILURES = 4;
 
 function randomSeed(): string {
   const bytes = new Uint8Array(16);
@@ -46,7 +57,14 @@ type PageState =
   | { kind: "loading" }
   | { kind: "error"; message: string }
   | { kind: "lobby"; lobby: LobbyStateResponse }
-  | { kind: "match"; matchId: string; ticket: string; identityToken: string };
+  | {
+      kind: "match";
+      matchId: string;
+      /** Finding 11: omitted when this browser already consumed this
+       * exact ticket before — see `enterMatch` below. */
+      ticket?: string;
+      identityToken: string;
+    };
 
 function LoadingScreen({ label }: { label: string }) {
   return (
@@ -90,7 +108,10 @@ function OnlineMatchContent() {
   );
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const refreshTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const startedRef = useRef(false);
+  /** Finding 10: consecutive poll-tick failures — reset to 0 on every
+   * successful poll, incremented on any failure (a raw non-HTTP error, or
+   * a 429), surfaced as an honest error once it crosses the threshold. */
+  const consecutivePollFailuresRef = useRef(0);
 
   const getIdentityToken = useCallback(async (): Promise<string> => {
     const identity = await mintIdentityToken();
@@ -105,24 +126,79 @@ function OnlineMatchContent() {
     }
   }, []);
 
+  /**
+   * Finding 11: the single place that transitions into `{kind: "match"}`
+   * — both the polling path (`applyLobby` below) and `handleReady`'s own
+   * "started" response go through here, so a reload can never present an
+   * already-consumed ticket twice. `ticket`'s `jti` (read WITHOUT
+   * verifying its signature — see `extractTicketJti`'s doc comment) is
+   * compared against the last one THIS browser recorded consuming for
+   * this exact `matchId` (`sessionStorage`, so it clears itself once the
+   * tab closes): a match is connected identity-only (no `ticket` at all,
+   * exactly like a reconnect — see `gameClient.ts`'s optional `ticket`),
+   * never re-presenting a ticket `MatchRoom` would reject as already-used.
+   * `sessionStorage` access is wrapped defensively — a private-browsing
+   * mode or a disabled storage API degrades to "no memory of a prior
+   * connection" (falls back to presenting the ticket, the exact
+   * pre-finding-11 behavior) rather than crashing the page.
+   */
+  const enterMatch = useCallback(
+    (matchId: string, ticket: string, identityToken: string) => {
+      const jti = extractTicketJti(ticket);
+      const storageKey = consumedTicketStorageKey(matchId);
+      let alreadyConsumed = false;
+      try {
+        alreadyConsumed =
+          jti !== null && sessionStorage.getItem(storageKey) === jti;
+      } catch {
+        // sessionStorage unavailable — fall back to presenting the ticket.
+      }
+
+      if (alreadyConsumed) {
+        setState({ kind: "match", matchId, identityToken });
+        return;
+      }
+      if (jti !== null) {
+        try {
+          sessionStorage.setItem(storageKey, jti);
+        } catch {
+          // Unavailable — this connection still proceeds normally with
+          // the ticket; only the "remember it for a future reload"
+          // affordance is lost.
+        }
+      }
+      setState({ kind: "match", matchId, ticket, identityToken });
+    },
+    [],
+  );
+
   const applyLobby = useCallback(
     (lobby: LobbyStateResponse) => {
-      if (isReadyToConnect(lobby)) {
+      // Finding 14: `decideLobbyUpdate` (`lib/onlineLobby.ts`) is the one
+      // place that decides "connect" vs "still waiting" vs "no identity
+      // available" — see its own doc comment for why the latter is
+      // handled as an honest error rather than a silent no-op.
+      const decision = decideLobbyUpdate(
+        lobby,
+        identityRef.current?.token != null,
+      );
+      if (decision.kind === "connect") {
         stopPolling();
-        const identityToken = identityRef.current?.token;
-        if (identityToken) {
-          setState({
-            kind: "match",
-            matchId: lobby.matchId,
-            ticket: lobby.ticket,
-            identityToken,
-          });
-        }
+        enterMatch(
+          decision.matchId,
+          decision.ticket,
+          identityRef.current!.token,
+        );
+        return;
+      }
+      if (decision.kind === "error") {
+        stopPolling();
+        setState({ kind: "error", message: decision.message });
         return;
       }
       setState({ kind: "lobby", lobby });
     },
-    [stopPolling],
+    [stopPolling, enterMatch],
   );
 
   useEffect(() => {
@@ -130,9 +206,23 @@ function OnlineMatchContent() {
       setState({ kind: "error", message: "No room code given." });
       return;
     }
-    if (startedRef.current) return;
-    startedRef.current = true;
 
+    // Finding 3: NO "started once" ref guard here. Under React
+    // StrictMode's dev-only double-invoke (mount -> cleanup -> mount
+    // again), a guard that latches `true` and never resets makes the
+    // SECOND invocation return immediately without calling `start()`
+    // again, while the FIRST invocation's own `start()` continuation
+    // checks a `cancelled` flag that its OWN (first) cleanup already
+    // flipped — so NEITHER invocation ever reaches `applyLobby()`, and
+    // the page deadlocks on "Joining room..." forever. Removing the guard
+    // lets the second invocation's `start()` run for real: the first
+    // invocation's own in-flight network calls still complete, but its
+    // OWN `cancelled` check (still scoped to ITS closure) makes it a
+    // harmless no-op once they do. `joinLobby` is idempotent server-side
+    // (`Lobby.ts`'s "idempotent re-join" — a repeat join just refreshes
+    // this seat's deck selection) — a StrictMode-only, dev-only wasted
+    // round trip is the only cost, and none of this runs twice in a real
+    // production build (StrictMode's double-invoke is dev-only).
     let cancelled = false;
 
     async function start() {
@@ -149,19 +239,33 @@ function OnlineMatchContent() {
           if (!current) return;
           try {
             const polled = await getLobby(current.token, roomCode);
+            consecutivePollFailuresRef.current = 0;
             if (!cancelled) applyLobby(polled);
           } catch (err) {
-            // A single failed poll tick (a transient network blip, one
-            // rate-limited request) doesn't tear down the lobby screen —
-            // a genuinely terminal failure (410 expired, 404 gone) shows
-            // up again on the very next tick and IS surfaced then.
-            if (
-              !cancelled &&
-              err instanceof LobbyApiError &&
-              err.status !== 429
-            ) {
+            if (cancelled) return;
+            // A genuinely terminal failure (410 expired, 404 gone, etc.)
+            // is surfaced immediately — no need to wait for a streak.
+            if (err instanceof LobbyApiError && err.status !== 429) {
               stopPolling();
               setState({ kind: "error", message: describeLobbyFailure(err) });
+              return;
+            }
+            // Finding 10: a 429 (previously silently retried forever) or
+            // any NON-HTTP failure (a raw network error/timeout — no
+            // `LobbyApiError` at all, previously swallowed with NO
+            // feedback whatsoever) still gets a few attempts to recover
+            // on its own, but not indefinitely.
+            consecutivePollFailuresRef.current += 1;
+            if (
+              consecutivePollFailuresRef.current >=
+              MAX_CONSECUTIVE_POLL_FAILURES
+            ) {
+              stopPolling();
+              setState({
+                kind: "error",
+                message:
+                  "Lost the connection to the match server. Reload and try again.",
+              });
             }
           }
         }, POLL_INTERVAL_MS);
@@ -201,12 +305,7 @@ function OnlineMatchContent() {
       const response = await readyLobby(identity.token, roomCode);
       if (readyResponseStarted(response)) {
         stopPolling();
-        setState({
-          kind: "match",
-          matchId: response.matchId,
-          ticket: response.ticket,
-          identityToken: identity.token,
-        });
+        enterMatch(response.matchId, response.ticket, identity.token);
         return;
       }
       const lobby = await getLobby(identity.token, roomCode);
@@ -379,7 +478,7 @@ function OnlineMatch({
   onExit,
 }: {
   matchId: string;
-  ticket: string;
+  ticket?: string;
   identityToken: string;
   registry: ContentRegistry;
   getIdentityToken: () => Promise<string>;

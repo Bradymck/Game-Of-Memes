@@ -49,9 +49,20 @@ export interface IdentityPayload {
   exp: number;
   /** Domain separator — always `"gom-lobby"`. */
   aud: "gom-lobby";
+  /** Finding 9: a second, explicit domain tag — `apps/web/lib/identity/
+   * guestCookie.ts`'s dev-guest cookie is signed with this SAME
+   * `LOBBY_IDENTITY_SECRET` (via these same `signPayload`/
+   * `verifySignedPayload` primitives), so relying on shape/`aud` alone to
+   * keep the two kinds apart is fragile-by-construction rather than
+   * deliberate. `verifyIdentity` below rejects anything whose `typ` isn't
+   * exactly `"identity"` — a guest cookie payload can never verify as an
+   * identity token, and vice versa, checked explicitly rather than
+   * incidentally. */
+  typ: "identity";
 }
 
 export const IDENTITY_AUD = "gom-lobby" as const;
+export const IDENTITY_TYP = "identity" as const;
 
 /** Residual 3: the maximum lifetime (`exp - iat`) a minted identity token
  * may claim, and the ceiling `verifyIdentity` also applies to how far
@@ -92,7 +103,8 @@ function isIdentityPayload(value: unknown): value is IdentityPayload {
     Number.isFinite(v.iat) &&
     typeof v.exp === "number" &&
     Number.isFinite(v.exp) &&
-    v.aud === IDENTITY_AUD
+    v.aud === IDENTITY_AUD &&
+    v.typ === IDENTITY_TYP
   );
 }
 

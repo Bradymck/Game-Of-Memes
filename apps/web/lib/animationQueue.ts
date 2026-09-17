@@ -97,6 +97,15 @@ export interface AnimationSnapshot {
 export interface AnimationStep {
   view: PlayerView;
   events: MatchEvent[];
+  /** Finding 6: skip per-event animation entirely and jump `view` straight
+   * to this step's authoritative state — for a reconnect/backfill tail
+   * large enough that playing it out one event at a time would otherwise
+   * block real input (a player reconnecting into their own turn getting
+   * locked out until the server's own Timeout) or take visibly too long.
+   * `matchStats`/`matchEndReason` are still recomputed from `events`
+   * exactly like a normal step (see `push()`) — only the VISUAL replay is
+   * skipped, never the bookkeeping. */
+  immediate?: boolean;
 }
 
 export interface AnimationQueue {
@@ -174,6 +183,15 @@ export function createAnimationQueue(initialView: PlayerView): AnimationQueue {
   let processing = false;
   let disposed = false;
   let currentDelay: ReturnType<typeof createCancellableDelay> | null = null;
+  /** Finding 6: bumped by every `immediate` (fast-forward) push. A normal
+   * step already mid-`drain()` when a fast-forward jump happens (e.g. a
+   * reconnect backfill lands while the previous, still-connected step's
+   * death animation hasn't finished holding yet) captures the epoch it
+   * started with and, once its own `wait()`s finish, checks it's still
+   * current before applying `patch({view: step.view, ...})` — otherwise
+   * that stale step would silently roll the just-fast-forwarded view
+   * BACKWARD the moment its own delayed animation finally resolves. */
+  let epoch = 0;
 
   function notify(): void {
     for (const listener of listeners) listener();
@@ -301,13 +319,25 @@ export function createAnimationQueue(initialView: PlayerView): AnimationQueue {
     };
     while (pending.length > 0 && !disposed) {
       const step = pending.shift()!;
+      // Finding 6: captured PER STEP, not once for the whole `drain()`
+      // call — an `immediate` push (see `push()` below) clears `pending`
+      // and bumps `epoch` synchronously, but can only do that BETWEEN
+      // event-by-event `await`s here, never in the middle of one.
+      const stepEpoch = epoch;
       for (const event of step.events) {
         if (disposed) break;
         await playEvent(event, working);
       }
       if (disposed) break;
       working.dying.clear();
-      patch({ view: step.view, dyingInstanceIds: new Set() });
+      if (epoch === stepEpoch) {
+        patch({ view: step.view, dyingInstanceIds: new Set() });
+      }
+      // else: a fast-forward jumped past this step while its own events
+      // were still playing out (see `epoch`'s doc comment) — its working
+      // sets are irrelevant now (the fast-forward's own patch already
+      // cleared every transient set) and `pending` is already empty, so
+      // the loop below simply exits without re-applying a stale view.
     }
     processing = false;
     // Every queued step has now fully played (view has caught up) — or
@@ -338,6 +368,35 @@ export function createAnimationQueue(initialView: PlayerView): AnimationQueue {
           matchEndReason = event.reason;
         }
       }
+      if (step.immediate) {
+        // Finding 6: fast-forward — stats/`matchEndReason` above are
+        // still computed from the FULL `step.events`, exactly like a
+        // normal push, but the view jumps straight to `step.view` with no
+        // per-event animation at all. Invalidates (via `epoch`) any
+        // OLDER step still mid-playback in `drain()` so it can't resolve
+        // its own delayed `wait()` later and roll the view back — see
+        // `epoch`'s and `drain()`'s doc comments — and drops every
+        // still-queued normal step: `step.view` is already the fully
+        // up-to-date authoritative state, so anything else waiting in
+        // `pending` is superseded by definition.
+        epoch += 1;
+        pending.length = 0;
+        currentDelay?.cancel();
+        currentDelay = null;
+        patch({
+          matchStats: { cardsPlayedByYou, damageDealtToOpponentHero },
+          matchEndReason,
+          view: step.view,
+          attackingInstanceIds: new Set(),
+          damageByKey: new Map(),
+          dyingInstanceIds: new Set(),
+          enteringInstanceIds: new Set(),
+          turnBanner: null,
+          resolving: false,
+        });
+        return;
+      }
+
       // `resolving` always flips to `true` here (even if it already was),
       // in the same patch as any changed stats — see the module doc
       // comment: this must happen SYNCHRONOUSLY within `push()`, not once

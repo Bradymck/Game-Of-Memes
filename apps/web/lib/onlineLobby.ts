@@ -1,4 +1,8 @@
-import type { LobbySeat, LobbyStateResponse } from "@gom/protocol";
+import {
+  base64UrlDecode,
+  type LobbySeat,
+  type LobbyStateResponse,
+} from "@gom/protocol";
 import { IdentityMintError } from "./identityClient";
 import { LobbyApiError, type LobbyApiErrorStatus } from "./lobbyApi";
 
@@ -74,6 +78,41 @@ export function isReadyToConnect(
   );
 }
 
+export type LobbyUpdateDecision =
+  | { kind: "connect"; matchId: string; ticket: string }
+  | { kind: "show-lobby" }
+  | { kind: "error"; message: string };
+
+/**
+ * Finding 14: the exact decision `app/play/online/page.tsx`'s
+ * `applyLobby` makes from a fresh poll/join response PLUS whether an
+ * identity token is CURRENTLY available — pulled out as its own pure
+ * function (same reasoning as every other decision in this file) so the
+ * "ready to connect but no identity" branch is directly unit-testable.
+ * That branch is structurally unreachable through the page's own normal
+ * call sites today (`identityRef.current` is always set before
+ * `applyLobby` is ever invoked), but before this fix, reaching it anyway
+ * (e.g. a future refactor) silently left the page frozen on whatever
+ * state it last had — no error, no retry, nothing. Treated here as an
+ * honest, recoverable error instead of a silent no-op.
+ */
+export function decideLobbyUpdate(
+  lobby: LobbyStateResponse,
+  hasIdentityToken: boolean,
+): LobbyUpdateDecision {
+  if (isReadyToConnect(lobby)) {
+    if (!hasIdentityToken) {
+      return {
+        kind: "error",
+        message:
+          "Lost your session while the match was starting. Reload and try again.",
+      };
+    }
+    return { kind: "connect", matchId: lobby.matchId, ticket: lobby.ticket };
+  }
+  return { kind: "show-lobby" };
+}
+
 /**
  * Honest, non-technical copy for every error `apps/match`'s lobby routes
  * actually return (see `lib/lobbyApi.ts`'s `LobbyApiErrorStatus`) — never a
@@ -139,4 +178,46 @@ export function describeLobbyFailure(error: unknown): string {
   if (error instanceof IdentityMintError)
     return identityMintErrorMessage(error);
   return "Could not reach the match server. Check your connection and try again.";
+}
+
+/**
+ * Finding 11: reads a match ticket's `jti` claim WITHOUT verifying its
+ * signature — there is no secret available client-side to do that (only
+ * `apps/match`'s Worker can). This is purely so a browser can remember
+ * "I already presented a ticket with this exact `jti`" and avoid
+ * presenting the SAME (server-side single-use, already-spent) ticket
+ * again after a reload — never a security decision, identical in spirit
+ * to `gameClient.ts`'s own client-side `clientSeq`/`serverSeq` tracking.
+ * The server (`MatchRoom`'s single-use `jti` bookkeeping) remains the
+ * sole authority on whether a ticket is actually valid or already used.
+ * Returns `null` for anything that doesn't parse as a signed-payload-
+ * shaped string with a string `jti` field — treated by callers exactly
+ * like "no jti known", never thrown.
+ */
+export function extractTicketJti(ticket: string): string | null {
+  try {
+    const payloadB64 = ticket.split(".")[0];
+    if (!payloadB64) return null;
+    const json = new TextDecoder().decode(base64UrlDecode(payloadB64));
+    const parsed: unknown = JSON.parse(json);
+    if (
+      typeof parsed === "object" &&
+      parsed !== null &&
+      typeof (parsed as { jti?: unknown }).jti === "string"
+    ) {
+      return (parsed as { jti: string }).jti;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** `sessionStorage` key this browser records the most recently CONSUMED
+ * ticket `jti` under, per match — `sessionStorage` (not `localStorage`)
+ * on purpose: this is scoped to "this tab's session for this match", not
+ * a permanent cross-session record, and clears itself naturally once the
+ * tab/window closes. */
+export function consumedTicketStorageKey(matchId: string): string {
+  return `gom_pvp_consumed_ticket_jti:${matchId}`;
 }

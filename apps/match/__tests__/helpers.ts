@@ -91,6 +91,7 @@ export async function mintIdentityToken(
       iat: now,
       exp: now + (opts.expiresInSeconds ?? 300),
       aud: "gom-lobby",
+      typ: "identity",
     },
     testEnv.IDENTITY_HMAC_SECRET,
   );

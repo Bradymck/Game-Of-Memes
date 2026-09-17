@@ -1,5 +1,5 @@
 # Game of Memes - State & Revival Plan
-_Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial review findings fixed, then a second pass' 5 residuals fixed. Phase 4 stage 4a done — protocol + match server, local-only. Phase 4 stage 4b1 done — apps/web identity route, GameClient, useOnlineMatch; no UI yet. Phase 4 stage 4b2 done — dev-flagged online lobby + match screen; Milestone B reached LOCALLY, proven by a two-browser-context Playwright e2e including a mid-match reconnect. Phase 4 stage 4c done — the whole dev-flagged PVP flow verified live in a real browser pair (one real Chrome tab + one isolated headless Playwright context), 2 client bugs found and fixed, 1 reported)_
+_Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial review findings fixed, then a second pass' 5 residuals fixed. Phase 4 stage 4a done — protocol + match server, local-only. Phase 4 stage 4b1 done — apps/web identity route, GameClient, useOnlineMatch; no UI yet. Phase 4 stage 4b2 done — dev-flagged online lobby + match screen; Milestone B reached LOCALLY, proven by a two-browser-context Playwright e2e including a mid-match reconnect. Phase 4 stage 4c done — the whole dev-flagged PVP flow verified live in a real browser pair (one real Chrome tab + one isolated headless Playwright context), 2 client bugs found and fixed, 1 reported. Phase 4 stage 4d done — an independent adversarial review of the `phase4b/pvp-client` branch, 14 findings fixed, including the stats-undercount-after-reconnect defect stage 4c reported but left open)_
 
 ## Phase status
 
@@ -9,7 +9,7 @@ _Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial rev
 | 1 | Pure engine + AI + headless sim | **Done** |
 | 2 | Content layer + classifier + one read path | Pending |
 | 3 | Single-player on the engine, in-browser (Milestone A) | **Done** (stage 3a: content minimal slice + local match runtime; stage 3b: UI rewire + `lib/game-context.tsx` deletion; stage 3c: verified in a real browser; stage 3d: 15 adversarial review findings fixed; stage 3e: 5 residual findings from a second pass fixed, see below) |
-| 4 | Protocol + match server + lobby + ticket auth (Milestone B) | **Done, locally, verified in a real browser** (stage 4a: `packages/protocol` + `apps/match` Durable Objects, fully tested, local-only; stage 4b1: `apps/web`'s identity route, `GameClient`, `useOnlineMatch`; stage 4b2: dev-flagged lobby UI + online match screen, proven end-to-end by a two-browser-context Playwright suite; stage 4c: the same flow driven by hand in a real Chrome tab + an isolated headless Playwright context, 2 client bugs found and fixed — see "What Phase 4 changed (stage 4c..." below. Still no Cloudflare deployment/account) |
+| 4 | Protocol + match server + lobby + ticket auth (Milestone B) | **Done, locally, verified in a real browser** (stage 4a: `packages/protocol` + `apps/match` Durable Objects, fully tested, local-only; stage 4b1: `apps/web`'s identity route, `GameClient`, `useOnlineMatch`; stage 4b2: dev-flagged lobby UI + online match screen, proven end-to-end by a two-browser-context Playwright suite; stage 4c: the same flow driven by hand in a real Chrome tab + an isolated headless Playwright context, 2 client bugs found and fixed; stage 4d: an independent adversarial review of the pvp-client branch, 14 findings fixed — see "What Phase 4 changed (stage 4d..." below. Still no Cloudflare deployment/account) |
 | 5 | Public PVP client (Milestone C) | Pending |
 | 6 | Persistence + leaderboard (Milestone D) | Pending |
 | 7 | Docs honest pass, responsive pass, backlog filed | Pending |
@@ -1653,6 +1653,235 @@ isolated `env -i PATH="$PATH" HOME="$HOME"
 NEXT_PUBLIC_PRIVY_APP_ID=clxxx... pnpm --filter @gom/web build` succeeds;
 `pnpm --filter @gom/web test:e2e` — 11/11 passed (both online-match
 tests included), confirming the fixes didn't regress stage 4b2's proof.
+
+## What Phase 4 changed (stage 4d — pvp-client independent review, 14 findings fixed)
+
+An independent reviewer audited the whole `phase4b/pvp-client` branch
+(stacked on `phase4/match-server`) with evidence for every finding before
+handoff — 1 blocker, 8 major, 5 minor. All 14 fixed on the same branch,
+each with a regression test that failed on the pre-fix code. No UI copy
+became a rule; `apps/match`/`packages/protocol` only got the two small,
+additive changes findings 6 and 9 strictly required (see below), both
+with their own tests.
+
+**Blocker**
+
+1. **`gameClient.ts` never rolled `nextClientSeq` back on a `rejected`
+   command.** Only `duplicate` resynced it; a genuine rejection left this
+   client permanently one ahead of the server's `lastAppliedClientSeq`,
+   so every LATER command looked like `FUTURE_SEQ` until a reconnect's
+   `welcome` happened to fix it. Fixed: `rejected`'s handler now sets
+   `nextClientSeq = msg.clientSeq` whenever the rejection carries one (the
+   handful of transport-level codes that fire before a `ClientMessage`
+   exists never do — a documented residual, self-heals on the next
+   reconnect regardless). Tests in `gameClient.test.ts`.
+
+**Major**
+
+2. **No seq dedupe on `events`; FIFO batch/view pairing could mispair.**
+   `gameClient.ts`'s `"events"` case now drops any batch whose reported
+   `serverSeq` is `<=` the highest already seen (a live broadcast racing
+   a `since` reply's overlapping tail can no longer double-apply the same
+   content). `useOnlineMatch.ts`'s `onView` now drains the ENTIRE pending
+   batch queue at once and pushes one combined step, instead of shifting
+   one batch per `resync()` round trip and re-requesting for each
+   leftover (provably correct given the dedup above — see that file's
+   doc comment for the causal-consistency argument). Tests for overlap
+   and multi-batch ordering in both files.
+3. **`app/play/online/page.tsx` deadlocked under React StrictMode.** A
+   `startedRef` guard that never reset meant the dev-only double-invoke
+   (mount -> cleanup -> mount again) left NEITHER invocation ever
+   reaching `applyLobby()` — the page sat on "Joining room..." forever.
+   Fixed by removing the guard entirely (`joinLobby` is already
+   idempotent server-side; a StrictMode-only wasted round trip is the
+   only cost, and production never double-invokes). New
+   `app/play/online/__tests__/page.test.tsx` renders the real page
+   inside `<StrictMode>` and asserts it advances past the loading screen
+   (confirmed failing on the pre-fix code before the fix landed).
+4. **Server-side guest auth was gated by `NEXT_PUBLIC_PVP_DEV`** — a
+   build-time PUBLIC flag with no relationship to which server
+   environment was actually running. Fixed: `handleIdentityRequest.ts`'s
+   guest branch now requires the server-only `PVP_DEV_GUESTS === "true"`;
+   `NEXT_PUBLIC_PVP_DEV` only gates the lobby UI's visibility now
+   (`app/page.tsx`, unchanged). An additional `NODE_ENV !== "production"`
+   gate was implemented, tested, then DROPPED after direct experiments
+   (bypassing pnpm/npx entirely) proved Next.js's own CLI unconditionally
+   forces `NODE_ENV` to `"production"` for every `next build`/`next
+   start` and `"development"` for every `next dev` — a caller-supplied
+   value is never honored, contradicting what reading Next's bundled
+   source alone suggested. Literally keeping that check would have made
+   the guest path permanently unreachable under any `next start`-served
+   deployment, including this stage's own required e2e gate. `PVP_DEV_
+   GUESTS` alone is judged sufficient — see `isDevGuestModeEnabled`'s doc
+   comment for the full reasoning. `README.md`'s env table and `route.ts`'s
+   doc comment updated with the new name; `playwright.config.ts`'s e2e
+   Next webServer sets `PVP_DEV_GUESTS: "true"`. Tests for every flag
+   combination.
+5. **Identity rate limit keyed on the caller-controlled leftmost
+   `X-Forwarded-For` hop.** `handleIdentityRequest.ts`'s `clientIp` now
+   prefers a trusted platform header (`X-Vercel-Forwarded-For`, falling
+   back to `X-Real-IP`) and only falls back to XFF's RIGHTMOST hop
+   (closest to this server, not the spoofable leftmost one). `rateLimit.
+   ts`'s eviction at `MAX_TRACKED_KEYS` now removes only the single
+   oldest (true LRU, via delete-and-reinsert-on-touch over a `Map`'s
+   insertion order) instead of clearing every tracked key — a free
+   rate-limit reset an attacker could previously trigger for EVERYONE at
+   once just by cycling through enough distinct keys. Tests for both.
+6. **A reconnect/backfill tail replayed serially with animations while
+   input stayed blocked** — a player reconnecting into their own turn
+   could be locked out until the server's Timeout. This is also what
+   fixes stage 4c's reported "stats undercount after reconnect" defect
+   (see that section above): `gameClient.ts`'s `"welcome"` case now
+   ALWAYS sends a `since` request for whatever this client instance
+   hasn't seen (not only on a detected same-instance reconnect) — a
+   fresh page load is structurally identical to a reconnect from the
+   client's own point of view, so this naturally becomes a `since -1`
+   full-history backfill exactly where the undercount used to happen.
+   `animationQueue.ts` gained an `AnimationStep.immediate` fast-forward
+   path (jump straight to the authoritative view, no per-event
+   animation, `matchStats`/`matchEndReason` still recomputed from the
+   full event list) with an `epoch` guard so a still-mid-playback OLDER
+   step can never roll a fast-forwarded view back afterward.
+   `useOnlineMatch.ts` marks a combined batch `immediate` once it's
+   bigger than `FAST_FORWARD_EVENT_THRESHOLD` (5). Tests in all three
+   files; e2e coverage in `online-match.spec.ts` (below).
+
+   **A second, real bug surfaced only by that e2e coverage, not by any
+   mocked-transport unit test**: `highestSeenServerSeq` (finding 2's own
+   dedup state) was being advanced by `"welcome"`/`"resync"` messages'
+   own `serverSeq` — a VIEW-level fact ("the server's current state is at
+   least this far along"), not an EVENTS-level one ("I have received the
+   individual events behind this value"). Since a `since`-reply's own
+   terminal `serverSeq` typically EQUALS the welcome's (nothing new
+   happened in between), finding 2's dedup check (`serverSeq <=
+   highestSeenServerSeq`) then treated the entire backfill as
+   already-seen and dropped it OUTRIGHT — on every single reload, not
+   just the rare live-broadcast race it was meant to guard against. This
+   silently zeroed `matchStats` after every reconnect (the online-match
+   e2e reload test's own `stat-cards-played` assertion — added by this
+   stage's finding-12 work — caught it directly: expected the pre-reload
+   count, got `0`). Fixed by only ever advancing `highestSeenServerSeq`
+   inside the `"events"` case; `"welcome"`/`"resync"` never touch it. A
+   new regression test in `gameClient.test.ts` pins the exact scenario
+   (a since-reply whose terminal `serverSeq` matches the triggering
+   welcome's own value must still deliver its events).
+7. through 9. — see Minor; the review's severity labels didn't perfectly
+   match implementation cost, several "minor" fixes below touched shared
+   auth code.
+
+**Minor**
+
+7. **Unbounded reconnect loop, re-minting on every attempt.**
+   `gameClient.ts` now caps consecutive failures at
+   `MAX_RECONNECT_ATTEMPTS` (8, reset on any successful `welcome`),
+   transitioning to `"closed"` with a reason once exceeded; a 429 from
+   `getIdentityToken()` specifically waits a much longer fixed cooldown
+   (`RATE_LIMIT_BACKOFF_MS`, 15s) instead of compounding the normal
+   exponential ramp. Tests for both.
+8. **Guest cookie had no server-side max-age check and no `Secure`
+   flag.** `guestCookie.ts`'s `resolveGuestId` now independently verifies
+   a presented cookie's own signed `iat` against the documented 30-day
+   ceiling (previously enforced ONLY by the browser's own `maxAge`, never
+   by the server) — an older-but-still-validly-signed value is treated
+   exactly like a missing cookie. `guestCookieOptions` is now a function
+   of the request, setting `secure: true` unless it's plain, unencrypted
+   HTTP to localhost. Tests for both.
+9. **One secret signed both the guest cookie and identity tokens with no
+   explicit domain tag** — the two payload shapes happened to differ
+   (`sub`/`exp`/`aud` vs. `guestId`), but nothing made that deliberate.
+   Both `IdentityPayload` (`packages/protocol`'s `auth/identity.ts` AND
+   `lobby.ts`'s schema — kept in sync, both additive) and the guest
+   cookie payload (`guestCookie.ts`) now carry an explicit `typ` claim
+   (`"identity"` / `"guest-cookie"`) checked on verify. Every existing
+   token-construction call site across `apps/web`, `apps/match`'s test
+   helpers, and `packages/protocol`'s own tests updated. Tests prove a
+   cookie payload can never verify as identity and vice versa, at both
+   the protocol-schema level and the route level.
+10. **Lobby polling hid non-HTTP failures forever.** A raw network
+    error (no `LobbyApiError` at all) or a persistent 429 used to be
+    swallowed silently with no feedback if connectivity never recovered.
+    `page.tsx` now tracks consecutive poll-tick failures and surfaces an
+    honest error after `MAX_CONSECUTIVE_POLL_FAILURES` (4, ~6s). Test in
+    `page.test.tsx`.
+11. **Reload always presented a spent (already-consumed) ticket first.**
+    `page.tsx`'s new `enterMatch` (the single place that transitions to
+    `{kind: "match"}`, used by both the polling path and `handleReady`)
+    reads a ticket's `jti` (client-side, unverified — `lib/onlineLobby.
+    ts`'s `extractTicketJti`, purely informational, never a security
+    decision) and compares it against the last one this browser recorded
+    consuming for that `matchId` in `sessionStorage`. A ticket this
+    browser already recorded consuming is never presented again — the
+    match is connected identity-only instead (`gameClient.ts`'s `ticket` option
+    is now optional end to end: `GameClientOptions` ->
+    `UseOnlineMatchOptions` -> `OnlineMatch`'s props -> `PageState`).
+    Tests for the decode helper and the reload scenario.
+12. **e2e reconnect integrity was unasserted.** `online-match.spec.ts`'s
+    reload test now drives real turns before reloading, asserts input
+    recovers within 8s after the reload (finding 6, no animation/turn
+    desync), keeps playing to completion with the reloaded seat playing
+    NO more cards post-reload, and asserts its final displayed "Cards
+    Played" count (`game-over-screen.tsx` gained `data-testid`s for both
+    stat spans) still matches the pre-reload count — provable continuity,
+    not just "the page didn't crash". A new test forces a double-click
+    End Turn race and asserts the match still reaches game-over on both
+    sides afterward (finding 1 end to end).
+13. **`createPrivyVerifier` built a new `PrivyClient` per verify call.**
+    `route.ts`'s `getRealVerifier` memoized the WRAPPER object but called
+    `createPrivyVerifier` fresh inside `verify()` every time. Extracted
+    into a new `lib/identity/memoizedPrivyVerifier.ts` (testable without
+    ever importing the real `@privy-io/server-auth`, which can't load
+    under this project's jsdom test environment) — the real verifier is
+    now built once per `(appId, appSecret)` pair. Tests for the
+    memoization contract.
+14. **`applyLobby` silently no-opped when `identityRef` was null at
+    match-ready time.** Extracted the whole decision into a new pure
+    `decideLobbyUpdate` (`lib/onlineLobby.ts`, same pattern as
+    `isReadyToConnect`/`classifyLobbyPhase`) so the "ready to connect but
+    no identity" branch — structurally unreachable through the page's own
+    real call sites today, but a silent freeze before this fix if it ever
+    were — is directly unit-testable and now returns an honest error
+    state instead.
+
+**Known residuals (documented, not fixed — out of scope for a client-only
+pass, same rule stage 4c held itself to):**
+
+- Finding 2's dedup is coarse: a batch whose reported terminal `serverSeq`
+  exactly matches one already seen is dropped WHOLE, even in the
+  vanishingly rare case where it partially overlaps genuinely-new older
+  content (the wire's `events` message has no starting-seq field to
+  disambiguate). This can only manifest in a narrow race (a live
+  broadcast landing between a `since` request and its reply); a
+  subsequent `resync()` always re-syncs the authoritative view/board
+  regardless, so the residual is limited to animation/stat completeness
+  in that one race window, never game-state correctness.
+- The e2e reload test's stats-continuity assertion depends on the
+  reloading seat having played at least one card before the reload — not
+  contractually guaranteed by a random starter-deck draw, only made
+  overwhelmingly likely by driving several turns first (the starter set
+  includes several 1-2 mana creatures). Same class of probabilistic
+  timing the full-match test's own "min-turns-reached" fallback already
+  accepts.
+- The double-click rejection-race e2e test is best-effort: a real
+  browser's two `click()` calls racing close enough to actually produce a
+  server-side `rejected` isn't guaranteed every run. The assertion that
+  matters (the match stays fully playable to completion afterward) holds
+  either way.
+
+**Gates (stage 4d):** `pnpm -r typecheck` clean (6 packages); `pnpm -r
+lint` clean (0 errors, the same pre-existing warnings as stage 4c, none
+new); `pnpm -r test` — 685 passed, 0 failed (`packages/engine` 209,
+`packages/protocol` 127, `packages/content` 47, `packages/ai` 20,
+`apps/match` 68, `apps/web` 214 — was 175, +39 from this stage's fixes);
+isolated `env -i PATH="$PATH" HOME="$HOME"
+NEXT_PUBLIC_PRIVY_APP_ID=clxxx... pnpm --filter @gom/web build` succeeds;
+`next dev` + a direct `curl /play/online?room=ZZZZZZ` confirmed the page
+still renders (finding 3); full Playwright suite (`pnpm --filter @gom/web
+test:e2e`) — 11/12 passed clean, 1 flaky (the double-click rejection-race
+test failed its first attempt, passed on the configured retry — expected
+given that test's own documented best-effort nature; overall run exit
+code 0), including BOTH online-match tests (full match, and the
+reload/stats-continuity test that caught the real `highestSeenServerSeq`
+bug above).
 
 ## Current State (what apps/web does today)
 

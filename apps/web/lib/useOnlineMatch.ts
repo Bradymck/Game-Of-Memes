@@ -27,8 +27,14 @@ export interface UseOnlineMatchOptions {
   /** The identity token to open the connection with — minted by `POST
    * /api/lobby/identity` (see that route's doc comment). */
   identityToken: string;
-  /** The single-use match ticket from the lobby's `ready` response. */
-  ticket: string;
+  /** The single-use match ticket from the lobby's `ready` response.
+   * Optional (finding 11): omitted when this browser already knows it
+   * consumed this exact ticket before (a page reload after an earlier
+   * connection — see `app/play/online/page.tsx`'s `consumedTicketStorage
+   * Key`), connecting identity-only from the start exactly like a
+   * reconnect, since presenting the SAME single-use ticket twice would
+   * just be rejected by the server as already-used. */
+  ticket?: string;
   /** Re-mints a fresh identity token for a reconnect (the one above may
    * have expired by then) — typically a thin wrapper calling `POST
    * /api/lobby/identity` again. Always read from the LATEST render's
@@ -121,13 +127,44 @@ export interface UseOnlineMatchResult {
  * state that produced it. This hook bridges the two by keeping a small
  * FIFO of pending event batches (`pendingEventBatchesRef`) and requesting
  * exactly one `resync()` at a time: the first `onEvents` call while the
- * queue is empty triggers a `resync()`; the `onView` that answers it pairs
- * with the OLDEST still-pending batch and, if more remain, immediately
- * requests the next `resync()`. This never runs `applyCommand` or any
- * other rule locally — every `view` paired with a step is the server's
- * own, fetched fresh; the client only decides which already-server-
- * computed view belongs next to which already-server-computed events.
+ * queue is empty triggers a `resync()`.
+ *
+ * Finding 2 (pair views by serverSeq, not FIFO position): the `onView`
+ * that eventually answers that `resync()` DRAINS THE ENTIRE pending
+ * queue at once — every batch queued between the `resync()` request and
+ * its reply — and pushes ONE combined step `{view, events: allOfThem}`,
+ * rather than shifting one batch off per `onView` call and chaining a
+ * fresh `resync()` for each leftover. This is provably correct given
+ * `gameClient.ts`'s own per-message dedup (its `"events"` case drops
+ * anything already fully covered by `highestSeenServerSeq`): the match
+ * server (a single Durable Object) only ever produces a broadcast AFTER
+ * committing the state change that caused it, and only ever answers a
+ * `resync()` with whatever is CURRENTLY committed — so any batch this
+ * client has received by the time a `resync()` reply arrives is
+ * necessarily already reflected in that reply's view. Concatenating
+ * (rather than discarding) whatever accumulated during the round trip
+ * both merges same-connection events in the order they arrived (already
+ * server order) and removes the multi-resync race the old one-batch-at-
+ * a-time design had, where a SECOND immediately-requested `resync()`
+ * could return the exact same already-current state a moment later and
+ * get mispaired with a DIFFERENT, older batch than the one that produced
+ * it. This never runs `applyCommand` or any other rule locally — every
+ * `view` paired with a step is the server's own, fetched fresh; the
+ * client only decides which already-server-computed view belongs next to
+ * which already-server-computed events.
+ *
+ * Finding 6 (fast-forward on a large tail): a combined batch bigger than
+ * `FAST_FORWARD_EVENT_THRESHOLD` — which in practice only happens for a
+ * reconnect/backfill `since` reply (see `gameClient.ts`'s "welcome" case)
+ * or several live batches that piled up during one round trip, never a
+ * single ordinary live move — is pushed with `immediate: true` (see
+ * `animationQueue.ts`'s doc comment): the view jumps straight to the
+ * authoritative state with no per-event animation, so a reconnecting
+ * player is never locked out of acting (even on their own turn) waiting
+ * for a serial replay to finish, and `matchStats`/`matchEndReason` are
+ * still recomputed from the FULL combined event list either way.
  */
+const FAST_FORWARD_EVENT_THRESHOLD = 5;
 export function useOnlineMatch(
   options: UseOnlineMatchOptions,
 ): UseOnlineMatchResult {
@@ -170,15 +207,21 @@ export function useOnlineMatch(
           setQueue(q);
         }
 
+        // Finding 2: drain the ENTIRE pending queue at once (see this
+        // file's doc comment for why that's correct) instead of shifting
+        // one batch and chaining a fresh resync() per leftover.
         const pending = pendingEventBatchesRef.current;
         if (pending.length > 0) {
-          const events = pending.shift()!;
-          q.push({ view, events });
-          if (pending.length > 0) {
-            // More batches still queued (arrived faster than the resync
-            // round trip) — ask for the next paired view immediately.
-            clientRef.current?.resync();
-          }
+          pendingEventBatchesRef.current = [];
+          const events = pending.flat();
+          // Finding 6: fast-forward a large combined tail instead of
+          // animating it — see this file's doc comment and
+          // `animationQueue.ts`'s `AnimationStep.immediate`.
+          q.push({
+            view,
+            events,
+            immediate: events.length > FAST_FORWARD_EVENT_THRESHOLD,
+          });
         } else {
           // No events to pair (the very first `welcome`, or an
           // explicitly-requested resync with nothing new) — still push a

@@ -16,12 +16,21 @@
  *    `privyVerifier.ts`'s doc comment for the full reasoning. Documented
  *    here per this stage's own requirement to record the choice.
  *
- * 2. Dev-only guest mode: `NEXT_PUBLIC_PVP_DEV === "true"` AND no
- *    `Authorization` header presented -> mints a `guest:<uuid>` identity
+ * 2. Dev-only guest mode: `PVP_DEV_GUESTS === "true"` (server-only — see
+ *    finding 4 below) AND no `Authorization` header presented -> mints a
+ *    `guest:<uuid>` identity
  *    bound to a signed, HttpOnly cookie (`lib/identity/guestCookie.ts`) so
  *    the same browser keeps the same guest id across requests, without
- *    ever trusting a client-chosen id. Never available unless the flag is
- *    exactly `"true"` — see `matchServerConfig.ts::isPvpDevEnabled`.
+ *    ever trusting a client-chosen id. `NEXT_PUBLIC_PVP_DEV` (a build-time
+ *    PUBLIC flag) never gates this — it only controls whether the online
+ *    lobby UI itself is shown (`app/page.tsx`, `matchServerConfig.ts::
+ *    isPvpDevEnabled`); a public, client-bundle-visible flag deciding
+ *    whether an unauthenticated caller can mint a real identity was
+ *    finding 4 (a build ever shipped with it "on" — even by accident —
+ *    would let anyone mint a guest identity, entirely independent of
+ *    which server environment was actually running it). See
+ *    `lib/identity/handleIdentityRequest.ts::isDevGuestModeEnabled`'s doc
+ *    comment for the full reasoning.
  *
  * Response: `{token, playerId, exp}` — `token` is the signed identity
  * token (`Authorization: Bearer <token>` on every lobby HTTP call,
@@ -41,7 +50,15 @@
  *     `IDENTITY_HMAC_SECRET` (shared out-of-band, e.g. both read from the
  *     same Keychain entry at deploy time) — a token minted with a
  *     different secret fails `verifyIdentity` outright.
- *   - `NEXT_PUBLIC_PVP_DEV` — gates the dev guest path (see above).
+ *   - `PVP_DEV_GUESTS` — server-only. The ONLY thing that gates the dev
+ *     guest MINTING path (see above). Never `NEXT_PUBLIC_`-prefixed —
+ *     must not be visible to a client bundle. (`NODE_ENV !== "production"`
+ *     was investigated as an additional gate and dropped — see `lib/
+ *     identity/handleIdentityRequest.ts::isDevGuestModeEnabled`'s doc
+ *     comment for why it's structurally unusable here.)
+ *   - `NEXT_PUBLIC_PVP_DEV` — gates the online lobby UI's VISIBILITY only
+ *     (`app/page.tsx`'s "Play online (dev)" section) — never the guest
+ *     minting decision above.
  *
  * TTL: mints `exp - iat = 300` seconds (5 minutes) — comfortably under
  * `@gom/protocol`'s `IDENTITY_MAX_TTL_SECONDS` (600s) hard ceiling, not
@@ -68,28 +85,30 @@ import {
   createPrivyVerifier,
   type PrivyVerifier,
 } from "@/lib/identity/privyVerifier";
+import { createMemoizedPrivyVerifierFactory } from "@/lib/identity/memoizedPrivyVerifier";
 
 export const dynamic = "force-dynamic";
 
-/** Lazily constructs (and memoizes the wrapper for) the real Privy-backed
- * verifier — never at module load time, so importing this route doesn't
+/** Finding 13: see `memoizedPrivyVerifier.ts`'s doc comment — the
+ * underlying real `PrivyClient` is only ever (re)built when the
+ * `(appId, appSecret)` pair actually changes, not on every `verify()`
+ * call. Lazy (never at module load time) so importing this route doesn't
  * require `PRIVY_APP_ID`/`PRIVY_APP_SECRET` to already be set (e.g. a
  * dev-guest-only environment that never configured real Privy
- * credentials at all). A misconfigured deployment gets a 401 on a real
+ * credentials at all) — a misconfigured deployment gets a 401 on a real
  * Privy-token attempt, not a crashed route. */
-let cachedRealVerifier: PrivyVerifier | null = null;
+const memoizedCreatePrivyVerifier =
+  createMemoizedPrivyVerifierFactory(createPrivyVerifier);
+
 function getRealVerifier(): PrivyVerifier {
-  if (!cachedRealVerifier) {
-    cachedRealVerifier = {
-      async verify(token) {
-        const appId = process.env.PRIVY_APP_ID;
-        const appSecret = process.env.PRIVY_APP_SECRET;
-        if (!appId || !appSecret) return null;
-        return createPrivyVerifier(appId, appSecret).verify(token);
-      },
-    };
-  }
-  return cachedRealVerifier;
+  return {
+    async verify(token) {
+      const appId = process.env.PRIVY_APP_ID;
+      const appSecret = process.env.PRIVY_APP_SECRET;
+      if (!appId || !appSecret) return null;
+      return memoizedCreatePrivyVerifier(appId, appSecret).verify(token);
+    },
+  };
 }
 
 export async function POST(req: NextRequest): Promise<NextResponse> {

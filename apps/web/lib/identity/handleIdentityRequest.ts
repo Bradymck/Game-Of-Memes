@@ -17,7 +17,6 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { mintIdentity, type IdentityPayload } from "@gom/protocol";
-import { isPvpDevEnabled } from "@/lib/matchServerConfig";
 import type { PrivyVerifier } from "./privyVerifier";
 import {
   GUEST_COOKIE_NAME,
@@ -39,19 +38,87 @@ export function getLobbyIdentitySecret(): string {
   return secret;
 }
 
-/** Best-effort caller IP for the rate limiter — trusts `X-Forwarded-For`/
- * `X-Real-IP` (set by Vercel's edge/proxy layer in real deployments);
- * falls back to a fixed key (shared budget for every direct/local caller)
- * rather than disabling the limiter outright when neither header is
- * present. */
+/**
+ * Finding 4: the dev-guest MINTING decision — never `NEXT_PUBLIC_PVP_DEV`
+ * (a build-time PUBLIC flag baked straight into the client bundle, with
+ * no relationship to which server environment is actually running it).
+ * `matchServerConfig.ts::isPvpDevEnabled` still gates UI/route VISIBILITY
+ * elsewhere (should the online lobby even show up) — a legitimate,
+ * non-security-relevant use of a public flag; it must never ALSO be what
+ * decides whether an unauthenticated caller gets a mintable identity.
+ *
+ * `PVP_DEV_GUESTS === "true"` — deliberately a DIFFERENT env var name than
+ * the public flag, never `NEXT_PUBLIC_`-prefixed (see `credentials.md`'s
+ * rule), so it can never leak into a client bundle. A real deployment
+ * mints guest identities only if whoever configures that server's env
+ * deliberately sets this — never as a side effect of a client-visible
+ * build flag, which was the actual finding.
+ *
+ * `NODE_ENV !== "production"` was investigated as an ADDITIONAL,
+ * independent gate and deliberately dropped: Next.js's own CLI
+ * unconditionally sets `NODE_ENV` to `"production"` for EVERY `next
+ * build`/`next start` invocation and to `"development"` for EVERY `next
+ * dev` invocation — confirmed empirically (direct experiments bypassing
+ * pnpm/npx entirely), contradicting what reading Next's source alone
+ * suggested (a plain `process.env.NODE_ENV ||= defaultEnv`, which reads as
+ * "only if unset" but is not the observed runtime behavior for reasons
+ * not fully traced through Next's bundled internals). A caller-supplied
+ * `NODE_ENV` is never honored either way — literally requiring `NODE_ENV
+ * !== "production"` would make this path permanently unreachable under
+ * ANY `next start`-served deployment, including this very project's own
+ * required e2e gate (`apps/web/playwright.config.ts`), which needs it
+ * reachable for two guest players with no real Privy login. `PVP_DEV_
+ * GUESTS` alone is judged sufficient: it is exactly the kind of explicit,
+ * auditable, server-only opt-in the finding asked for, and the residual
+ * risk (whoever configures a real deployment's env must simply never set
+ * it there) is the same trust boundary every other secret in this route
+ * already relies on (e.g. `LOBBY_IDENTITY_SECRET`).
+ */
+function isDevGuestModeEnabled(): boolean {
+  return process.env.PVP_DEV_GUESTS === "true";
+}
+
+/**
+ * Best-effort caller IP for the rate limiter (finding 5). `X-Forwarded-
+ * For`'s LEFTMOST hop is whatever the ORIGINAL caller claims for itself —
+ * trivially spoofable (any caller can send `X-Forwarded-For: 1.2.3.4` and
+ * pick its own rate-limit bucket, or worse, collide with someone else's)
+ * — so it is never trusted as the primary signal.
+ *
+ * Prefers a header the deployment's own edge/proxy layer sets and a
+ * client can never inject: `X-Vercel-Forwarded-For` (Vercel's edge
+ * network overwrites this on every request) or the more generic
+ * `X-Real-IP` a trusted reverse proxy sets. This assumes the deployment
+ * actually sits behind that kind of trusted layer — documented here
+ * rather than silently assumed: running this route directly exposed to
+ * the internet with neither header set falls all the way through to the
+ * `X-Forwarded-For` fallback below, which is only as trustworthy as
+ * whatever DOES sit in front of it.
+ *
+ * Failing that, falls back to `X-Forwarded-For`'s RIGHTMOST hop, never
+ * the leftmost: by convention each proxy in the chain APPENDS the
+ * address it saw the request arrive from, so the rightmost entry is the
+ * hop closest to THIS server — the one a caller earlier in the chain
+ * cannot rewrite after the fact (assuming at least one real proxy sits
+ * in the path; with none at all, the whole header is caller-supplied
+ * regardless of which end is read).
+ */
 function clientIp(req: NextRequest): string {
-  const forwardedFor = req.headers.get("x-forwarded-for");
-  if (forwardedFor) {
-    const first = forwardedFor.split(",")[0]?.trim();
+  const trusted =
+    req.headers.get("x-vercel-forwarded-for") ?? req.headers.get("x-real-ip");
+  if (trusted) {
+    const first = trusted.split(",")[0]?.trim();
     if (first) return first;
   }
-  const realIp = req.headers.get("x-real-ip");
-  if (realIp) return realIp.trim();
+  const forwardedFor = req.headers.get("x-forwarded-for");
+  if (forwardedFor) {
+    const hops = forwardedFor
+      .split(",")
+      .map((hop) => hop.trim())
+      .filter((hop) => hop.length > 0);
+    const closest = hops.at(-1);
+    if (closest) return closest;
+  }
   return "unknown";
 }
 
@@ -88,9 +155,13 @@ export async function handleIdentityRequest(
       );
     }
     playerId = verified.userId;
-  } else if (isPvpDevEnabled()) {
+  } else if (isDevGuestModeEnabled()) {
     const existing = req.cookies.get(GUEST_COOKIE_NAME)?.value;
-    const resolved = await resolveGuestId(existing, getLobbyIdentitySecret());
+    const resolved = await resolveGuestId(
+      existing,
+      getLobbyIdentitySecret(),
+      now(),
+    );
     playerId = resolved.guestId;
     guestCookieValue = resolved.cookieValue;
   } else {
@@ -107,6 +178,7 @@ export async function handleIdentityRequest(
     iat,
     exp,
     aud: "gom-lobby",
+    typ: "identity",
   };
   const token = await mintIdentity(payload, getLobbyIdentitySecret());
 
@@ -115,7 +187,7 @@ export async function handleIdentityRequest(
     response.cookies.set(
       GUEST_COOKIE_NAME,
       guestCookieValue,
-      guestCookieOptions,
+      guestCookieOptions(req),
     );
   }
   return response;

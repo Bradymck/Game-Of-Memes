@@ -138,10 +138,25 @@ pnpm dev   # wrangler dev, http://localhost:8787 by default
 cd apps/web
 NEXT_PUBLIC_PRIVY_APP_ID=<your Privy app id> \
 NEXT_PUBLIC_PVP_DEV=true \
+PVP_DEV_GUESTS=true \
 NEXT_PUBLIC_MATCH_SERVER_URL=http://localhost:8787 \
 LOBBY_IDENTITY_SECRET=dev-identity-secret-change-me \
 pnpm dev
 ```
+
+Two SEPARATE flags gate two SEPARATE things (a security fix, phase 4d —
+see `STATE.md`'s "4d" section): `NEXT_PUBLIC_PVP_DEV` (public, build-time)
+only controls whether the online lobby UI is shown at all;
+`PVP_DEV_GUESTS` (server-only, never `NEXT_PUBLIC_`-prefixed) is what
+actually lets `/api/lobby/identity` mint an unauthenticated guest
+identity — a build that accidentally shipped `NEXT_PUBLIC_PVP_DEV=true`
+to production can never mint a real guest identity from it alone; only a
+server whose OWN env deliberately sets `PVP_DEV_GUESTS=true` can. (An
+additional `NODE_ENV !== "production"` gate was investigated and dropped:
+Next.js's CLI forces `NODE_ENV` to `"production"` for every `next build`/
+`next start` and `"development"` for every `next dev`, regardless of any
+value passed in — see `lib/identity/handleIdentityRequest.ts::
+isDevGuestModeEnabled`'s doc comment for the full reasoning.)
 
 `LOBBY_IDENTITY_SECRET` (apps/web) and `IDENTITY_HMAC_SECRET` (apps/match)
 MUST be the exact same string — see `apps/match/README.md`'s "Identity
@@ -168,7 +183,8 @@ this repo)
 
 | Var | Where | Purpose |
 |---|---|---|
-| `NEXT_PUBLIC_PVP_DEV` | apps/web | Must be exactly `"true"` — gates the online lobby UI, the `/play/online` route's content, and the identity route's dev-guest path |
+| `NEXT_PUBLIC_PVP_DEV` | apps/web | Must be exactly `"true"` — gates the online lobby UI and the `/play/online` route's content ONLY, never the identity route's dev-guest minting decision (that's `PVP_DEV_GUESTS` below) |
+| `PVP_DEV_GUESTS` | apps/web (server-only) | Must be exactly `"true"` — the ONLY thing that gates `/api/lobby/identity`'s dev-guest minting path. Never `NEXT_PUBLIC_`-prefixed |
 | `NEXT_PUBLIC_MATCH_SERVER_URL` | apps/web | The Worker's base URL, e.g. `http://localhost:8787` |
 | `LOBBY_IDENTITY_SECRET` | apps/web (server-only) | Must equal apps/match's `IDENTITY_HMAC_SECRET` |
 | `IDENTITY_HMAC_SECRET` | apps/match | Verifies identity tokens apps/web mints |

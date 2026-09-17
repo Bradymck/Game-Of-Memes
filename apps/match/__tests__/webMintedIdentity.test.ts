@@ -19,7 +19,13 @@ describe("cross-package: a web-minted identity token verifies against the real W
   it("POST /lobby succeeds with a token minted directly via @gom/protocol's mintIdentity", async () => {
     const now = Math.floor(Date.now() / 1000);
     const token = await mintIdentity(
-      { sub: "web-minted-player", iat: now, exp: now + 300, aud: "gom-lobby" },
+      {
+        sub: "web-minted-player",
+        iat: now,
+        exp: now + 300,
+        aud: "gom-lobby",
+        typ: "identity",
+      },
       testEnv.IDENTITY_HMAC_SECRET,
     );
 
@@ -38,7 +44,13 @@ describe("cross-package: a web-minted identity token verifies against the real W
   it("rejects a token minted with the WRONG secret (proves this is a real signature check, not a shape check)", async () => {
     const now = Math.floor(Date.now() / 1000);
     const token = await mintIdentity(
-      { sub: "web-minted-player", iat: now, exp: now + 300, aud: "gom-lobby" },
+      {
+        sub: "web-minted-player",
+        iat: now,
+        exp: now + 300,
+        aud: "gom-lobby",
+        typ: "identity",
+      },
       "not-the-workers-identity-secret",
     );
 
@@ -63,6 +75,7 @@ describe("cross-package: a web-minted identity token verifies against the real W
         iat: now,
         exp: now + 300,
         aud: "gom-match" as unknown as "gom-lobby",
+        typ: "identity",
       },
       testEnv.IDENTITY_HMAC_SECRET,
     );

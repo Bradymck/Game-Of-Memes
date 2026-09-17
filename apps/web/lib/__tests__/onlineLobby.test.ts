@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { mintTicket } from "@gom/protocol";
 import type { LobbySeat, LobbyStateResponse } from "@gom/protocol";
 import { IdentityMintError } from "../identityClient";
 import { LobbyApiError } from "../lobbyApi";
 import {
   classifyLobbyPhase,
+  consumedTicketStorageKey,
+  decideLobbyUpdate,
   describeLobbyFailure,
+  extractTicketJti,
   identityMintErrorMessage,
   isReadyToConnect,
   lobbyErrorMessage,
@@ -133,6 +137,72 @@ describe("isReadyToConnect", () => {
         state({ status: "started", matchId: "m1", ticket: "t1" }),
       ),
     ).toBe(true);
+  });
+});
+
+describe("decideLobbyUpdate (finding 14)", () => {
+  it("shows the lobby while not yet ready to connect, regardless of identity availability", () => {
+    expect(decideLobbyUpdate(state({ status: "waiting" }), true)).toEqual({
+      kind: "show-lobby",
+    });
+    expect(decideLobbyUpdate(state({ status: "ready" }), false)).toEqual({
+      kind: "show-lobby",
+    });
+  });
+
+  it("connects once ready AND an identity token is available", () => {
+    expect(
+      decideLobbyUpdate(
+        state({ status: "started", matchId: "m1", ticket: "t1" }),
+        true,
+      ),
+    ).toEqual({ kind: "connect", matchId: "m1", ticket: "t1" });
+  });
+
+  it("returns an honest error, never a silent no-op, when ready to connect but no identity token is available", () => {
+    const decision = decideLobbyUpdate(
+      state({ status: "started", matchId: "m1", ticket: "t1" }),
+      false,
+    );
+    expect(decision.kind).toBe("error");
+    if (decision.kind === "error") {
+      expect(decision.message.length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("extractTicketJti (finding 11)", () => {
+  const SECRET = "test-only-ticket-secret";
+
+  it("reads the jti out of a real signed ticket without needing the secret to verify it", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const ticket = await mintTicket(
+      {
+        matchId: "m1",
+        playerId: "p1",
+        jti: "jti-abc-123",
+        iat: now,
+        exp: now + 30,
+        aud: "gom-match",
+      },
+      SECRET,
+    );
+
+    expect(extractTicketJti(ticket)).toBe("jti-abc-123");
+  });
+
+  it("returns null for garbage input instead of throwing", () => {
+    expect(extractTicketJti("not-a-real-ticket")).toBeNull();
+    expect(extractTicketJti("")).toBeNull();
+    expect(extractTicketJti("a.b.c")).toBeNull();
+  });
+});
+
+describe("consumedTicketStorageKey", () => {
+  it("is unique per matchId", () => {
+    expect(consumedTicketStorageKey("m1")).not.toBe(
+      consumedTicketStorageKey("m2"),
+    );
   });
 });
 

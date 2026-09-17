@@ -112,10 +112,15 @@ never a client-visible `NEXT_PUBLIC_*` value).
 
 1. Verify the caller's wallet login first (SIWE or equivalent) — an
    identity token must never be mintable for an unauthenticated caller.
-2. A dev-only guest flow (behind its own explicit flag, e.g.
-   `NEXT_PUBLIC_DEV_GUEST_IDS`) may mint one for a `guest:<uuid>` id
-   without a wallet, for local/staging testing only — never enabled by
-   default, never in anything resembling production.
+2. A dev-only guest flow may mint one for a `guest:<uuid>` id without a
+   wallet, for local/staging testing only — never enabled by default,
+   never in anything resembling production. Stage 4b1 built this as
+   `apps/web`'s server-only `PVP_DEV_GUESTS` flag (never a
+   `NEXT_PUBLIC_*`-prefixed, client-visible one — a security fix in stage
+   4d closed exactly that gap); see `lib/identity/handleIdentityRequest.
+   ts::isDevGuestModeEnabled`'s doc comment in `apps/web` (including why
+   an additional `NODE_ENV` gate was investigated and dropped) and the
+   root `README.md`'s "Local PVP (dev)" section.
 3. Payload shape (`@gom/protocol`'s `IdentityPayloadSchema`):
    ```ts
    { sub: string;   // wallet address (lowercased) or "guest:<uuid>"

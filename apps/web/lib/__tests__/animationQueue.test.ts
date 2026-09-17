@@ -189,6 +189,87 @@ describe("createAnimationQueue", () => {
     expect(queue.getSnapshot().view.turnNumber).toBe(3);
   });
 
+  it("finding 6: an immediate step jumps straight to its view with no animation and never blocks (resolving: false)", () => {
+    const initial = makeView({ turnNumber: 1 });
+    const queue = createAnimationQueue(initial);
+    const events: MatchEvent[] = [
+      {
+        type: "AttackDeclared",
+        playerId: "human",
+        attackerInstanceId: "atk1",
+        target: { kind: "hero", playerId: "ai" },
+      },
+      { type: "TurnStarted", playerId: "ai", turnNumber: 2 },
+    ];
+
+    queue.push({ view: makeView({ turnNumber: 2 }), events, immediate: true });
+
+    // No timer advanced at all — the view already flipped and nothing is
+    // "resolving" (a reconnecting player must be able to act immediately,
+    // never locked out waiting for a serial replay to finish).
+    const snapshot = queue.getSnapshot();
+    expect(snapshot.view.turnNumber).toBe(2);
+    expect(snapshot.resolving).toBe(false);
+    expect(snapshot.attackingInstanceIds.size).toBe(0);
+    expect(snapshot.turnBanner).toBeNull();
+  });
+
+  it("finding 6: an immediate step still recomputes matchStats from its full event list", () => {
+    const queue = createAnimationQueue(makeView());
+    const events: MatchEvent[] = [
+      {
+        type: "CardPlayed",
+        playerId: "human",
+        instanceId: "c1",
+        definitionId: "def1",
+      },
+      {
+        type: "DamageDealt",
+        sourceInstanceId: null,
+        targetInstanceId: null,
+        targetPlayerId: "ai",
+        amount: 4,
+      },
+    ];
+
+    queue.push({ view: makeView({ turnNumber: 2 }), events, immediate: true });
+
+    expect(queue.getSnapshot().matchStats).toEqual({
+      cardsPlayedByYou: 1,
+      damageDealtToOpponentHero: 4,
+    });
+  });
+
+  it("finding 6: an immediate push invalidates an OLDER step still mid-animation so it can never roll the view back afterward", async () => {
+    const queue = createAnimationQueue(makeView({ turnNumber: 1 }));
+    // A normal step whose MinionDied hold (1200ms) is still in flight when
+    // the fast-forward below lands.
+    queue.push({
+      view: makeView({ turnNumber: 2 }),
+      events: [
+        {
+          type: "MinionDied",
+          playerId: "ai",
+          instanceId: "m1",
+          definitionId: "def1",
+        },
+      ],
+    });
+    await vi.advanceTimersByTimeAsync(10); // MinionDied's wait() is pending
+
+    queue.push({
+      view: makeView({ turnNumber: 5 }),
+      events: [],
+      immediate: true,
+    });
+    expect(queue.getSnapshot().view.turnNumber).toBe(5);
+
+    // Letting the OLD step's 1200ms death hold finish must never resolve
+    // and overwrite the fast-forwarded view with the stale turnNumber: 2.
+    await vi.runAllTimersAsync();
+    expect(queue.getSnapshot().view.turnNumber).toBe(5);
+  });
+
   it("stops updating after dispose()", async () => {
     const initial = makeView({ turnNumber: 1 });
     const queue = createAnimationQueue(initial);

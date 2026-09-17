@@ -137,11 +137,15 @@ export function GameOverScreen({
             </div>
             <div className="flex justify-between items-center text-white/80">
               <span>Cards Played:</span>
-              <span className="font-bold">{cardsPlayed}</span>
+              <span className="font-bold" data-testid="stat-cards-played">
+                {cardsPlayed}
+              </span>
             </div>
             <div className="flex justify-between items-center text-white/80">
               <span>Damage to Opponent Hero:</span>
-              <span className="font-bold">{damageDealtToOpponentHero}</span>
+              <span className="font-bold" data-testid="stat-damage-dealt">
+                {damageDealtToOpponentHero}
+              </span>
             </div>
 
             {/* Primary action button — "Play Again" (local) or "Back to

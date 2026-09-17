@@ -73,19 +73,34 @@ async function waitForMulliganDone(page: Page, timeout = 20000): Promise<void> {
  * affordable card just ends immediately), then ends the turn. Mirrors
  * `e2e/game-board.spec.ts`'s `.click()`-via-`evaluate` pattern for the
  * same hit-testing reason documented there (the fanned hand can overlap
- * cards with no simple screen-coordinate ownership). */
-async function playATurn(page: Page): Promise<void> {
+ * cards with no simple screen-coordinate ownership).
+ *
+ * `opts.playCard: false` (finding 12) skips even attempting to play a
+ * card — used by the reload test below to keep a seat's own
+ * `cardsPlayedByYou` counter frozen after a point in the match, so a
+ * later count can only match an earlier one if nothing was lost across a
+ * reload. Returns whether a card was actually played, so a caller can
+ * count real plays rather than assuming one happened. */
+async function playATurn(
+  page: Page,
+  opts: { playCard?: boolean } = {},
+): Promise<boolean> {
+  const playCard = opts.playCard ?? true;
   await expect(page.getByTestId("end-turn-button")).toBeEnabled({
     timeout: 30000,
   });
-  const playable = page.locator(
-    '[data-testid="hand-card"][data-playable="true"][data-requires-target="false"]',
-  );
-  if ((await playable.count()) > 0) {
-    await playable.first().evaluate((el: HTMLElement) => el.click());
-    await expect(page.getByTestId("end-turn-button")).toBeEnabled({
-      timeout: 15000,
-    });
+  let played = false;
+  if (playCard) {
+    const playable = page.locator(
+      '[data-testid="hand-card"][data-playable="true"][data-requires-target="false"]',
+    );
+    if ((await playable.count()) > 0) {
+      await playable.first().evaluate((el: HTMLElement) => el.click());
+      await expect(page.getByTestId("end-turn-button")).toBeEnabled({
+        timeout: 15000,
+      });
+      played = true;
+    }
   }
   await page.getByTestId("end-turn-button").click();
   // Online play has no local AI driving a synchronous turn the way solo
@@ -102,6 +117,7 @@ async function playATurn(page: Page): Promise<void> {
   await expect(page.getByTestId("end-turn-button")).toBeDisabled({
     timeout: 15000,
   });
+  return played;
 }
 
 async function isGameOver(page: Page): Promise<boolean> {
@@ -156,6 +172,47 @@ async function alternateTurnsUntilEndOrMinTurns(
     await pageA.waitForTimeout(200);
   }
   return "min-turns-reached";
+}
+
+/**
+ * Finding 12: drives up to `totalTurns` alternating turns like
+ * `alternateTurnsUntilEndOrMinTurns`, but counts how many cards `pageB`
+ * SPECIFICALLY actually played (`opts.bPlaysCards: false` makes it never
+ * even try, keeping the count frozen at 0 for that stretch of the match)
+ * — used to prove `pageB`'s own event-derived `cardsPlayedByYou` counter
+ * survives a reload rather than getting reset by a fresh, empty
+ * `AnimationQueue` (findings 1/2/6's fix). Stops early on game over.
+ */
+async function driveTurnsCountingBCards(
+  pageA: Page,
+  pageB: Page,
+  totalTurns: number,
+  opts: { bPlaysCards: boolean },
+): Promise<number> {
+  let bCardsPlayed = 0;
+  let turns = 0;
+  const deadline = Date.now() + 90_000;
+  while (turns < totalTurns) {
+    if (Date.now() > deadline) {
+      throw new Error(
+        `driveTurnsCountingBCards: gave up after ${turns}/${totalTurns} turns`,
+      );
+    }
+    if ((await isGameOver(pageA)) || (await isGameOver(pageB))) break;
+    if (await canEndTurn(pageA)) {
+      await playATurn(pageA);
+      turns++;
+      continue;
+    }
+    if (await canEndTurn(pageB)) {
+      const played = await playATurn(pageB, { playCard: opts.bPlaysCards });
+      if (played) bCardsPlayed++;
+      turns++;
+      continue;
+    }
+    await pageA.waitForTimeout(200);
+  }
+  return bCardsPlayed;
 }
 
 /** Every `hand-card` element under a container proves a real card the
@@ -242,7 +299,7 @@ test.describe("Online PVP match (Milestone B)", () => {
     }
   });
 
-  test("a page reload mid-match reconnects the same seat to the same board", async ({
+  test("a page reload mid-match reconnects the same seat to the same board and preserves event-derived stats across it (findings 1, 2, 6, 11, 12)", async ({
     browser,
   }) => {
     test.slow();
@@ -274,15 +331,27 @@ test.describe("Online PVP match (Milestone B)", () => {
         .isVisible();
       expect(opponentHealthBefore).toBe(true);
 
+      // Finding 12: drive real turns BEFORE the reload so B has a genuine
+      // chance to play at least one card — the starter set includes
+      // several 1-2 mana creatures, so across this many combined turns
+      // B playing at least one is overwhelmingly likely (this suite
+      // already accepts this class of probabilistic timing — see the
+      // full-match test's own "min-turns-reached" fallback below).
+      const cardsPlayedByBBeforeReload = await driveTurnsCountingBCards(
+        pageA,
+        pageB,
+        8,
+        { bPlaysCards: true },
+      );
+
       // A full reload — a brand new `GameClient`/`useOnlineMatch` instance
       // with no memory of ever having connected. The lobby DO's idempotent
       // re-join (`Lobby.ts`'s `handleJoin`) hands this seat back its
-      // already-consumed match ticket; the FIRST connect attempt with it
-      // is refused (409/401 depending on timing), and `GameClient`'s own
-      // backoff-driven reconnect (identity-only, no ticket — see
-      // `gameClient.ts`'s doc comment) then succeeds on `usedJtis.length >
-      // 0` alone. This test is what proves that self-healing path, not
-      // just the happy-path first connect.
+      // already-consumed match ticket; finding 11 means THIS browser
+      // already remembers consuming that exact ticket (`sessionStorage`)
+      // and connects identity-only from the start instead of presenting
+      // it again and needing `GameClient`'s own backoff-driven reconnect
+      // to self-heal afterward.
       await pageB.reload();
 
       await waitForBoard(pageB, 30000);
@@ -292,6 +361,114 @@ test.describe("Online PVP match (Milestone B)", () => {
 
       // A's own connection was never interrupted by B's reload.
       await expect(pageA.getByTestId("game-board")).toBeVisible();
+
+      // Finding 6: no animation/turn desync — whichever seat's turn it
+      // actually is can act again almost immediately after the reload's
+      // backfill lands, never blocked anywhere near as long as the old
+      // serial-replay-driven lockout (which only ever cleared via the
+      // server's own Timeout).
+      await expect
+        .poll(
+          async () => (await canEndTurn(pageA)) || (await canEndTurn(pageB)),
+          {
+            timeout: 8000,
+            message: "neither seat could act shortly after B's reload",
+          },
+        )
+        .toBe(true);
+
+      // Findings 1/2/6: keep playing to completion — B plays NO more
+      // cards after this point, so its FINAL displayed count can only
+      // still match the pre-reload count if the reload correctly
+      // recomputed stats from the full event history (a fresh, empty
+      // `AnimationQueue` starting from 0 and never recovering the
+      // pre-reload plays was the exact "stats undercount after
+      // reconnect" bug these findings fix).
+      await driveTurnsCountingBCards(pageA, pageB, 10, {
+        bPlaysCards: false,
+      });
+      if (!((await isGameOver(pageA)) || (await isGameOver(pageB)))) {
+        await waitForConcedeEnabled(pageA);
+        await pageA.getByTestId("concede-button").click();
+      }
+      await expect(pageB.getByTestId("game-over-screen")).toBeVisible({
+        timeout: 20000,
+      });
+
+      if (cardsPlayedByBBeforeReload > 0) {
+        await expect(pageB.getByTestId("stat-cards-played")).toHaveText(
+          String(cardsPlayedByBBeforeReload),
+        );
+      }
+    } finally {
+      await contextA.close();
+      await contextB.close();
+    }
+  });
+
+  test("a rejected command from a forced double-click race never desyncs the sender's future commands (finding 1 end-to-end)", async ({
+    browser,
+  }) => {
+    test.slow();
+    const contextA = await browser.newContext();
+    const contextB = await browser.newContext();
+    const pageA = await contextA.newPage();
+    const pageB = await contextB.newPage();
+
+    try {
+      const roomCode = await createRoom(pageA);
+      await joinRoomByLink(pageB, roomCode);
+
+      await waitForBothSeated(pageA);
+      await waitForBothSeated(pageB);
+
+      await readyUp(pageA);
+      await readyUp(pageB);
+
+      await waitForBoard(pageA);
+      await waitForBoard(pageB);
+
+      await submitMulligan(pageA);
+      await submitMulligan(pageB);
+      await waitForMulliganDone(pageA);
+      await waitForMulliganDone(pageB);
+
+      // Whichever seat currently owns the turn fires TWO rapid End Turn
+      // clicks — the second is a deliberate race: if it reaches the
+      // socket before the first click's own server round trip updates
+      // this client's view/disables the button, the server rejects it
+      // (STALE_SEQ/NOT_YOUR_TURN — this seat's turn already ended) rather
+      // than silently double-applying it. Finding 1's fix (rolling
+      // `nextClientSeq` back on a `rejected` message that carries one) is
+      // what stops that rejection from permanently desyncing every LATER
+      // command this seat ever submits.
+      const active = (await canEndTurn(pageA)) ? pageA : pageB;
+      const button = active.getByTestId("end-turn-button");
+      await expect(button).toBeEnabled({ timeout: 30000 });
+      await Promise.all([
+        button.click(),
+        button.click({ force: true, timeout: 1000 }).catch(() => {
+          // The button may already be disabled by the time this second
+          // click fires — the race not firing this particular run
+          // doesn't invalidate the test; the assertion below (the
+          // match stays fully playable afterward) still holds either
+          // way.
+        }),
+      ]);
+
+      // Whatever happened above, both seats must still be able to finish
+      // a real match afterward — the actual proof finding 1 fixes.
+      const outcome = await alternateTurnsUntilEndOrMinTurns(pageA, pageB, 6);
+      if (outcome === "min-turns-reached") {
+        await waitForConcedeEnabled(pageA);
+        await pageA.getByTestId("concede-button").click();
+      }
+      await expect(pageA.getByTestId("game-over-screen")).toBeVisible({
+        timeout: 20000,
+      });
+      await expect(pageB.getByTestId("game-over-screen")).toBeVisible({
+        timeout: 20000,
+      });
     } finally {
       await contextA.close();
       await contextB.close();

@@ -290,6 +290,88 @@ describe("useOnlineMatch", () => {
     expect(result.current.deadlineAt).toBe(12_345);
   });
 
+  it("finding 2: multiple events batches arriving before ONE resync reply are combined into a single step, not mis-paired one at a time", async () => {
+    vi.useFakeTimers();
+    const fake = installFakeClient();
+    const { result } = renderOnlineMatch();
+
+    act(() => {
+      fake.options.onView?.(makeView({ turnNumber: 1 }) as never, {
+        serverSeq: 0,
+        deadlineAt: null,
+      });
+    });
+
+    act(() => {
+      fake.options.onEvents?.(
+        [{ type: "TurnStarted", playerId: "p1", turnNumber: 2 }] as never,
+        { serverSeq: 1, deadlineAt: null },
+      );
+      // A second live batch arrives before the resync() above is ever
+      // answered — the old one-batch-per-resync design would have queued
+      // this separately and requested a SECOND resync() for it.
+      fake.options.onEvents?.(
+        [{ type: "TurnStarted", playerId: "p2", turnNumber: 3 }] as never,
+        { serverSeq: 2, deadlineAt: null },
+      );
+    });
+
+    expect(fake.resync).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      fake.options.onView?.(makeView({ turnNumber: 3 }) as never, {
+        serverSeq: 2,
+        deadlineAt: null,
+      });
+    });
+
+    // No second resync() for a "leftover" batch — both were drained and
+    // combined into ONE step already paired with this single reply.
+    expect(fake.resync).toHaveBeenCalledTimes(1);
+
+    await vi.runAllTimersAsync();
+    expect(result.current.view).toMatchObject({ turnNumber: 3 });
+    expect(result.current.authoritativeView).toMatchObject({ turnNumber: 3 });
+  });
+
+  it("finding 6: a combined batch bigger than the fast-forward threshold jumps the view immediately without animating", () => {
+    const fake = installFakeClient();
+    const { result } = renderOnlineMatch();
+
+    act(() => {
+      fake.options.onView?.(makeView({ turnNumber: 1 }) as never, {
+        serverSeq: 0,
+        deadlineAt: null,
+      });
+    });
+
+    // Six TurnStarted events would each hold a 1000ms turn banner if
+    // animated normally — well past the fast-forward threshold.
+    const bigBatch = Array.from({ length: 6 }, (_, i) => ({
+      type: "TurnStarted",
+      playerId: i % 2 === 0 ? "p1" : "p2",
+      turnNumber: i + 2,
+    }));
+
+    act(() => {
+      fake.options.onEvents?.(bigBatch as never, {
+        serverSeq: 6,
+        deadlineAt: null,
+      });
+    });
+    act(() => {
+      fake.options.onView?.(makeView({ turnNumber: 7 }) as never, {
+        serverSeq: 6,
+        deadlineAt: null,
+      });
+    });
+
+    // No fake timers installed/advanced at all — this only passes if the
+    // step applied synchronously with no per-event animation delay.
+    expect(result.current.view).toMatchObject({ turnNumber: 7 });
+    expect(result.current.animation?.resolving).toBe(false);
+  });
+
   it("disconnect() delegates to the underlying GameClient", () => {
     const fake = installFakeClient();
     const { result } = renderOnlineMatch();
