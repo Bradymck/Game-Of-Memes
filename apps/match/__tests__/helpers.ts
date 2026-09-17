@@ -37,7 +37,14 @@ export const DEFAULT_TEST_ORIGIN = "http://localhost:3000";
 export async function callWorker(
   path: string,
   init: RequestInit = {},
-  options: { originOverride?: string | null; ip?: string } = {},
+  options: {
+    originOverride?: string | null;
+    ip?: string;
+    /** Residual 4: when `true`, never sets `CF-Connecting-IP` at all
+     * (not even the usual per-call random fallback below) — for tests
+     * exercising the dedicated no-IP rate-limit bucket. */
+    omitIp?: boolean;
+  } = {},
 ): Promise<Response> {
   const headers = new Headers(init.headers);
   const origin =
@@ -55,7 +62,9 @@ export async function callWorker(
   // cases never contend for the same bucket, matching reality (distinct
   // test runs represent distinct real clients, not one client hammering
   // the same route thousands of times a second).
-  if (!headers.has("CF-Connecting-IP")) {
+  if (options.omitIp) {
+    headers.delete("CF-Connecting-IP");
+  } else if (!headers.has("CF-Connecting-IP")) {
     headers.set("CF-Connecting-IP", options.ip ?? crypto.randomUUID());
   }
   return exports.default.fetch(

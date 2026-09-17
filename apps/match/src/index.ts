@@ -33,8 +33,40 @@ const RATE_LIMITS = {
   ws: { capacity: 30, refillPerSecond: 1 },
 } as const;
 
-function clientIp(request: Request): string {
-  return request.headers.get("CF-Connecting-IP") ?? "unknown";
+type RateLimitBudget = { capacity: number; refillPerSecond: number };
+
+/** Residual 4: a caller with no `CF-Connecting-IP` header used to fall
+ * back to the literal string `"unknown"`, keyed at the SAME (comparatively
+ * generous) capacity as every real-IP caller on that route — every
+ * no-IP caller on a given route shared one bucket at full route capacity,
+ * so a flood of no-IP requests could still exhaust it (and, since nothing
+ * else distinguished them, starve every OTHER no-IP caller on that same
+ * route). This is a dedicated, much stricter budget instead — the
+ * inability to present an IP should buy a caller LESS trust, never the
+ * same amount as a distinguishable one. */
+const NO_IP_RATE_LIMIT: RateLimitBudget = {
+  capacity: 5,
+  refillPerSecond: 0.05,
+};
+
+function clientIp(request: Request): string | null {
+  return request.headers.get("CF-Connecting-IP");
+}
+
+/** Builds the `{key, budget}` pair for the pre-identity, per-IP rate-limit
+ * gate on `routeLabel` (residual 4). A present IP gets its own key at the
+ * route's normal budget; a missing one collapses onto a single
+ * `<routeLabel>:no-ip` key at `NO_IP_RATE_LIMIT` instead of a shared
+ * "unknown" bucket running at full capacity. */
+function ipRateLimitTarget(
+  routeLabel: string,
+  ip: string | null,
+  budget: RateLimitBudget,
+): { key: string; budget: RateLimitBudget } {
+  if (ip === null) {
+    return { key: `${routeLabel}:no-ip`, budget: NO_IP_RATE_LIMIT };
+  }
+  return { key: `${routeLabel}:${ip}`, budget };
 }
 
 /**
@@ -316,6 +348,17 @@ async function connectMatchWebSocket(
   }
   const playerId = identity.payload.sub;
 
+  // Residual 4: a SECOND rate-limit gate, keyed by the now-verified
+  // identity rather than the caller's IP — the `fetch` handler below
+  // already ran the pre-identity, per-IP (or no-ip) gate before this
+  // function was even called. Two distinct callers sharing an IP (NAT,
+  // VPN, a mobile carrier, or simply both falling into the shared no-ip
+  // bucket) can no longer starve each other's budget once they're each
+  // identifiable.
+  if (!(await checkRateLimit(env, `ws:sub:${playerId}`, RATE_LIMITS.ws))) {
+    return json({ error: "rate limited" }, 429);
+  }
+
   const forwardedHeaders = new Headers(request.headers);
   forwardedHeaders.set("X-GoM-Player-Id", playerId);
 
@@ -373,6 +416,18 @@ export default {
     }
 
     if (url.pathname === "/lobby" && request.method === "POST") {
+      // Residual 4: the per-IP (or no-ip) gate runs BEFORE identity is
+      // verified on every route, including this one — an unauthenticated
+      // flood is metered before the Worker does any verification work at
+      // all, not after.
+      const ipTarget = ipRateLimitTarget(
+        "lobby-create",
+        ip,
+        RATE_LIMITS.lobbyCreate,
+      );
+      if (!(await checkRateLimit(env, ipTarget.key, ipTarget.budget))) {
+        return json({ error: "rate limited" }, 429, corsHeaders(request, env));
+      }
       // Finding 1: POST /lobby (room creation) requires a verified
       // identity too — an authenticated-caller-only gate, even though
       // room creation itself isn't seat-specific.
@@ -387,10 +442,12 @@ export default {
           corsHeaders(request, env),
         );
       }
+      // Residual 4: a second, per-IDENTITY bucket AFTER verification — see
+      // `connectMatchWebSocket`'s matching comment for why.
       if (
         !(await checkRateLimit(
           env,
-          `lobby-create:${ip}`,
+          `lobby-create:sub:${identity.playerId}`,
           RATE_LIMITS.lobbyCreate,
         ))
       ) {
@@ -403,29 +460,14 @@ export default {
       new RegExp(`^/lobby/(${ROOM_CODE_PATTERN})/join$`),
     );
     if (joinMatch && request.method === "POST") {
-      const identity = await verifyIdentityFromRequest(
-        request,
-        env.IDENTITY_HMAC_SECRET,
+      const ipTarget = ipRateLimitTarget(
+        "lobby-join",
+        ip,
+        RATE_LIMITS.lobbyJoin,
       );
-      if (!identity.ok) {
-        return json(
-          { error: identity.error },
-          identity.status,
-          corsHeaders(request, env),
-        );
-      }
-      if (
-        !(await checkRateLimit(env, `lobby-join:${ip}`, RATE_LIMITS.lobbyJoin))
-      ) {
+      if (!(await checkRateLimit(env, ipTarget.key, ipTarget.budget))) {
         return json({ error: "rate limited" }, 429, corsHeaders(request, env));
       }
-      return joinLobby(env, joinMatch[1]!, request, identity.playerId);
-    }
-
-    const readyMatch = url.pathname.match(
-      new RegExp(`^/lobby/(${ROOM_CODE_PATTERN})/ready$`),
-    );
-    if (readyMatch && request.method === "POST") {
       const identity = await verifyIdentityFromRequest(
         request,
         env.IDENTITY_HMAC_SECRET,
@@ -440,7 +482,42 @@ export default {
       if (
         !(await checkRateLimit(
           env,
-          `lobby-ready:${ip}`,
+          `lobby-join:sub:${identity.playerId}`,
+          RATE_LIMITS.lobbyJoin,
+        ))
+      ) {
+        return json({ error: "rate limited" }, 429, corsHeaders(request, env));
+      }
+      return joinLobby(env, joinMatch[1]!, request, identity.playerId);
+    }
+
+    const readyMatch = url.pathname.match(
+      new RegExp(`^/lobby/(${ROOM_CODE_PATTERN})/ready$`),
+    );
+    if (readyMatch && request.method === "POST") {
+      const ipTarget = ipRateLimitTarget(
+        "lobby-ready",
+        ip,
+        RATE_LIMITS.lobbyReady,
+      );
+      if (!(await checkRateLimit(env, ipTarget.key, ipTarget.budget))) {
+        return json({ error: "rate limited" }, 429, corsHeaders(request, env));
+      }
+      const identity = await verifyIdentityFromRequest(
+        request,
+        env.IDENTITY_HMAC_SECRET,
+      );
+      if (!identity.ok) {
+        return json(
+          { error: identity.error },
+          identity.status,
+          corsHeaders(request, env),
+        );
+      }
+      if (
+        !(await checkRateLimit(
+          env,
+          `lobby-ready:sub:${identity.playerId}`,
           RATE_LIMITS.lobbyReady,
         ))
       ) {
@@ -454,6 +531,10 @@ export default {
     );
     if (getMatch && request.method === "GET") {
       // Finding 9: GET /lobby/:code previously had NO rate limit at all.
+      const ipTarget = ipRateLimitTarget("lobby-get", ip, RATE_LIMITS.lobbyGet);
+      if (!(await checkRateLimit(env, ipTarget.key, ipTarget.budget))) {
+        return json({ error: "rate limited" }, 429, corsHeaders(request, env));
+      }
       const identity = await verifyIdentityFromRequest(
         request,
         env.IDENTITY_HMAC_SECRET,
@@ -466,7 +547,11 @@ export default {
         );
       }
       if (
-        !(await checkRateLimit(env, `lobby-get:${ip}`, RATE_LIMITS.lobbyGet))
+        !(await checkRateLimit(
+          env,
+          `lobby-get:sub:${identity.playerId}`,
+          RATE_LIMITS.lobbyGet,
+        ))
       ) {
         return json({ error: "rate limited" }, 429, corsHeaders(request, env));
       }
@@ -475,7 +560,11 @@ export default {
 
     const wsMatch = url.pathname.match(/^\/match\/([^/]+)\/ws$/);
     if (wsMatch && request.method === "GET") {
-      if (!(await checkRateLimit(env, `ws:${ip}`, RATE_LIMITS.ws))) {
+      // Residual 4: pre-identity per-IP (or no-ip) gate on the upgrade
+      // too; `connectMatchWebSocket` adds the post-identity per-sub gate
+      // once it has verified who's connecting.
+      const ipTarget = ipRateLimitTarget("ws", ip, RATE_LIMITS.ws);
+      if (!(await checkRateLimit(env, ipTarget.key, ipTarget.budget))) {
         return json({ error: "rate limited" }, 429);
       }
       return connectMatchWebSocket(env, wsMatch[1]!, request);
