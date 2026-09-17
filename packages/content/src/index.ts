@@ -189,12 +189,6 @@ export {
   parseRawSnapshot,
 } from "./pipeline/index";
 
-export { adaptLegacyCards, legacyDefinitionId } from "./adapters/legacyCards";
-export type {
-  LegacyCard,
-  AdaptLegacyCardsResult,
-} from "./adapters/legacyCards";
-
 export { validateDeck, isGenericDefinitionId } from "./validateDeck";
 export type {
   DeckError,

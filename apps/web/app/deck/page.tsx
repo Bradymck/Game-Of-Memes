@@ -124,7 +124,7 @@ export default function DeckBuilderPage() {
           {!authenticated && (
             <div className="mt-3 flex items-center gap-3">
               <p className="text-amber-400 text-sm">
-                Connect your wallet to build with your own collection — you can
+                Connect your wallet to build with your own collection: you can
                 still build and save a starter-only deck below.
               </p>
               <Button
@@ -153,9 +153,9 @@ export default function DeckBuilderPage() {
               className="text-amber-300/70 text-xs mt-1"
               data-testid="pending-note"
             >
-              {pending} card{pending === 1 ? "" : "s"} still pending review —
-              not shown here yet, but usable directly from "Play with my
-              collection" for solo practice.
+              {pending} card{pending === 1 ? "" : "s"} still pending review: not
+              shown here yet, but usable directly from Play with my collection
+              for solo practice.
             </p>
           )}
         </div>

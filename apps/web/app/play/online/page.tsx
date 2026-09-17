@@ -461,8 +461,8 @@ function OnlineMatchContent() {
           data-testid="dev-identity-note"
         >
           Dev mode: this seat is a guest session, unrelated to any wallet you
-          connected — your deck below uses your wallet&apos;s collection when
-          one is loaded, but does not authenticate as it.
+          connected. Your deck below uses your wallet&apos;s collection when one
+          is loaded, but does not authenticate as it.
         </p>
       </div>
 

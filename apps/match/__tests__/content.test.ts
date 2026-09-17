@@ -81,7 +81,7 @@ describe("apps/match content loading (stage 2b)", () => {
     // definition, not only STARTER_SET's ids.
     expect(joinRes.status).toBe(201);
     const state = await jsonBody<LobbyStateResponse>(joinRes);
-    expect(state.reason).toBeUndefined();
+    expect(state.status).toBe("waiting");
   });
 
   it("still rejects a card that exists in neither the starter set nor the published catalog", async () => {
