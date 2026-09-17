@@ -35,7 +35,19 @@ export function canonicalStringify(value: unknown): string {
 
   if (t === "object") {
     const obj = value as Record<string, unknown>;
-    const keys = Object.keys(obj).sort();
+    // Drop `undefined`-valued keys entirely rather than serializing them
+    // as `"k":null` — `Object.keys` doesn't skip a key just because its
+    // value is `undefined`, so without this filter an object with an
+    // absent optional field (`{}`) and one with that field explicitly set
+    // to `undefined` (`{k: undefined}`) would canonicalize identically to
+    // one with it explicitly `null` (`{k: null}`), even though those are
+    // three different values. Only object keys get this treatment — an
+    // array's `undefined` ELEMENTS still serialize as `"null"` below
+    // (dropping one would shift every later index's meaning, which a
+    // missing key never does).
+    const keys = Object.keys(obj)
+      .filter((k) => obj[k] !== undefined)
+      .sort();
     const parts = keys.map(
       (k) => `${JSON.stringify(k)}:${canonicalStringify(obj[k])}`,
     );

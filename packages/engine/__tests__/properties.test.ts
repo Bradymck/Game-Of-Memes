@@ -58,6 +58,7 @@ describe("property: random legal playthroughs respect ruleset invariants", () =>
           );
 
           let state = initial;
+          let lastMatchEndedReason: string | undefined;
           for (const pick of picks) {
             if (state.phase === "gameOver") break;
 
@@ -72,6 +73,13 @@ describe("property: random legal playthroughs respect ruleset invariants", () =>
             expect(result.ok).toBe(true);
             if (!result.ok) break;
             state = result.state;
+
+            const matchEnded = result.events.find(
+              (e) => e.type === "MatchEnded",
+            );
+            if (matchEnded && matchEnded.type === "MatchEnded") {
+              lastMatchEndedReason = matchEnded.reason;
+            }
 
             for (const playerId of Object.keys(state.players)) {
               const player = state.players[playerId]!;
@@ -90,16 +98,23 @@ describe("property: random legal playthroughs respect ruleset invariants", () =>
               const aHeroIsDead = Object.values(state.players).some(
                 (p) => p.heroHealth <= 0,
               );
-              // Either a hero died (hero_death) or someone conceded — both
-              // are legal ways for `pool` to have produced a match-ending
-              // command; either way there must be a winner or it was a
-              // concede (a concede always assigns a winnerId too).
-              expect(aHeroIsDead || state.winnerId !== null).toBe(true);
+              // A real winner (or a concede, which always assigns one too)
+              // AND a `MatchEnded` reason that actually justifies it —
+              // `aHeroIsDead || winnerId !== null` alone is close to
+              // tautological (every ending path already assigns a
+              // winnerId), so it never caught a `MatchEnded` fired for the
+              // wrong reason. Checked against the real event, not just the
+              // final state.
+              expect(state.winnerId !== null).toBe(true);
+              expect(lastMatchEndedReason).toBeDefined();
+              expect(lastMatchEndedReason === "concede" || aHeroIsDead).toBe(
+                true,
+              );
             }
           }
         },
       ),
-      { numRuns: 30 },
+      { numRuns: 150 },
     );
   });
 });

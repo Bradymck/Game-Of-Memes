@@ -13,7 +13,7 @@ import { projectEvents } from "../projectEvents";
 /**
  * The pure, reusable half of `__tests__/invariants.property.test.ts`'s
  * per-step checks. Originally inlined directly in that fast-check property;
- * extracted here so `sim/aiVsAi.ts`'s headless AI-vs-AI harness can run the
+ * extracted here so `packages/ai/sim/aiVsAi.ts`'s headless AI-vs-AI harness can run the
  * EXACT SAME checks against every command it applies, instead of a second,
  * driftable copy. The property test now imports from here too — one
  * implementation, two callers (a single random-legal-playthrough property
@@ -23,7 +23,7 @@ import { projectEvents } from "../projectEvents";
  * (fast-check-specific, not a "does this state satisfy invariant X" check)
  * and the `replay()`-based end-of-run determinism assertion (that's a
  * whole-run check over an accumulated command log, not a per-step one —
- * `sim/aiVsAi.ts` doesn't keep a growing command log per match, so it isn't
+ * `packages/ai/sim/aiVsAi.ts` doesn't keep a growing command log per match, so it isn't
  * a fit for this module's per-step shape).
  */
 
@@ -55,7 +55,7 @@ export function instanceLocationCounts(state: MatchState): Map<string, number> {
  * Every instanceId currently locatable anywhere in `state` — the starting
  * point for the "nothing vanishes" check below.
  *
- * CORRECTNESS NOTE (found while wiring up `sim/aiVsAi.ts`, fixed here): an
+ * CORRECTNESS NOTE (found while wiring up `packages/ai/sim/aiVsAi.ts`, fixed here): an
  * earlier version of this function tried to PREDICT summoned ids from
  * `state.nextInstanceSeq` alone, looping `${playerId}-summon-${i}` for
  * every `i` up to the counter for BOTH players. That's wrong —
@@ -258,22 +258,93 @@ export function checkStepInvariants(
   }
 
   // --- no hidden-info leak: view() and projectEvents() ---------------------
+  //
+  // `hiddenIds` is built from the BEFORE state, not the after state. Using
+  // "after" (the original approach) means an id that LEFT the opponent's
+  // hand/deck during this exact step is silently excluded from the check
+  // entirely — not confirmed safe, just never looked at — because by the
+  // time `after` is inspected it's already sitting in a public zone. That
+  // gives zero signal for the one moment a leak is actually possible: the
+  // instant a card stops being hidden. `projectEvents.ts`'s own redaction
+  // table has already reasoned through every event that legitimately moves
+  // a card out of a hidden zone this way — `CardPlayed`/`MinionSummoned`
+  // (a player voluntarily plays their own hand card) and `CardBurned`
+  // (Hearthstone-style: a card discarded for a full hand is revealed to
+  // both players, "PUBLIC, always" per that table) — so ids named by one
+  // of those three event types this step are expected in the view/events
+  // and are excluded from the leak check below; anything else that
+  // disappears from a hidden zone without one of those events backing it
+  // is exactly the class of bug this check exists to catch.
   const playerIds = Object.keys(after.players);
   for (const viewerId of playerIds) {
     const opponentId = playerIds.find((id) => id !== viewerId);
     if (!opponentId) continue;
-    const hiddenIds = new Set([
-      ...after.players[opponentId]!.zones.hand.map(
+    const hiddenInstanceIds = new Set([
+      ...before.players[opponentId]!.zones.hand.map(
         (c: CardInstance) => c.instanceId,
       ),
-      ...after.players[opponentId]!.zones.deck.map(
+      ...before.players[opponentId]!.zones.deck.map(
         (c: CardInstance) => c.instanceId,
       ),
     ]);
+    const hiddenDefinitionIds = new Set([
+      ...before.players[opponentId]!.zones.hand.map(
+        (c: CardInstance) => c.definitionId,
+      ),
+      ...before.players[opponentId]!.zones.deck.map(
+        (c: CardInstance) => c.definitionId,
+      ),
+    ]);
+
+    const legitimatelyRevealedInstanceIds = new Set<string>();
+    const legitimatelyRevealedDefinitionIds = new Set<string>();
+    for (const event of events) {
+      if (
+        event.type === "CardPlayed" ||
+        event.type === "MinionSummoned" ||
+        event.type === "CardBurned"
+      ) {
+        legitimatelyRevealedInstanceIds.add(event.instanceId);
+        legitimatelyRevealedDefinitionIds.add(event.definitionId);
+      }
+    }
+
+    const checkableInstanceIds = [...hiddenInstanceIds].filter(
+      (id) => !legitimatelyRevealedInstanceIds.has(id),
+    );
+
+    // A definitionId is only meaningful to flag as leaked when NO copy of
+    // it has ever legitimately gone public for this opponent — a deck can
+    // (and in the sim/AI content set routinely does) hold two copies of
+    // the same definitionId; once the opponent plays one, "this opponent
+    // has a <definitionId>" is public knowledge on its own merits and
+    // stays that way for the rest of the match, regardless of whether a
+    // second hidden copy remains. `alreadyPubliclyKnownDefinitionIds`
+    // captures every definitionId sitting in one of the opponent's public
+    // zones in `after` (board/graveyard/artifact) EXCLUDING whatever this
+    // very step just revealed (that half is already covered by
+    // `legitimatelyRevealedDefinitionIds` below) — i.e. everything that
+    // was ALREADY public before this step, from some earlier reveal.
+    const opponentAfter = after.players[opponentId]!;
+    const alreadyPubliclyKnownDefinitionIds = new Set<string>();
+    for (const c of [
+      ...opponentAfter.zones.board,
+      ...opponentAfter.zones.graveyard,
+      ...(opponentAfter.artifact ? [opponentAfter.artifact] : []),
+    ]) {
+      if (!legitimatelyRevealedInstanceIds.has(c.instanceId)) {
+        alreadyPubliclyKnownDefinitionIds.add(c.definitionId);
+      }
+    }
+    const checkableDefinitionIds = [...hiddenDefinitionIds].filter(
+      (id) =>
+        !legitimatelyRevealedDefinitionIds.has(id) &&
+        !alreadyPubliclyKnownDefinitionIds.has(id),
+    );
 
     const viewerView = view(after, viewerId, ctx);
     const viewerIds = idsAppearingIn(viewerView);
-    for (const hiddenId of hiddenIds) {
+    for (const hiddenId of checkableInstanceIds) {
       if (viewerIds.has(hiddenId)) {
         violations.push({
           code: "HIDDEN_INSTANCE_LEAKED_IN_VIEW",
@@ -281,23 +352,56 @@ export function checkStepInvariants(
         });
       }
     }
-    const serializedView = JSON.stringify(viewerView);
-    if (serializedView.includes('"seed"')) {
+    // Definition ids are catalog knowledge, not per-instance secrets — the
+    // SAME definitionId legitimately appears on the viewer's own cards,
+    // the opponent's already-public cards, and a still-hidden opponent
+    // copy all at once whenever a deck holds more than one copy of a
+    // design (routine in this test/sim content — `repeatedDeck`, and any
+    // deck sampled with the plan's 2-per-common/rare/epic cap). Scanning
+    // the WHOLE view (`viewerIds`, built for the instance check above)
+    // would flag that overlap as a "leak" constantly. What's actually
+    // checkable is narrower: does `viewerView.opponent`'s public card data
+    // — the only place a fact about THIS opponent's cards can legitimately
+    // live — name a definitionId this opponent has never revealed a copy
+    // of.
+    const opponentDefinitionIdsInView = new Set([
+      ...viewerView.opponent.board.map((m) => m.definitionId),
+      ...viewerView.opponent.graveyard.map((c) => c.definitionId),
+      ...(viewerView.opponent.artifact
+        ? [viewerView.opponent.artifact.definitionId]
+        : []),
+    ]);
+    for (const hiddenDefinitionId of checkableDefinitionIds) {
+      if (opponentDefinitionIdsInView.has(hiddenDefinitionId)) {
+        violations.push({
+          code: "HIDDEN_INSTANCE_LEAKED_IN_VIEW",
+          message: `"${viewerId}"'s view names hidden definition "${hiddenDefinitionId}" for opponent "${opponentId}"`,
+        });
+      }
+    }
+
+    // Recursive key-name walk, not `JSON.stringify(...).includes('"seed"')`
+    // — a substring match is both too loose (would false-positive on any
+    // unrelated field whose name merely CONTAINS "seed"/"rngCursor") and
+    // too fragile (depends on exact JSON punctuation/escaping) compared to
+    // asserting no object anywhere in the view actually carries that key.
+    const viewKeys = keyNamesAppearingIn(viewerView);
+    if (viewKeys.has("seed")) {
       violations.push({
         code: "SEED_LEAKED_IN_VIEW",
-        message: `"${viewerId}"'s view serializes a "seed" field`,
+        message: `"${viewerId}"'s view carries a "seed" key`,
       });
     }
-    if (serializedView.includes('"rngCursor"')) {
+    if (viewKeys.has("rngCursor")) {
       violations.push({
         code: "RNG_CURSOR_LEAKED_IN_VIEW",
-        message: `"${viewerId}"'s view serializes a "rngCursor" field`,
+        message: `"${viewerId}"'s view carries a "rngCursor" key`,
       });
     }
 
     const projected = projectEvents(events, viewerId);
     const projectedIds = idsAppearingIn(projected);
-    for (const hiddenId of hiddenIds) {
+    for (const hiddenId of checkableInstanceIds) {
       if (projectedIds.has(hiddenId)) {
         violations.push({
           code: "HIDDEN_INSTANCE_LEAKED_IN_EVENTS",
@@ -305,9 +409,41 @@ export function checkStepInvariants(
         });
       }
     }
+    // No definitionId check against the projected EVENTS list: unlike the
+    // view (scopable to `viewerView.opponent`), an event carrying a
+    // definitionId (`CardPlayed`/`MinionSummoned`/`CardBurned`/`CardDrawn`)
+    // is not reliably attributable to "this specific opponent's still-
+    // hidden card" without re-deriving per-event ownership from scratch,
+    // and `idsAppearingIn(projected)` mixes in the viewer's own events —
+    // the same catalog-sharing false positive as above. `CardDrawn` is the
+    // only event type `projectEvents` ever redacts, and its redacted form
+    // already strips BOTH `instanceId` and `definitionId` together, so the
+    // instance-level check right above already catches a regression there.
   }
 
   return violations;
+}
+
+/** Every key name that appears anywhere in `value` (objects and arrays, any
+ * depth) — used for the `seed`/`rngCursor` checks above instead of a
+ * `JSON.stringify(...).includes(...)` substring match. Mirrors
+ * `__tests__/view.test.ts`'s local `allKeysDeep` helper. */
+function keyNamesAppearingIn(
+  value: unknown,
+  acc: Set<string> = new Set(),
+): Set<string> {
+  if (value === null || value === undefined) return acc;
+  if (Array.isArray(value)) {
+    for (const item of value) keyNamesAppearingIn(item, acc);
+    return acc;
+  }
+  if (typeof value === "object") {
+    for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
+      acc.add(key);
+      keyNamesAppearingIn(val, acc);
+    }
+  }
+  return acc;
 }
 
 /** Convenience used only for typing candidate/legal-command relationships

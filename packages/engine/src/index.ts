@@ -19,3 +19,4 @@ export * from "./projectEvents";
 export * from "./isLegalFromView";
 export * from "./serialize";
 export * from "./sim/replay";
+export * from "./sim/invariants";
