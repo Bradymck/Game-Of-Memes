@@ -126,7 +126,7 @@ ticket minted by Next.js after Privy verification, presented via
 disconnect grace, lobby expiry). Only the engine's own `MatchEnded` event
 triggers the Supabase write, idempotent by `matchId`. `Lobby` is a second DO
 per room code, state machine `waiting -> connected -> ready -> complete`,
-adapted from hoodchan-brawl with its slot-occupancy bug already fixed.
+reimplemented from scratch (seats assigned by occupancy, not by identity presence).
 
 ## Content pipeline (`packages/content`, Phase 2)
 

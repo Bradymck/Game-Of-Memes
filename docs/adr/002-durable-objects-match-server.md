@@ -4,7 +4,7 @@
 
 PVP needs one authoritative process per in-progress match, holding hidden
 state (both hands, the deck order, the RNG seed) that must never reach the
-client. hoodchan-brawl's model — each client runs its own local simulation and
+client. An earlier sibling prototype's model — each client runs its own local simulation and
 races to `POST /complete` first — has no server authority at all: whichever
 device posts first wins, unverified.
 

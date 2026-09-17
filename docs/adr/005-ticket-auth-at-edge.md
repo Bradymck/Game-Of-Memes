@@ -7,7 +7,7 @@ but must be certain a WebSocket connection claiming to be `playerId` in
 `matchId` actually is that authenticated user, exactly once, exactly for that
 seat. Passing identity via a query string is visible in logs and proxies;
 trusting a client-supplied `playerId` with no verification is what
-hoodchan-brawl does today, and it has no seat-eviction or replay protection
+an earlier sibling prototype does today, and it has no seat-eviction or replay protection
 either.
 
 ## Decision

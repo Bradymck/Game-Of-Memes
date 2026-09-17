@@ -91,12 +91,12 @@ Verified against the repo's own contracts (`apps/web/lib/vibemarket-contracts.ts
 
 ## Room-code model for PVP (source for Phase 4's Lobby DO)
 
-`hoodchan-brawl`'s room-code system (`api/lobby/{create,join,poll}.js`) is the
+An earlier sibling browser-fighter prototype's room-code lobby (create/join/poll over a small KV store) is the
 reference for `apps/match`'s `Lobby` Durable Object: 6-char codes excluding
 lookalike characters, occupancy-based slot assignment (the fixed version —
-`hoodies-fight` has an older, buggy `join.js`; do not copy from it), a
+an older fork of that prototype has a buggy seat-assignment; do not copy from it), a
 `waiting -> connected -> ready -> complete` state machine, and share-link
-auto-join via `?room=`. What is **not** reused: hoodchan-brawl's gameplay
+auto-join via `?room=`. What is **not** reused: that prototype's gameplay
 sync, because there isn't any — each device runs its own local sim after
 "ready" and races to `POST /complete` first, with no server verification of
 the result. `docs/adr/002-durable-objects-match-server.md` and
