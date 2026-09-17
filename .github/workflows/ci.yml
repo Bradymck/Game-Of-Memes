@@ -6,17 +6,15 @@ on:
     branches: [main]
 
 env:
-  # Placeholders only — never real values. The build step needs these vars to
-  # exist (Next.js inlines NEXT_PUBLIC_* at build time); it does not need them
-  # to be valid for a typecheck/lint/test/build pass in CI.
-  NEXT_PUBLIC_SUPABASE_URL: "https://placeholder.supabase.co"
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: "placeholder-anon-key"
-  SUPABASE_SERVICE_ROLE_KEY: "placeholder-service-role-key"
-  # Privy's client validates appId is exactly 25 chars — must stay that length.
+  # Placeholder only — never a real value. `lib/supabase.ts`'s Supabase
+  # clients (and every other optional-feature key: WIELD_API_KEY,
+  # PRIVY_SECRET_KEY, NEXT_PUBLIC_ALCHEMY_API_KEY) are now constructed
+  # LAZILY, at the moment a route handler that needs one actually runs —
+  # never at module/build time — so `pnpm --filter @gom/web build` no
+  # longer needs any of them set, in CI or anywhere else. Only Privy's
+  # appId is read at build time (Next.js inlines NEXT_PUBLIC_* then), and
+  # only for its length, which its own client SDK validates.
   NEXT_PUBLIC_PRIVY_APP_ID: "placeholder0privy0app0id0"
-  PRIVY_SECRET_KEY: "placeholder-privy-secret"
-  WIELD_API_KEY: "placeholder-wield-key"
-  NEXT_PUBLIC_ALCHEMY_API_KEY: "placeholder-alchemy-key"
 
 jobs:
   ci:

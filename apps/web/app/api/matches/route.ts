@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { supabaseAdmin } from "@/lib/supabase";
+import { getSupabaseAdmin } from "@/lib/supabase";
 
 interface MatchData {
   playerAddress: string;
@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Insert match into Supabase
-    const { data, error } = await supabaseAdmin
+    const { data, error } = await getSupabaseAdmin()
       .from("game_of_memes_matches")
       .insert({
         player_address: body.playerAddress.toLowerCase(),
@@ -85,7 +85,7 @@ export async function GET(req: NextRequest) {
     }
 
     // Fetch last 50 matches for this player
-    const { data, error } = await supabaseAdmin
+    const { data, error } = await getSupabaseAdmin()
       .from("game_of_memes_matches")
       .select("*")
       .eq("player_address", playerAddress.toLowerCase())

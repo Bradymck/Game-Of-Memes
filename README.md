@@ -83,9 +83,26 @@ Visit `http://localhost:3000` to play.
 
 ### Environment
 
-Copy `apps/web/.env.example` to `apps/web/.env` and fill in the required
-values (Supabase, Privy, Wield/VibeMarket, Alchemy). See the file itself for
-the full list — do not commit a filled-in `.env`.
+Copy `apps/web/.env.example` to `apps/web/.env` and fill in whichever
+values the features you're touching actually need — see the file itself for
+the full list, and do not commit a filled-in `.env`.
+
+**Only `NEXT_PUBLIC_PRIVY_APP_ID` is required to build** (`pnpm --filter
+@gom/web build`/`typecheck`/`test` all pass with nothing else set — every
+Supabase/Wield/Alchemy client is constructed lazily, at the moment a route
+handler that needs one is actually called, never at build/import time).
+Everything else gates one specific runtime feature, not the app as a whole:
+
+| Var | Gates | Missing means |
+|---|---|---|
+| `NEXT_PUBLIC_PRIVY_APP_ID` | Wallet auth (Privy) — the whole app | Required to build or run at all; must be exactly 25 chars |
+| `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` | `/api/matches` (match history read/write) | Match history silently unavailable; solo play unaffected |
+| `WIELD_API_KEY` | `/api/cards` (reading a wallet's NFT collection) | "Play with my collection" fails; starter deck still works |
+| `PRIVY_SECRET_KEY` | Server-side Privy verification | Only needed once a server route verifies a Privy session token |
+| `NEXT_PUBLIC_ALCHEMY_API_KEY` | Any Alchemy-backed RPC read | Falls back to whatever public RPC the code path uses instead |
+
+The starter-deck solo match — the one thing this repo's CI and e2e suite
+actually exercise — needs only `NEXT_PUBLIC_PRIVY_APP_ID`.
 
 ## Scripts (workspace root)
 
