@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { applyCommand, legalCommands } from "../src/engine";
-import { getLegalAttackTargets } from "../src/rules/predicates";
+import { checkAttack, getLegalAttackTargets } from "../src/rules/predicates";
 import { resolveEffects } from "../src/effects/resolveQueue";
-import { getEffectiveHealth } from "../src/effects/auras";
+import { getEffectiveHealth, isEffectivelyDead } from "../src/effects/auras";
 import { DEFAULT_RULESET } from "../src/constants";
 import { repeatedDeck, cycledDeck } from "./fixtures/content";
 import {
@@ -153,6 +153,111 @@ describe("Taunt", () => {
       ok: false,
       error: { code: "TAUNT_ACTIVE" },
     });
+  });
+});
+
+describe("checkAttack / getLegalAttackTargets agreement on effectively-dead targets", () => {
+  it("checkAttack rejects a minion target that is effectively dead, matching getLegalAttackTargets", () => {
+    // Reviewer's repro: `getLegalAttackTargets` filters candidate targets
+    // through the aura-aware `isEffectivelyDead`, but `checkAttack`'s
+    // minion-target branch never re-checked it — only "is this instance
+    // still physically on the opponent's board" and Taunt. Effective
+    // health can drop to zero the instant an aura source leaves, one full
+    // step BEFORE the next death sweep physically removes the corpse (see
+    // `effects/auras.ts::isEffectivelyDead`'s own doc comment). In that
+    // one-step window the two functions disagreed: a client offered a
+    // target list without this one, but a directly-issued `Attack`
+    // command against it would have been silently accepted.
+    const { ctx, state: mainState } = freshMainPhaseMatch({
+      ruleset: BIG_MANA_RULESET,
+      deckP1: cycledDeck(["aura-plus0-plus2-self", "m-a1-h3"]),
+      deckP2: repeatedDeck("charge-3-3"),
+    });
+
+    const auraSource = playCardByDefinition(
+      ctx,
+      mainState,
+      P1,
+      "aura-plus0-plus2-self",
+    );
+    const ally = playCardByDefinition(ctx, auraSource.state, P1, "m-a1-h3");
+    const afterP1End = applyCommand(
+      ally.state,
+      { type: "EndTurn", playerId: P1 },
+      ctx,
+    );
+    if (!afterP1End.ok) throw new Error(afterP1End.error.message);
+    const attacker = playCardByDefinition(
+      ctx,
+      afterP1End.state,
+      P2,
+      "charge-3-3",
+    );
+
+    // Base 1/3 + the +0/+2 aura = effective max health 5; 4 damage leaves
+    // it at effective health 1 while the aura holds — alive, matching
+    // `aurasAndDeathSweep.test.ts`'s identical setup.
+    const damaged = resolveEffects(
+      attacker.state,
+      [
+        {
+          effect: {
+            kind: "dealDamage",
+            selector: { kind: "chosen" },
+            amount: 4,
+          },
+          sourceInstanceId: "n/a",
+          controllerId: P2,
+          chosenTarget: { kind: "minion", instanceId: ally.instanceId },
+        },
+      ],
+      ctx,
+    ).state;
+    expect(getEffectiveHealth(damaged, ally.instanceId, ctx)).toBe(1);
+
+    // Splice the aura source off P1's board directly (test-only
+    // tampering — nothing in the real engine leaves a corpse un-swept
+    // like this; the point is to freeze the one-step window between
+    // "effective health dropped to/below zero" and "the next sweep
+    // physically removes it" so both predicates can be compared against
+    // the exact same state). The ally is still physically on the board,
+    // untouched, but its effective max health is now back to base (3),
+    // below its 4 damage taken.
+    const auraGone = {
+      ...damaged,
+      players: {
+        ...damaged.players,
+        [P1]: {
+          ...damaged.players[P1]!,
+          zones: {
+            ...damaged.players[P1]!.zones,
+            board: damaged.players[P1]!.zones.board.filter(
+              (c) => c.instanceId !== auraSource.instanceId,
+            ),
+          },
+        },
+      },
+    };
+    expect(isEffectivelyDead(auraGone, ally.instanceId, ctx)).toBe(true);
+    expect(
+      auraGone.players[P1]!.zones.board.some(
+        (c) => c.instanceId === ally.instanceId,
+      ),
+    ).toBe(true); // still physically on the board — the sweep hasn't run
+
+    expect(getLegalAttackTargets(auraGone, P2, ctx)).not.toContainEqual({
+      kind: "minion",
+      instanceId: ally.instanceId,
+    });
+
+    const result = checkAttack(
+      auraGone,
+      P2,
+      attacker.instanceId,
+      { kind: "minion", instanceId: ally.instanceId },
+      ctx,
+    );
+    expect(result.legal).toBe(false);
   });
 });
 

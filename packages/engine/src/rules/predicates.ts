@@ -324,6 +324,18 @@ export function checkAttack(
       `"${target.instanceId}" is not on the opponent's board`,
     );
   }
+  // Same aura-aware liveness check `getLegalAttackTargets` filters its
+  // candidate list through (see that function's doc comment) — without
+  // it, the one-step window between an aura source leaving (dropping a
+  // minion's EFFECTIVE health to/below zero) and the next death sweep
+  // physically removing the corpse let a directly-issued `Attack` target
+  // it, even though no client ever offered it as a legal option.
+  if (isEffectivelyDead(state, targetCard.instanceId, ctx)) {
+    return fail(
+      "INVALID_TARGET",
+      `"${target.instanceId}" is effectively dead and cannot be attacked`,
+    );
+  }
   if (hasEnemyTaunt(state, playerId, ctx) && !hasKeyword(targetCard, "Taunt")) {
     return fail("TAUNT_ACTIVE", "A Taunt minion must be attacked first");
   }
