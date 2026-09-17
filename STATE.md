@@ -1,5 +1,5 @@
 # Game of Memes - State & Revival Plan
-_Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial review findings fixed, then a second pass' 5 residuals fixed. Phase 4 stage 4a done — protocol + match server, local-only. Phase 4 stage 4b1 done — apps/web identity route, GameClient, useOnlineMatch; no UI yet. Phase 4 stage 4b2 done — dev-flagged online lobby + match screen; Milestone B reached LOCALLY, proven by a two-browser-context Playwright e2e including a mid-match reconnect. Phase 4 stage 4c done — the whole dev-flagged PVP flow verified live in a real browser pair (one real Chrome tab + one isolated headless Playwright context), 2 client bugs found and fixed, 1 reported. Phase 4 stage 4d done — an independent adversarial review of the `phase4b/pvp-client` branch, 14 findings fixed, including the stats-undercount-after-reconnect defect stage 4c reported but left open. Phase 2 stage 2a done, then independently reviewed and CORRECTED — the full content package on branch `phase2/content`: classifier, collection registry (7 collections), generic effect bank, curated lexicon, deck rules, ownership resolution, and the ingest/build/verify/diff/publish pipeline; content version 0.2.0 built from the REAL, COMPLETE Wield all-metadata catalog for all 7 collections (123 definitions total — see "What Phase 2 changed" for the corrected coverage table and the 15 review findings fixed). apps/web is UNTOUCHED — stage 2b wires `/api/collection` + the deck builder)_
+_Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial review findings fixed, then a second pass' 5 residuals fixed. Phase 4 stage 4a done — protocol + match server, local-only. Phase 4 stage 4b1 done — apps/web identity route, GameClient, useOnlineMatch; no UI yet. Phase 4 stage 4b2 done — dev-flagged online lobby + match screen; Milestone B reached LOCALLY, proven by a two-browser-context Playwright e2e including a mid-match reconnect. Phase 4 stage 4c done — the whole dev-flagged PVP flow verified live in a real browser pair (one real Chrome tab + one isolated headless Playwright context), 2 client bugs found and fixed, 1 reported. Phase 4 stage 4d done — an independent adversarial review of the `phase4b/pvp-client` branch, 14 findings fixed, including the stats-undercount-after-reconnect defect stage 4c reported but left open. Phase 2 stage 2a done, then independently reviewed and CORRECTED — the full content package on branch `phase2/content`: classifier, collection registry (7 collections), generic effect bank, curated lexicon, deck rules, ownership resolution, and the ingest/build/verify/diff/publish pipeline; content version 0.2.0 built from the REAL, COMPLETE Wield all-metadata catalog for all 7 collections (123 definitions total — see "What Phase 2 changed" for the corrected coverage table and the 15 review findings fixed). apps/web is UNTOUCHED — stage 2b wires `/api/collection` + the deck builder. Phase 2 stage 2a THIRD pass (branch `phase2/content`) — a second independent review found 4 more findings (NEW-1 BLOCKER, NEW-2 HIGH, NEW-3 MEDIUM, NEW-4 LOW), all fixed, landing as content version 0.3.0; see "What Phase 2 changed (stage 2a — third pass..." below for the join-index design, the live-data finding that overrode part of the original fix recipe, and the permanent round-trip gate.)_
 
 ## Phase status
 
@@ -2239,3 +2239,167 @@ apps/match 68, apps/web 175).
 - Human curation of `registry/designs/vibe-most-wanted.json` (currently
   empty) — reviewing the real 54 characters' `crime` flavor text and
   assigning curated keywords/effects where warranted, per finding #3.
+
+## What Phase 2 changed (stage 2a — third pass: 4 more review findings + a permanent round-trip gate, content version 0.3.0)
+
+A second independent review of the stage-2a content package (branch
+`phase2/content`, CONTENT PACKAGE ONLY — same scope discipline as the
+prior pass) found 4 more findings against the LIVE Wield endpoints
+(design catalog AND, for the first time, real per-token tokenURI
+metadata). All 4 fixed here; content rebuilt as version 0.3.0 (ids
+changed — pre-release, no migration).
+
+### NEW-1 (BLOCKER) — the join index, and a live-data course-correction
+
+**The bug:** `instances/resolveInstance.ts` derived a live token's
+`definitionId` by calling `designKey` directly on the token's own
+tokenURI attributes. A tokenURI only ever carries the six standard
+attributes (Rarity, Randomness, Status, Wear, Wear Value, Foil) — never a
+collection's custom traits — so `designKey`/`isRichDesign` always saw a
+sparse-shaped design and fell through to `"<slug>/<rarity>-generic"`,
+which usually doesn't exist for a rich collection. Verified: 94 of 123
+real definitions (every `mythic-y2kgames`/`vibe-most-wanted` token) were
+unreachable.
+
+**The fix:** `pipeline/joinIndex.ts` builds a per-collection join index at
+`content:build` time from the same raw designs the classifier already
+sees, stored in `generated/manifest.json`'s new `joinIndex` field:
+`imageIndex` (canonicalized `imageUrl` -> `CardDefinition.id`) and
+`rangeIndex` (`tokenRange` intervals -> id, plus `rangeIndexValid` —
+whether the intervals verifiably partition `0..999,999` with no gaps or
+overlaps). `resolveInstance` consults `imageIndex` first via the token's
+own `image` field (canonicalized identically — `classifier/imageUrl.ts`).
+
+**Live-data course-correction (read before "fixing" this back):** the
+original fix recipe treated `tokenRange`/`Randomness` as a CO-EQUAL join
+key — a token's `Randomness` value should fall inside its own design's
+`tokenRange`, and a disagreement with the image match should be treated
+as untrustworthy. Running this for real against 35 live token samples
+(`content:sample-tokens`, all 7 collections) falsified that: on
+`mythic-y2kgames` (the one place a wrong per-design match is actually
+visible — sparse collapsing masks it everywhere else), the image match
+and the range match agreed on **0 of 5** real samples, despite that
+collection's ranges verifiably partitioning the full weight space
+cleanly. Whatever the real on-chain design-assignment mechanism is, it
+evidently isn't "look up your own Randomness in the declared weight
+table." `resolveInstance` therefore trusts `imageIndex` unconditionally
+when it matches (per the ground truth's own unconditional guarantee: "the
+image URL matches exactly one design row" — reconfirmed here: zero
+duplicate images within any of the 7 real collections) and does NOT
+consult `rangeIndex` in its live decision path at all. The range table is
+still built and validated (cheap, harmless, useful for a future
+manual-review tool) — see `manifest.ts`'s `JoinIndexRangeEntrySchema` and
+`resolveInstance.ts`'s own header comment for the full writeup.
+
+When neither the image matches, only a SPARSE collection (`richTraitKeys`
+empty — every design collapses to one definition per rarity regardless of
+which specific raw design a token actually is) may fall back to computing
+the generic id directly from the token's own declared Rarity — and only
+once the token's image at least resolves to a host this collection's own
+real designs are known to be served from (`manifest.isKnownImageHost` —
+"still verify the image belongs to that collection", fails OPEN when no
+host data exists yet e.g. pre-`content:build`, fails CLOSED once real
+data exists). A RICH collection with no image match, or a sparse
+collection whose image doesn't verify, resolves as `pending` with a new
+`pendingReason: "NO_DESIGN_MATCH"` — never a fabricated guess.
+
+**Reachability — all 7 collections, from the round-trip gate's real
+35-sample run (5 samples/collection, spread across each collection's real
+token-id range via `content:sample-tokens`):**
+
+| Collection | Rich/Sparse | Reachable | Notes |
+|---|---|---|---|
+| based-kids | Sparse | 5/5 | 2 samples had no image match at all (vendor image rotation) — resolved via the Rarity-based sparse fallback instead, host-verified |
+| mythic-y2kgames | Rich | 5/5 | all 5 resolved via image match; all 5 disagreed with the (unused) range table |
+| unalike-faces | Sparse | 5/5 | 4 of 5 samples had no image match — sparse fallback |
+| vibe-most-wanted | Rich | 3/5 | 2 samples' live image is not present in the current raw catalog at all (real vendor-side image rotation on a rich collection — no safe fallback exists); listed explicitly in `src/pipeline/knownAbsentSamples.ts`, re-verified as still-unresolved on every run |
+| the-cartel | Sparse | 5/5 | all via image match |
+| jbm-ohio-city | Sparse | 5/5 | all via image match |
+| rotten-riches | Sparse (+5 rich edition overrides) | 5/5 | 2 of 5 samples had no image match — sparse fallback |
+
+**33 of 35 real samples resolve cleanly; the 2 gaps are a real,
+independently-verified data-drift case (the "mutable tokenURIs" risk this
+plan already names), not a code defect** — confirmed by directly
+substring-searching the current `raw/vibe-most-wanted.json` catalog for
+each gap token's own image UUID and finding neither present.
+
+### NEW-2 (HIGH) — id-collision suffix no longer embeds the vendor id
+
+A rich design's collision-disambiguation suffix (`pipeline/
+buildContent.ts`'s `groupSamplesByDesignKey`, added when two raw rows
+compute the same natural key) used to be the colliding sample's own
+Wield/MongoDB `id` (e.g.
+`"mythic-y2kgames/final-fantasy-69237c1e932ae73b62f45ad3"`) — stable
+within one ingest, but Wield's own storage layer can reassign that id on
+a future re-ingest, silently invalidating a saved deck referencing it.
+`stableDesignSuffix` now derives the suffix from stable design data only:
+`tokenRange.start` (preferred — verified unique per design within a
+collection, since ranges partition with no overlaps), else a short
+`fnv1a` hash of the canonical `imageUrl`, never the vendor id. Verified
+stable across a simulated re-ingest (same designs, different vendor ids)
+in `__tests__/pipeline.test.ts`.
+
+### NEW-3 (MEDIUM) — rotten-riches' 5 edition one-of-ones get real names
+
+All 5 real `Edition`-trait designs mint under a per-token numbered
+`displayName` ("Rotten Riches #1".."#5") that all stripped down to the
+IDENTICAL base string ("Rotten Riches") once the trailing "#N" was
+removed — the actual real bug: `pickDesignName`'s displayName fallback
+gave all 5 the same picked name, forcing them to rely on NEW-2's
+(previously vendor-id-based) disambiguation suffix, and displaying all 5
+under a per-token label rather than a name describing what makes each
+one-of-one unique. `classifier/designKey.ts`'s new `editionDisplayName`
+folds the design's own edition value into BOTH the display name and the
+id slug: `"Rotten Riches (1 of 1)"` / `rotten-riches/rotten-riches-1-of-1`
+— all 5 now naturally distinct without needing NEW-2's suffix mechanism at
+all. Still Legendary Creatures per the reviewed `editionOverride`
+(unchanged).
+
+### NEW-4 (LOW) — Unopened tokens rejected explicitly
+
+A live tokenURI can report `Rarity: "Unopened"` (a real, observed value —
+a VibeMarket pack not yet revealed) with `Randomness: 0`. `normalize.ts`
+now records the raw (unmapped) rarity string as `rarityRaw`;
+`resolveInstance` checks `rarityRaw === "unopened"` and rejects with
+`code: "UNOPENED"` BEFORE the join index ever runs — deliberately ahead of
+the image/range lookup, since a `Randomness` of `0` would otherwise be a
+plausible (if wrong) hit against whatever real design occupies weight `0`
+in that collection once index matching exists at all.
+`chain/resolveOwnedInstances.ts`'s `DroppedOwnedItem` gained an optional
+`code` field forwarding this (and every other) `resolveInstance` failure
+code.
+
+### Round-trip gate (mandatory, permanent)
+
+`raw/tokens/<slug>.json` — 5 real, live tokenURI JSON samples per
+collection (35 total), fetched by the new `content:sample-tokens` script
+(`pipeline/sampleTokens.ts` — Wield's PUBLIC per-token metadata endpoint,
+`GET .../vibe/boosterbox/metadata/<slug>/<tokenId>`, no API key; ids
+spread across each collection's real range via exponential-probe +
+evenly-spaced candidates, skipping `Unopened` tokens) — committed.
+`__tests__/roundTrip.test.ts` replays every sample through
+`resolveInstance` (`src/pipeline/roundTrip.ts`'s `verifyRoundTrip`) and
+asserts each resolves to a definitionId that exists in generated content
+and isn't pending, EXCEPT the 2 entries in
+`src/pipeline/knownAbsentSamples.ts` (shared with `content:verify` so the
+two never drift apart) — which `verifyRoundTrip` still independently
+re-verifies are genuinely unresolved on every run, so a future fix that
+happens to restore one would itself surface as an issue rather than
+silently staying whitelisted. Also asserts, for rich-collection samples,
+that the resolved definition's name matches the design its own image
+points to (cross-checked by independently re-classifying that raw design
+row). Wired into `content:verify` itself (not just the test), so a future
+content change that breaks the join fails the build.
+
+### Gates (this pass)
+
+`content:ingest` (raw unchanged in shape; small real `imageUrl` diffs from
+vendor-side churn on 4 collections, ids/traits/tokenRanges unchanged) ->
+`content:sample-tokens` (35 real samples, all 7 collections) ->
+`content:build` (contentVersion `0.3.0`) -> `content:verify` (round-trip
+included) — all ran for real, all clean. `content:build` run twice,
+byte-diffed directly (`diff -rq`) — identical. `pnpm --filter @gom/content
+typecheck && lint && test` — 0 errors, 0 warnings, 197/197 passed (up from
+185). `pnpm -r typecheck` — 6 packages, clean. `pnpm -r test` — 798
+passed, 0 failed (engine 213, protocol 125, content 197, ai 20, apps/match
+68, apps/web 175).
