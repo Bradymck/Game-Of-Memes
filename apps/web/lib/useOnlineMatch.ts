@@ -248,7 +248,19 @@ export function useOnlineMatch(
           },
         };
       }
+      // `Concede` is deliberately EXCLUDED here — `@gom/engine`'s own
+      // `checkConcede` (`packages/engine/src/rules/predicates.ts`) has no
+      // turn-based restriction at all (only "does this player exist" and
+      // "is the match already over"), the same way a real player can
+      // surrender on the opponent's turn. This client-side affordance gate
+      // existed to stop an obviously-doomed `PlayCard`/`Attack`/`EndTurn`
+      // from ever reaching the socket while it's not this seat's turn —
+      // it must not ALSO block the one command that's legal regardless of
+      // turn, or a stage 4b2 integration test proved exactly this: a
+      // seat conceding mid-opponent's-turn got silently refused
+      // client-side and the match never reached `MatchEnded` at all.
       if (
+        command.type !== "Concede" &&
         authoritativeView?.phase === "main" &&
         authoritativeView.activePlayerId !== authoritativeView.you
       ) {

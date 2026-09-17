@@ -1,0 +1,109 @@
+import type { LobbySeat, LobbyStateResponse } from "@gom/protocol";
+import { LobbyApiError, type LobbyApiErrorStatus } from "./lobbyApi";
+
+/**
+ * Pure helpers `app/play/online/page.tsx` derives its UI from, extracted
+ * from the page itself so they're testable without rendering (same
+ * pattern this repo already uses for `lib/targeting.ts` and
+ * `lib/identity/handleIdentityRequest.ts` — a Next.js page component
+ * can't easily be unit-rendered here, per this stage's Privy constraints,
+ * so the DECISIONS live in a plain module and the page is a thin
+ * consumer). Nothing here calls `fetch` or reads `Date.now()` — every
+ * function takes exactly the `LobbyStateResponse` (or error) it decides
+ * from.
+ */
+
+/** This caller's own seat, or `undefined` if the poll answered before the
+ * caller itself had joined (shouldn't normally happen once the page always
+ * joins before polling, but a defensive read rather than a non-null
+ * assertion). */
+export function mySeat(state: LobbyStateResponse): LobbySeat | undefined {
+  return state.seats.find((seat) => seat.you);
+}
+
+/** The other seat, or `undefined` before a second player has joined. */
+export function opponentSeat(state: LobbyStateResponse): LobbySeat | undefined {
+  return state.seats.find((seat) => !seat.you);
+}
+
+export type LobbyPhase =
+  /** Fewer than two seats occupied yet. */
+  | "waiting-for-opponent"
+  /** Both seats occupied, neither (or only the other seat) is ready. */
+  | "connected-not-ready"
+  /** This seat is ready; the other seat isn't yet. */
+  | "ready-waiting-for-opponent"
+  /** Both seats ready — `Lobby.ts` is about to (or just did) seed the
+   * match; `status` itself may still read `"ready"` for one more poll
+   * before flipping to `"started"`. */
+  | "both-ready"
+  /** `status === "started"` — `state.matchId` and (for the seat whose
+   * poll/ready call first observed this) `state.ticket` are populated. */
+  | "started";
+
+/**
+ * Classifies `state` into exactly one `LobbyPhase` the page's lobby screen
+ * renders around (which copy, whether Ready is enabled, when to stop
+ * polling and connect `useOnlineMatch`) — the only place this repo decides
+ * "what does this lobby snapshot mean for the UI right now".
+ */
+export function classifyLobbyPhase(state: LobbyStateResponse): LobbyPhase {
+  if (state.status === "started") return "started";
+  if (state.seats.length < 2) return "waiting-for-opponent";
+  const allReady = state.seats.every((seat) => seat.ready);
+  if (allReady) return "both-ready";
+  const me = mySeat(state);
+  if (me?.ready) return "ready-waiting-for-opponent";
+  return "connected-not-ready";
+}
+
+/** Whether the lobby is done polling and ready to hand off to
+ * `useOnlineMatch` — requires BOTH `status === "started"` AND this
+ * specific caller's own ticket (a poll answered right after the OTHER
+ * seat's `ready` call completes the pair can, for one instant, report
+ * `status: "started"` before this seat's own next poll has picked up its
+ * ticket — see `@gom/protocol`'s `LobbyStateResponse.ticket` doc comment). */
+export function isReadyToConnect(
+  state: LobbyStateResponse,
+): state is LobbyStateResponse & { matchId: string; ticket: string } {
+  return (
+    state.status === "started" &&
+    typeof state.matchId === "string" &&
+    typeof state.ticket === "string"
+  );
+}
+
+/**
+ * Honest, non-technical copy for every error `apps/match`'s lobby routes
+ * actually return (see `lib/lobbyApi.ts`'s `LobbyApiErrorStatus`) — never a
+ * raw server error string (per this stage's "no UI copy claiming a
+ * capability the code lacks" rule, applied in the other direction: no UI
+ * copy pretending a real failure didn't happen, either).
+ */
+export function lobbyErrorMessage(error: LobbyApiError): string {
+  switch (error.status as LobbyApiErrorStatus | number) {
+    case 401:
+      return "Your session expired. Reload and try again.";
+    case 404:
+      return "Room not found. Check the code and try again.";
+    case 409:
+      return "That room is already full.";
+    case 410:
+      return "This room has expired. Create a new one.";
+    case 422:
+      return "That deck was rejected by the server.";
+    case 429:
+      return "Too many attempts. Wait a moment and try again.";
+    default:
+      return "Something went wrong reaching that room.";
+  }
+}
+
+/** Type guard narrowing an unknown `catch` value to the `LobbyApiError`
+ * `lobbyErrorMessage` expects — every other error (a network failure, a
+ * thrown non-`LobbyApiError`) gets one last generic, still-honest message
+ * rather than crashing the page or a `.message` bearing raw error text. */
+export function describeLobbyFailure(error: unknown): string {
+  if (error instanceof LobbyApiError) return lobbyErrorMessage(error);
+  return "Could not reach the match server. Check your connection and try again.";
+}

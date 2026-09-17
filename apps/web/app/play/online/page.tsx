@@ -1,0 +1,408 @@
+"use client";
+
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import type { ContentRegistry } from "@gom/engine";
+import type { LobbyStateResponse, ReadyResponse } from "@gom/protocol";
+import { GameBoard } from "@/components/game-board";
+import { getStarterDeck } from "@/lib/decks";
+import { mintIdentityToken, type MintedIdentity } from "@/lib/identityClient";
+import { LobbyApiError, getLobby, joinLobby, readyLobby } from "@/lib/lobbyApi";
+import {
+  classifyLobbyPhase,
+  describeLobbyFailure,
+  isReadyToConnect,
+  mySeat,
+} from "@/lib/onlineLobby";
+import { useOnlineMatch } from "@/lib/useOnlineMatch";
+import { cn } from "@/lib/utils";
+
+/**
+ * Stage 4b2: the online lobby + match screen — `?room=<code>` auto-joins
+ * (both the creator, redirected here right after `POST /lobby`, and a
+ * joiner following a share link, go through the identical path below),
+ * polls `GET /lobby/:code` until both seats are ready and the match has
+ * started, then hands off to `useOnlineMatch` + the SAME `GameBoard`
+ * `app/page.tsx`'s local `Match` renders (see `lib/matchSession.ts`).
+ * Deck = a fresh starter-set sample for THIS seat (`lib/decks.ts`'s
+ * `getStarterDeck`) — real collections/deck-building are Phase 5, per the
+ * plan's Milestone B scope.
+ */
+
+const POLL_INTERVAL_MS = 1500;
+/** Re-mints well under the identity route's 300s TTL — see
+ * `app/api/lobby/identity/route.ts`'s doc comment — so a caller who sits
+ * in the lobby a while never has its token expire out from under a poll
+ * or the eventual `useOnlineMatch` connect. */
+const IDENTITY_REFRESH_MS = 4 * 60 * 1000;
+
+function randomSeed(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+type PageState =
+  | { kind: "loading" }
+  | { kind: "error"; message: string }
+  | { kind: "lobby"; lobby: LobbyStateResponse }
+  | { kind: "match"; matchId: string; ticket: string; identityToken: string };
+
+function LoadingScreen({ label }: { label: string }) {
+  return (
+    <main className="h-screen w-screen overflow-hidden bg-black flex items-center justify-center">
+      <div className="text-white text-2xl animate-pulse">{label}</div>
+    </main>
+  );
+}
+
+function readyResponseStarted(
+  response: ReadyResponse,
+): response is ReadyResponse & {
+  status: "started";
+  matchId: string;
+  ticket: string;
+} {
+  return (
+    response.status === "started" &&
+    typeof response.matchId === "string" &&
+    typeof response.ticket === "string"
+  );
+}
+
+function OnlineMatchContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const roomCode = (searchParams.get("room") ?? "").trim().toUpperCase();
+
+  const [state, setState] = useState<PageState>({ kind: "loading" });
+  const [readying, setReadying] = useState(false);
+
+  /** The most recently minted identity — refreshed on a timer and on
+   * every `useOnlineMatch` reconnect (via `getIdentityToken` below).
+   * `.current.token` is always the freshest value available; polling and
+   * the ready button read it directly rather than threading it through
+   * component state (nothing here needs a re-render just because the
+   * TOKEN rotated). */
+  const identityRef = useRef<MintedIdentity | null>(null);
+  const deckRef = useRef<{ registry: ContentRegistry; deck: string[] } | null>(
+    null,
+  );
+  const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const refreshTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const startedRef = useRef(false);
+
+  const getIdentityToken = useCallback(async (): Promise<string> => {
+    const identity = await mintIdentityToken();
+    identityRef.current = identity;
+    return identity.token;
+  }, []);
+
+  const stopPolling = useCallback(() => {
+    if (pollTimerRef.current) {
+      clearInterval(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+  }, []);
+
+  const applyLobby = useCallback(
+    (lobby: LobbyStateResponse) => {
+      if (isReadyToConnect(lobby)) {
+        stopPolling();
+        const identityToken = identityRef.current?.token;
+        if (identityToken) {
+          setState({
+            kind: "match",
+            matchId: lobby.matchId,
+            ticket: lobby.ticket,
+            identityToken,
+          });
+        }
+        return;
+      }
+      setState({ kind: "lobby", lobby });
+    },
+    [stopPolling],
+  );
+
+  useEffect(() => {
+    if (!roomCode) {
+      setState({ kind: "error", message: "No room code given." });
+      return;
+    }
+    if (startedRef.current) return;
+    startedRef.current = true;
+
+    let cancelled = false;
+
+    async function start() {
+      try {
+        const token = await getIdentityToken();
+        const seeded = getStarterDeck(randomSeed());
+        deckRef.current = seeded;
+        const lobby = await joinLobby(token, roomCode, seeded.deck);
+        if (cancelled) return;
+        applyLobby(lobby);
+
+        pollTimerRef.current = setInterval(async () => {
+          const current = identityRef.current;
+          if (!current) return;
+          try {
+            const polled = await getLobby(current.token, roomCode);
+            if (!cancelled) applyLobby(polled);
+          } catch (err) {
+            // A single failed poll tick (a transient network blip, one
+            // rate-limited request) doesn't tear down the lobby screen —
+            // a genuinely terminal failure (410 expired, 404 gone) shows
+            // up again on the very next tick and IS surfaced then.
+            if (
+              !cancelled &&
+              err instanceof LobbyApiError &&
+              err.status !== 429
+            ) {
+              stopPolling();
+              setState({ kind: "error", message: describeLobbyFailure(err) });
+            }
+          }
+        }, POLL_INTERVAL_MS);
+
+        refreshTimerRef.current = setInterval(() => {
+          void getIdentityToken();
+        }, IDENTITY_REFRESH_MS);
+      } catch (err) {
+        if (cancelled) return;
+        setState({ kind: "error", message: describeLobbyFailure(err) });
+      }
+    }
+    void start();
+
+    return () => {
+      cancelled = true;
+      stopPolling();
+      if (refreshTimerRef.current) {
+        clearInterval(refreshTimerRef.current);
+        refreshTimerRef.current = null;
+      }
+    };
+    // Mount-once for this room code, same reasoning as `useLocalMatch.ts`/
+    // `useOnlineMatch.ts`'s own mount-only effects: a caller who wants a
+    // different room navigates here with a new `?room=`, remounting this
+    // whole page (Next.js gives a fresh component instance per route
+    // change), rather than this effect reacting to `roomCode` changing in
+    // place.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function handleReady() {
+    const identity = identityRef.current;
+    if (!identity) return;
+    setReadying(true);
+    try {
+      const response = await readyLobby(identity.token, roomCode);
+      if (readyResponseStarted(response)) {
+        stopPolling();
+        setState({
+          kind: "match",
+          matchId: response.matchId,
+          ticket: response.ticket,
+          identityToken: identity.token,
+        });
+        return;
+      }
+      const lobby = await getLobby(identity.token, roomCode);
+      applyLobby(lobby);
+    } catch (err) {
+      setState({ kind: "error", message: describeLobbyFailure(err) });
+    } finally {
+      setReadying(false);
+    }
+  }
+
+  const handleLeave = useCallback(() => {
+    stopPolling();
+    router.push("/");
+  }, [router, stopPolling]);
+
+  if (state.kind === "match") {
+    const registry = deckRef.current?.registry;
+    if (!registry) {
+      // Structurally unreachable — `deckRef.current` is set in the same
+      // `start()` call that eventually produces a "match" state — but
+      // typed defensively rather than a non-null assertion.
+      return <LoadingScreen label="Loading game..." />;
+    }
+    return (
+      <OnlineMatch
+        matchId={state.matchId}
+        ticket={state.ticket}
+        identityToken={state.identityToken}
+        registry={registry}
+        getIdentityToken={getIdentityToken}
+        onExit={handleLeave}
+      />
+    );
+  }
+
+  if (state.kind === "loading") {
+    return <LoadingScreen label="Joining room..." />;
+  }
+
+  if (state.kind === "error") {
+    return (
+      <main className="min-h-screen w-full bg-gradient-to-b from-slate-950 via-red-950/20 to-slate-950 flex flex-col items-center justify-center gap-6 p-8">
+        <p
+          className="text-red-300 text-lg text-center"
+          data-testid="lobby-error"
+        >
+          {state.message}
+        </p>
+        <button
+          data-testid="leave-lobby-button"
+          onClick={handleLeave}
+          className="px-6 py-3 rounded-xl font-bold uppercase tracking-wider border-2 shadow-xl bg-gradient-to-b from-stone-600 to-stone-800 border-stone-500 text-stone-200 hover:scale-105 active:scale-95"
+        >
+          Back to lobby list
+        </button>
+      </main>
+    );
+  }
+
+  // state.kind === "lobby"
+  const { lobby } = state;
+  const phase = classifyLobbyPhase(lobby);
+  const me = mySeat(lobby);
+  const shareUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/play/online?room=${roomCode}`
+      : `/play/online?room=${roomCode}`;
+
+  return (
+    <main
+      className="min-h-screen w-full bg-gradient-to-b from-slate-950 via-emerald-950/40 to-slate-950 flex flex-col items-center justify-center gap-6 p-8"
+      data-testid="online-lobby"
+    >
+      <div className="text-center">
+        <h1 className="text-3xl font-bold text-amber-200 mb-1">
+          Room <span data-testid="room-code-display">{roomCode}</span>
+        </h1>
+        <p className="text-amber-100/60 text-sm">
+          Share the link to invite an opponent.
+        </p>
+      </div>
+
+      <div className="flex items-center gap-2 w-full max-w-md">
+        <input
+          readOnly
+          data-testid="share-link-input"
+          value={shareUrl}
+          onFocus={(e) => e.currentTarget.select()}
+          className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-stone-900 border-2 border-stone-600 text-stone-200 text-sm"
+        />
+        <button
+          data-testid="copy-share-link-button"
+          onClick={() => {
+            void navigator.clipboard?.writeText(shareUrl);
+          }}
+          className="px-4 py-2 rounded-lg font-bold text-sm uppercase tracking-wider border-2 shadow-xl bg-gradient-to-b from-stone-600 to-stone-800 border-stone-500 text-stone-200 hover:scale-105 active:scale-95"
+        >
+          Copy
+        </button>
+      </div>
+
+      <div className="flex gap-4" data-testid="lobby-seats">
+        {lobby.seats.map((seat) => (
+          <div
+            key={seat.seat}
+            data-testid="lobby-seat"
+            data-seat={seat.seat}
+            data-you={seat.you}
+            data-ready={seat.ready}
+            className={cn(
+              "px-4 py-3 rounded-xl border-2 text-center min-w-[120px]",
+              seat.ready
+                ? "border-green-500 bg-green-950/40 text-green-200"
+                : "border-stone-600 bg-stone-900/60 text-stone-300",
+            )}
+          >
+            <div className="font-bold uppercase tracking-wide text-xs">
+              {seat.seat}
+              {seat.you ? " (you)" : ""}
+            </div>
+            <div className="text-sm mt-1">
+              {seat.ready ? "Ready" : "Not ready"}
+            </div>
+          </div>
+        ))}
+        {lobby.seats.length < 2 && (
+          <div
+            data-testid="lobby-seat-empty"
+            className="px-4 py-3 rounded-xl border-2 border-dashed border-stone-700 text-center min-w-[120px] text-stone-500 text-sm"
+          >
+            Waiting for opponent...
+          </div>
+        )}
+      </div>
+
+      <button
+        data-testid="ready-button"
+        onClick={handleReady}
+        disabled={
+          readying || Boolean(me?.ready) || phase === "waiting-for-opponent"
+        }
+        className={cn(
+          "px-8 py-3 rounded-xl font-bold text-lg uppercase tracking-wider border-2 shadow-xl transition-all",
+          readying || me?.ready || phase === "waiting-for-opponent"
+            ? "bg-stone-700 border-stone-600 text-stone-400 cursor-not-allowed"
+            : "bg-gradient-to-b from-green-500 to-green-700 border-green-400 text-white hover:scale-105 active:scale-95",
+        )}
+      >
+        {me?.ready ? "Waiting for opponent..." : "Ready"}
+      </button>
+
+      <button
+        data-testid="leave-lobby-button"
+        onClick={handleLeave}
+        className="text-amber-200/60 text-sm underline hover:text-amber-200"
+      >
+        Leave
+      </button>
+    </main>
+  );
+}
+
+function OnlineMatch({
+  matchId,
+  ticket,
+  identityToken,
+  registry,
+  getIdentityToken,
+  onExit,
+}: {
+  matchId: string;
+  ticket: string;
+  identityToken: string;
+  registry: ContentRegistry;
+  getIdentityToken: () => Promise<string>;
+  onExit: () => void;
+}) {
+  const session = useOnlineMatch({
+    matchId,
+    identityToken,
+    ticket,
+    getIdentityToken,
+  });
+
+  return (
+    <main className="h-screen w-screen overflow-hidden">
+      <GameBoard session={session} registry={registry} onExit={onExit} />
+    </main>
+  );
+}
+
+export default function OnlinePlayPage() {
+  return (
+    <Suspense fallback={<LoadingScreen label="Loading..." />}>
+      <OnlineMatchContent />
+    </Suspense>
+  );
+}

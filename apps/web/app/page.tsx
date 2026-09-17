@@ -1,6 +1,7 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { usePrivy } from "@privy-io/react-auth";
 import type { Difficulty } from "@gom/ai";
 import type { ContentRegistry } from "@gom/engine";
@@ -17,6 +18,9 @@ import { useVibeMarketCards } from "@/hooks/useVibeMarketCards";
 import { getStarterDeck, buildLegacyDeck } from "@/lib/decks";
 import { getBuiltDeck } from "@/lib/deckStore";
 import { useLocalMatch } from "@/lib/useLocalMatch";
+import { isPvpDevEnabled } from "@/lib/matchServerConfig";
+import { createLobby } from "@/lib/lobbyApi";
+import { mintIdentityToken } from "@/lib/identityClient";
 import { cn } from "@/lib/utils";
 
 interface MatchConfig {
@@ -64,6 +68,97 @@ function DifficultySelector({
           </button>
         ))}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Stage 4b2: the Milestone B dev-flagged entry into PVP-online play — only
+ * ever rendered when `isPvpDevEnabled()` (see that function's doc comment
+ * on why this is `NEXT_PUBLIC_PVP_DEV === "true"` exactly, not merely
+ * truthy). Two independent actions, per the plan's client contract:
+ * "Create room" mints a dev guest identity, creates a room on
+ * `@gom/match`'s Worker, and navigates straight into `/play/online?room=`
+ * for it (that page's own lobby screen is where the room code/share link
+ * actually get shown and copied — see its doc comment); "Join room" just
+ * navigates there with a caller-typed code. Neither talks to the Worker's
+ * `/lobby/:code/join` here — auto-join is `/play/online`'s job so both the
+ * creator and a joiner go through the identical code path.
+ */
+function PvpDevSection() {
+  const router = useRouter();
+  const [joinCode, setJoinCode] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleCreateRoom() {
+    setCreating(true);
+    setError(null);
+    try {
+      const identity = await mintIdentityToken();
+      const { roomCode } = await createLobby(identity.token);
+      router.push(`/play/online?room=${roomCode}`);
+    } catch {
+      setError("Could not create a room. Is the match server running?");
+      setCreating(false);
+    }
+  }
+
+  function handleJoinRoom(e: FormEvent) {
+    e.preventDefault();
+    const code = joinCode.trim().toUpperCase();
+    if (code.length === 0) return;
+    router.push(`/play/online?room=${code}`);
+  }
+
+  return (
+    <div
+      className="flex flex-col gap-3 w-full max-w-sm border-t border-amber-800/30 pt-6 mt-2"
+      data-testid="pvp-dev-section"
+    >
+      <span className="text-amber-200/50 text-xs uppercase tracking-wide font-bold text-center">
+        Play online (dev)
+      </span>
+      <button
+        data-testid="create-room-button"
+        onClick={handleCreateRoom}
+        disabled={creating}
+        className={cn(
+          "px-6 py-3 rounded-xl font-bold text-sm uppercase tracking-wider border-2 shadow-xl transition-all",
+          creating
+            ? "bg-stone-700 border-stone-600 text-stone-400 cursor-not-allowed"
+            : "bg-gradient-to-b from-sky-500 to-sky-700 border-sky-400 text-white hover:scale-105 active:scale-95",
+        )}
+      >
+        {creating ? "Creating room..." : "Create room"}
+      </button>
+
+      <form onSubmit={handleJoinRoom} className="flex gap-2">
+        <input
+          data-testid="join-room-code-input"
+          value={joinCode}
+          onChange={(e) => setJoinCode(e.target.value)}
+          placeholder="ROOM CODE"
+          maxLength={6}
+          className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-stone-900 border-2 border-stone-600 text-white uppercase tracking-widest text-sm placeholder:text-stone-500 placeholder:tracking-normal"
+        />
+        <button
+          type="submit"
+          data-testid="join-room-button"
+          className="px-4 py-2 rounded-lg font-bold text-sm uppercase tracking-wider border-2 shadow-xl bg-gradient-to-b from-stone-600 to-stone-800 border-stone-500 text-stone-200 hover:scale-105 active:scale-95"
+        >
+          Join
+        </button>
+      </form>
+
+      {error && (
+        <p
+          className="text-red-400 text-sm text-center"
+          data-testid="pvp-dev-error"
+        >
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -211,6 +306,8 @@ function PreMatchScreen({
           </p>
         )}
       </div>
+
+      {isPvpDevEnabled() && <PvpDevSection />}
 
       <ArcadeWalletButton />
     </main>

@@ -145,6 +145,34 @@ describe("useOnlineMatch", () => {
     expect(fake.submit).not.toHaveBeenCalled();
   });
 
+  it("submit() does NOT gate Concede on whose turn it is (checkConcede has no such rule)", () => {
+    // Regression test: `@gom/engine`'s `checkConcede` only refuses an
+    // unknown player or an already-over match — never "it isn't your
+    // turn" — so this client-side affordance gate must let a `Concede`
+    // through on the opponent's turn exactly like the real engine would.
+    // Discovered via `e2e/online-match.spec.ts`'s two-player suite: a
+    // seat conceding mid-opponent's-turn was silently refused here before
+    // this fix, and the match never reached `MatchEnded`.
+    const fake = installFakeClient();
+    const { result } = renderOnlineMatch();
+
+    act(() => {
+      fake.options.onStatus?.("open");
+      fake.options.onView?.(makeView({ activePlayerId: "p2" }) as never, {
+        serverSeq: 0,
+        deadlineAt: null,
+      });
+    });
+
+    const outcome = result.current.submit({ type: "Concede", playerId: "p1" });
+
+    expect(outcome).toEqual({ ok: true });
+    expect(fake.submit).toHaveBeenCalledWith({
+      type: "Concede",
+      playerId: "p1",
+    });
+  });
+
   it("submit() is gated with DISCONNECTED when the connection status isn't open", () => {
     const fake = installFakeClient();
     const { result } = renderOnlineMatch();
