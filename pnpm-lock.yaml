@@ -29,6 +29,15 @@ importers:
 
   apps/web:
     dependencies:
+      '@gom/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
+      '@gom/content':
+        specifier: workspace:*
+        version: link:../../packages/content
+      '@gom/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
       '@hookform/resolvers':
         specifier: ^3.10.0
         version: 3.10.0(react-hook-form@7.88.0(react@19.2.0))
