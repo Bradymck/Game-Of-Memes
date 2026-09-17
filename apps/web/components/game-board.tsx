@@ -1,126 +1,294 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
-import { useGame } from "@/lib/game-context";
+import { useEffect, useState } from "react";
 import { usePrivy } from "@privy-io/react-auth";
+import type {
+  Command,
+  ContentRegistry,
+  PlayerId,
+  TargetRef,
+} from "@gom/engine";
+import type { Difficulty } from "@gom/ai";
 import { HeroPortrait } from "@/components/hero-portrait";
 import { MinionPortrait } from "@/components/minion-portrait";
 import { DraggableHand } from "@/components/draggable-hand";
+import { MulliganScreen } from "@/components/mulligan-screen";
 import { GameOverScreen } from "@/components/game-over-screen";
 import { ArcadeWalletButton } from "@/components/arcade-wallet-button";
 import MemeBackground from "@/components/meme-background";
 import { cn } from "@/lib/utils";
+import { HUMAN_PLAYER_ID } from "@/lib/localMatch";
+import { useLocalMatch } from "@/lib/useLocalMatch";
+import {
+  isLegalTarget as checkIsLegalTarget,
+  type TargetingState,
+} from "@/lib/targeting";
+import {
+  toArtifactViewModel,
+  toGraveyardViewModel,
+  toHandCardViewModel,
+  toMinionViewModel,
+} from "@/lib/viewModels";
 
-export function GameBoard() {
+export interface GameBoardProps {
+  playerDeck: string[];
+  aiDeck: string[];
+  registry: ContentRegistry;
+  difficulty: Difficulty;
+  onDifficultyChange: (difficulty: Difficulty) => void;
+  onExit: () => void;
+}
+
+const DIFFICULTIES: Difficulty[] = ["easy", "normal", "hard"];
+
+export function GameBoard({
+  playerDeck,
+  aiDeck,
+  registry,
+  difficulty,
+  onDifficultyChange,
+  onExit,
+}: GameBoardProps) {
   const { user } = usePrivy();
 
-  // Generate random deck positions only on client to avoid hydration mismatch
+  const { ready, view, animation, submit, restart } = useLocalMatch({
+    playerDeck,
+    aiDeck,
+    registry,
+    difficulty,
+  });
+
+  const [targeting, setTargeting] = useState<TargetingState>(null);
+  const [matchStartTime, setMatchStartTime] = useState(() => Date.now());
+
+  // Random deck-back stack positions — client-only to avoid a hydration
+  // mismatch (identical pattern to the pre-engine board).
   const [deckPositions, setDeckPositions] = useState(() =>
-    Array.from({ length: 12 }, () => ({ rotation: 0, x: 0, y: 0 })),
+    Array.from({ length: 10 }, () => ({ rotation: 0, x: 0, y: 0 })),
   );
   useEffect(() => {
     setDeckPositions(
-      Array.from({ length: 12 }, () => ({
+      Array.from({ length: 10 }, () => ({
         rotation: (Math.random() - 0.5) * 8,
         x: (Math.random() - 0.5) * 4,
         y: (Math.random() - 0.5) * 4,
       })),
     );
   }, []);
-  const {
-    playerHand,
-    playerField,
-    playerDeck,
-    playerGraveyard,
-    opponentHand,
-    opponentField,
-    opponentDeck,
-    opponentGraveyard,
-    playerMana,
-    maxPlayerMana,
-    opponentMana,
-    maxOpponentMana,
-    playerHealth,
-    opponentHealth,
-    selectedCard,
-    selectedAttacker,
-    isPlayerTurn,
-    turnNumber,
-    gameOver,
-    playerWon,
-    cardsPlayed,
-    damageDealt,
-    lastDamage,
-    dyingMinions,
-    difficulty,
-    matchStartTime,
-    selectCard,
-    selectAttacker,
-    attackTarget,
-    attackHero,
-    playCard,
-    endTurn,
-    resetGame,
-    setDifficulty,
-    playerPackImage,
-    aiPackImage,
-  } = useGame();
 
-  // Debug logging for lastDamage
+  // Cancel any pending targeting on Escape.
   useEffect(() => {
-    if (lastDamage) {
-      console.log("[GameBoard] lastDamage changed:", lastDamage);
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setTargeting(null);
     }
-  }, [lastDamage]);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  // Targeting is meaningless once the phase changes out from under it
+  // (turn passed, match ended, etc.)
+  useEffect(() => {
+    if (view?.phase !== "main") setTargeting(null);
+  }, [view?.phase]);
+
+  const isLegalTarget = (target: TargetRef): boolean =>
+    !!view && checkIsLegalTarget(view, targeting, target);
+
+  function submitCommand(command: Command) {
+    const result = submit(command);
+    if (!result.ok) {
+      // Legality is already gated by canPlay/canAttack/isLegalFromView
+      // before a click can ever reach here — a rejection means the
+      // underlying state moved (e.g. AI reaction) between render and
+      // click. Drop the pending targeting silently rather than surface a
+      // raw engine error code to the player.
+      console.warn("[GameBoard] command rejected:", result.error);
+    }
+    setTargeting(null);
+  }
+
+  function handleActivateHandCard(instanceId: string) {
+    if (!view) return;
+    const card = view.self.hand.find((c) => c.instanceId === instanceId);
+    if (!card || !card.canPlay) return;
+    if (!card.requiresTarget) {
+      submitCommand({
+        type: "PlayCard",
+        playerId: HUMAN_PLAYER_ID,
+        instanceId,
+      });
+      return;
+    }
+    setTargeting({ kind: "playCard", instanceId });
+  }
+
+  function handleMinionClick(minion: {
+    instanceId: string;
+    ownerId: string;
+    canAttack: boolean;
+  }) {
+    const targetRef: TargetRef = {
+      kind: "minion",
+      instanceId: minion.instanceId,
+    };
+    if (targeting) {
+      if (isLegalTarget(targetRef)) {
+        submitCommand(
+          targeting.kind === "playCard"
+            ? {
+                type: "PlayCard",
+                playerId: HUMAN_PLAYER_ID,
+                instanceId: targeting.instanceId,
+                target: targetRef,
+              }
+            : {
+                type: "Attack",
+                playerId: HUMAN_PLAYER_ID,
+                attackerInstanceId: targeting.attackerInstanceId,
+                target: targetRef,
+              },
+        );
+        return;
+      }
+      if (minion.ownerId === HUMAN_PLAYER_ID && minion.canAttack) {
+        setTargeting(
+          targeting.kind === "attack" &&
+            targeting.attackerInstanceId === minion.instanceId
+            ? null
+            : { kind: "attack", attackerInstanceId: minion.instanceId },
+        );
+      }
+      return;
+    }
+    if (minion.ownerId === HUMAN_PLAYER_ID && minion.canAttack) {
+      setTargeting({ kind: "attack", attackerInstanceId: minion.instanceId });
+    }
+  }
+
+  function handleHeroClick(playerId: PlayerId) {
+    if (!targeting) return;
+    const targetRef: TargetRef = { kind: "hero", playerId };
+    if (!isLegalTarget(targetRef)) return;
+    submitCommand(
+      targeting.kind === "playCard"
+        ? {
+            type: "PlayCard",
+            playerId: HUMAN_PLAYER_ID,
+            instanceId: targeting.instanceId,
+            target: targetRef,
+          }
+        : {
+            type: "Attack",
+            playerId: HUMAN_PLAYER_ID,
+            attackerInstanceId: targeting.attackerInstanceId,
+            target: targetRef,
+          },
+    );
+  }
+
+  function handleEndTurn() {
+    submitCommand({ type: "EndTurn", playerId: HUMAN_PLAYER_ID });
+  }
+
+  function handleConcede() {
+    submitCommand({ type: "Concede", playerId: HUMAN_PLAYER_ID });
+  }
+
+  function handleMulliganConfirm(keepInstanceIds: string[]) {
+    const result = submit({
+      type: "Mulligan",
+      playerId: HUMAN_PLAYER_ID,
+      keepInstanceIds,
+    });
+    if (!result.ok)
+      console.warn("[GameBoard] mulligan rejected:", result.error);
+  }
+
+  function handlePlayAgain() {
+    restart({ playerDeck, aiDeck, registry, difficulty });
+    setMatchStartTime(Date.now());
+  }
+
+  if (!ready || !view || !animation) {
+    return (
+      <main className="h-screen w-screen overflow-hidden bg-black flex items-center justify-center">
+        <div className="text-white text-2xl animate-pulse">Loading game...</div>
+      </main>
+    );
+  }
+
+  const damageFor = (key: string): number | null =>
+    animation.damageByKey.get(key) ?? null;
+
+  const handCards = view.self.hand.map((c) => toHandCardViewModel(c, registry));
+  const selfBoard = view.self.board.map((m) => toMinionViewModel(m, registry));
+  const opponentBoard = view.opponent.board.map((m) =>
+    toMinionViewModel(m, registry),
+  );
+  const selfArtifact = view.self.artifact
+    ? toArtifactViewModel(view.self.artifact, registry)
+    : null;
+  const opponentArtifact = view.opponent.artifact
+    ? toArtifactViewModel(view.opponent.artifact, registry)
+    : null;
+  const selfGraveTop =
+    view.self.graveyard.length > 0
+      ? toGraveyardViewModel(
+          view.self.graveyard[view.self.graveyard.length - 1]!,
+          registry,
+        )
+      : null;
+  const opponentGraveTop =
+    view.opponent.graveyard.length > 0
+      ? toGraveyardViewModel(
+          view.opponent.graveyard[view.opponent.graveyard.length - 1]!,
+          registry,
+        )
+      : null;
+
+  const isPlayerTurn =
+    view.phase === "main" && view.activePlayerId === HUMAN_PLAYER_ID;
 
   return (
     <div
       className="relative w-full h-screen overflow-hidden"
       data-testid="game-board"
+      onClick={() => setTargeting(null)}
     >
-      {/* Epic 3D Meme Background! */}
       <MemeBackground />
 
-      {/* INSET Game Board - Pulled in from edges, room for decorations! */}
       <div className="absolute inset-0 pt-8 pb-8 px-16 z-10">
-        {/* Game Table Surface */}
         <div className="relative h-full max-w-7xl mx-auto rounded-3xl border-4 border-amber-900/40 bg-gradient-to-b from-emerald-950/30 to-slate-900/50 shadow-2xl backdrop-blur-sm overflow-hidden">
-          {/* Content Grid */}
           <div className="relative h-full grid grid-rows-[1fr_auto_1fr] grid-cols-[140px_1fr_140px] gap-4 p-8 z-20">
-            {/* ========== TOP ROW: Opponent Area ========== */}
-
-            {/* Opponent Deck & Graveyard (Top Left) */}
+            {/* ===== TOP ROW: Opponent ===== */}
             <div className="row-start-1 col-start-1 flex flex-col items-center justify-start pt-4 gap-4">
-              {/* Opponent Deck */}
-              <div className="relative w-20 h-28">
+              <div
+                className="relative w-20 h-28"
+                data-testid="opponent-deck-count"
+                title={`${view.opponent.deckCount} cards`}
+              >
                 {deckPositions.map((pos, i) => (
                   <div
                     key={i}
-                    className="absolute w-20 h-28 rounded-lg overflow-hidden shadow-lg"
+                    className="absolute w-20 h-28 rounded-lg overflow-hidden shadow-lg bg-gradient-to-b from-purple-950 to-slate-900 border border-purple-700/50"
                     style={{
                       bottom: i * 1.5 + pos.y,
                       left: i * 0.5 + pos.x,
                       rotate: `${pos.rotation}deg`,
                       zIndex: 12 - i,
                     }}
-                  >
-                    <img
-                      src={aiPackImage || "/vibe.png"}
-                      alt="card back"
-                      className="w-full h-full object-cover scale-110"
-                    />
-                  </div>
+                  />
                 ))}
+                <div className="absolute -bottom-2 -right-2 bg-black/80 text-amber-200 text-[10px] font-bold rounded-full w-6 h-6 flex items-center justify-center border border-amber-700">
+                  {view.opponent.deckCount}
+                </div>
               </div>
-
-              {/* Opponent Graveyard */}
-              <div className="w-20 h-28 rounded-lg border border-dashed border-purple-500/30 bg-purple-950/10 flex items-center justify-center shadow-lg">
-                {opponentGraveyard.length > 0 &&
-                opponentGraveyard[opponentGraveyard.length - 1].image ? (
+              <div className="w-20 h-28 rounded-lg border border-dashed border-purple-500/30 bg-purple-950/10 flex items-center justify-center shadow-lg overflow-hidden">
+                {opponentGraveTop ? (
                   <img
-                    src={opponentGraveyard[opponentGraveyard.length - 1].image}
-                    alt="top graveyard card"
-                    className="w-full h-full object-cover rounded-lg opacity-60"
+                    src={opponentGraveTop.image}
+                    alt={opponentGraveTop.name}
+                    className="w-full h-full object-cover opacity-60"
                   />
                 ) : (
                   <span className="text-purple-400/30 text-3xl">💀</span>
@@ -128,146 +296,147 @@ export function GameBoard() {
               </div>
             </div>
 
-            {/* Opponent Center (Hero + Minions) */}
-            <div className="row-start-1 col-start-2 flex flex-col items-center justify-start gap-6 pt-4">
-              {/* Opponent Hero */}
+            <div
+              className="row-start-1 col-start-2 flex flex-col items-center justify-start gap-4 pt-4"
+              onClick={(e) => e.stopPropagation()}
+            >
               <div data-testid="opponent-health">
                 <HeroPortrait
-                  health={opponentHealth}
-                  mana={opponentMana}
-                  maxMana={maxOpponentMana}
+                  health={view.opponent.heroHealth}
+                  armor={view.opponent.heroArmor}
                   isPlayer={false}
-                  isTargetable={!!selectedAttacker}
-                  onClick={() => selectedAttacker && attackHero()}
-                  damageTaken={
-                    lastDamage?.targetId === null ? lastDamage.amount : null
+                  isTargetable={
+                    targeting !== null &&
+                    isLegalTarget({ kind: "hero", playerId: view.opponent.id })
                   }
+                  onClick={() => handleHeroClick(view.opponent.id)}
+                  damageTaken={damageFor(`hero:${view.opponent.id}`)}
                 />
               </div>
 
-              {/* Opponent Minions */}
+              {opponentArtifact && (
+                <div
+                  className="px-2 py-1 rounded bg-slate-800/80 border border-slate-500/50 text-[10px] text-slate-200 flex items-center gap-1"
+                  data-testid="opponent-artifact"
+                >
+                  <span className="font-bold">{opponentArtifact.name}</span>
+                  {opponentArtifact.durabilityRemaining !== null && (
+                    <span className="text-slate-400">
+                      ({opponentArtifact.durabilityRemaining})
+                    </span>
+                  )}
+                </div>
+              )}
+
               <div
                 className="flex items-center justify-center gap-3 min-h-[120px]"
                 data-testid="opponent-field"
               >
-                {opponentField.length === 0 ? (
+                {opponentBoard.length === 0 ? (
                   <div className="text-amber-100/30 text-sm italic">
                     No minions
                   </div>
                 ) : (
-                  opponentField.map((card) => (
+                  opponentBoard.map((minion) => (
                     <MinionPortrait
-                      key={card.id}
-                      card={card}
-                      isTargetable={!!selectedAttacker}
-                      onClick={() => selectedAttacker && attackTarget(card.id)}
-                      damageTaken={
-                        lastDamage?.targetId === card.id
-                          ? lastDamage.amount
-                          : null
+                      key={minion.instanceId}
+                      minion={minion}
+                      isLegalTarget={
+                        targeting !== null &&
+                        isLegalTarget({
+                          kind: "minion",
+                          instanceId: minion.instanceId,
+                        })
                       }
-                      isDying={dyingMinions.includes(card.id)}
+                      isTargetingActive={targeting !== null}
+                      onClick={() => handleMinionClick(minion)}
+                      damageTaken={damageFor(minion.instanceId)}
+                      isAttacking={animation.attackingInstanceIds.has(
+                        minion.instanceId,
+                      )}
+                      isDying={animation.dyingInstanceIds.has(
+                        minion.instanceId,
+                      )}
+                      isEntering={animation.enteringInstanceIds.has(
+                        minion.instanceId,
+                      )}
                     />
                   ))
                 )}
               </div>
             </div>
 
-            {/* Opponent Hand (Top Right) - MIRRORED TO LEFT! */}
             <div className="row-start-1 col-start-3 flex items-start justify-center pt-8">
-              <div className="relative h-32 w-24">
-                {[...Array(opponentHand.length)].map((_, i) => {
-                  // Fan out to the LEFT (mirror of player hand)
-                  const mid = (opponentHand.length - 1) / 2;
-                  const rotation = (mid - i) * 12; // Reversed fan
+              <div className="relative h-32 w-24" data-testid="opponent-hand">
+                {Array.from({ length: view.opponent.handCount }, (_, i) => {
+                  const mid = (view.opponent.handCount - 1) / 2;
+                  const rotation = (mid - i) * 12;
                   const xOffset = (mid - i) * -8;
                   return (
                     <div
                       key={i}
-                      className="absolute w-20 h-28 rounded-lg overflow-hidden shadow-lg"
+                      className="absolute w-20 h-28 rounded-lg overflow-hidden shadow-lg bg-gradient-to-b from-purple-950 to-slate-900 border border-purple-700/50"
                       style={{
                         transform: `translateX(${xOffset}px) rotate(${rotation}deg)`,
                         transformOrigin: "bottom center",
                         zIndex: 4 - i,
                         top: i * 3,
                       }}
-                    >
-                      <img
-                        src={aiPackImage || "/vibe.png"}
-                        alt="opponent card"
-                        className="w-full h-full object-cover scale-125"
-                      />
-                    </div>
+                    />
                   );
                 })}
               </div>
             </div>
 
-            {/* ========== MIDDLE ROW: Battle Line ========== */}
-
-            <div className="row-start-2 col-span-3 h-16 flex items-center justify-center relative">
-              {/* Epic battle line */}
+            {/* ===== MIDDLE ROW ===== */}
+            <div
+              className="row-start-2 col-span-3 h-16 flex items-center justify-center relative"
+              onClick={(e) => e.stopPropagation()}
+            >
               <div className="absolute inset-x-12 h-1 bg-gradient-to-r from-transparent via-amber-500/60 to-transparent shadow-lg shadow-amber-500/30" />
-
-              {/* Center gem */}
               <div className="relative z-10 w-14 h-14 rounded-full bg-gradient-to-b from-amber-500 to-amber-800 border-3 border-amber-300 flex items-center justify-center shadow-xl">
                 <span className="text-white text-2xl drop-shadow-lg">⚔️</span>
               </div>
 
-              {/* Difficulty Selector (Left Side) */}
               <div className="absolute left-8 flex flex-col items-start gap-1">
                 <span className="text-amber-200/60 text-xs uppercase tracking-wide font-bold">
-                  AI Difficulty
+                  AI Difficulty (applies next match)
                 </span>
-                <div className="flex gap-2" data-testid="difficulty-selector">
-                  <button
-                    onClick={() => setDifficulty("easy")}
-                    className={cn(
-                      "px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all",
-                      "border-2 shadow-lg",
-                      difficulty === "easy"
-                        ? "bg-gradient-to-b from-blue-500 to-blue-700 border-blue-400 text-white scale-105"
-                        : "bg-gradient-to-b from-stone-600 to-stone-800 border-stone-500 text-stone-300 hover:scale-105 active:scale-95",
-                    )}
-                  >
-                    Easy
-                  </button>
-                  <button
-                    onClick={() => setDifficulty("normal")}
-                    className={cn(
-                      "px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all",
-                      "border-2 shadow-lg",
-                      difficulty === "normal"
-                        ? "bg-gradient-to-b from-yellow-500 to-yellow-700 border-yellow-400 text-white scale-105"
-                        : "bg-gradient-to-b from-stone-600 to-stone-800 border-stone-500 text-stone-300 hover:scale-105 active:scale-95",
-                    )}
-                  >
-                    Normal
-                  </button>
-                  <button
-                    onClick={() => setDifficulty("hard")}
-                    className={cn(
-                      "px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all",
-                      "border-2 shadow-lg",
-                      difficulty === "hard"
-                        ? "bg-gradient-to-b from-red-500 to-red-700 border-red-400 text-white scale-105"
-                        : "bg-gradient-to-b from-stone-600 to-stone-800 border-stone-500 text-stone-300 hover:scale-105 active:scale-95",
-                    )}
-                  >
-                    Hard
-                  </button>
+                <div
+                  className="flex gap-2"
+                  data-testid="in-match-difficulty-selector"
+                >
+                  {DIFFICULTIES.map((d) => (
+                    <button
+                      key={d}
+                      onClick={() => onDifficultyChange(d)}
+                      className={cn(
+                        "px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all border-2 shadow-lg",
+                        difficulty === d
+                          ? "bg-gradient-to-b from-yellow-500 to-yellow-700 border-yellow-400 text-white scale-105"
+                          : "bg-gradient-to-b from-stone-600 to-stone-800 border-stone-500 text-stone-300 hover:scale-105 active:scale-95",
+                      )}
+                    >
+                      {d}
+                    </button>
+                  ))}
                 </div>
               </div>
 
-              {/* End Turn Button */}
-              <div className="absolute right-8">
+              <div className="absolute right-8 flex items-center gap-2">
+                <button
+                  data-testid="concede-button"
+                  onClick={handleConcede}
+                  className="px-4 py-3 rounded-xl font-bold text-xs uppercase tracking-wider border-2 shadow-xl bg-gradient-to-b from-red-800 to-red-950 border-red-600 text-red-200 hover:scale-105 active:scale-95"
+                >
+                  Concede
+                </button>
                 <button
                   data-testid="end-turn-button"
-                  onClick={endTurn}
+                  onClick={handleEndTurn}
                   disabled={!isPlayerTurn}
                   className={cn(
-                    "px-6 py-3 rounded-xl font-bold text-sm uppercase tracking-wider transition-all",
-                    "border-3 shadow-xl",
+                    "px-6 py-3 rounded-xl font-bold text-sm uppercase tracking-wider transition-all border-3 shadow-xl",
                     isPlayerTurn
                       ? "bg-gradient-to-b from-green-500 to-green-700 border-green-400 text-white hover:from-green-400 hover:to-green-600 hover:scale-105 active:scale-95"
                       : "bg-gradient-to-b from-stone-700 to-stone-900 border-stone-600 text-stone-500 cursor-not-allowed",
@@ -278,181 +447,205 @@ export function GameBoard() {
               </div>
             </div>
 
-            {/* ========== BOTTOM ROW: Player Area ========== */}
-
-            {/* Player Deck & Graveyard (Bottom Left) */}
+            {/* ===== BOTTOM ROW: Player ===== */}
             <div className="row-start-3 col-start-1 flex flex-col items-center justify-end pb-4 gap-4">
-              {/* Player Graveyard */}
-              <div className="w-20 h-28 rounded-lg border border-dashed border-purple-500/30 bg-purple-950/10 flex items-center justify-center shadow-lg">
-                {playerGraveyard.length > 0 &&
-                playerGraveyard[playerGraveyard.length - 1].image ? (
+              <div className="w-20 h-28 rounded-lg border border-dashed border-purple-500/30 bg-purple-950/10 flex items-center justify-center shadow-lg overflow-hidden">
+                {selfGraveTop ? (
                   <img
-                    src={playerGraveyard[playerGraveyard.length - 1].image}
-                    alt="top graveyard card"
-                    className="w-full h-full object-cover rounded-lg opacity-60"
+                    src={selfGraveTop.image}
+                    alt={selfGraveTop.name}
+                    className="w-full h-full object-cover opacity-60"
                   />
                 ) : (
                   <span className="text-purple-400/30 text-3xl">💀</span>
                 )}
               </div>
-
-              {/* Player Deck */}
-              <div className="relative w-20 h-28">
+              <div
+                className="relative w-20 h-28"
+                data-testid="player-deck-count"
+                title={`${view.self.deckCount} cards`}
+              >
                 {deckPositions.map((pos, i) => (
                   <div
                     key={i}
-                    className="absolute w-20 h-28 rounded-lg overflow-hidden shadow-lg"
+                    className="absolute w-20 h-28 rounded-lg overflow-hidden shadow-lg bg-gradient-to-b from-amber-950 to-slate-900 border border-amber-700/50"
                     style={{
                       bottom: i * 1.5 + pos.y,
                       left: i * 0.5 + pos.x,
                       rotate: `${pos.rotation}deg`,
                       zIndex: 12 - i,
                     }}
-                  >
-                    <img
-                      src={playerPackImage || "/vibe.png"}
-                      alt="card back"
-                      className="w-full h-full object-cover scale-125"
-                    />
-                  </div>
+                  />
                 ))}
+                <div className="absolute -bottom-2 -right-2 bg-black/80 text-amber-200 text-[10px] font-bold rounded-full w-6 h-6 flex items-center justify-center border border-amber-700">
+                  {view.self.deckCount}
+                </div>
               </div>
             </div>
 
-            {/* Player Center (Minions + Hero) */}
-            <div className="row-start-3 col-start-2 flex flex-col items-center justify-end gap-6 pb-4">
-              {/* Player Minions - FULL WIDTH DROP ZONE */}
+            <div
+              className="row-start-3 col-start-2 flex flex-col items-center justify-end gap-4 pb-4"
+              onClick={(e) => e.stopPropagation()}
+            >
               <div
-                className="flex items-center justify-center gap-3 min-h-[120px] w-full px-4 py-6 rounded-xl transition-all border-2 border-dashed border-transparent"
+                className={cn(
+                  "flex items-center justify-center gap-3 min-h-[120px] w-full px-4 py-6 rounded-xl transition-all border-2 border-dashed",
+                  targeting?.kind === "playCard"
+                    ? "border-amber-400/60"
+                    : "border-transparent",
+                )}
                 data-play-field="true"
                 data-testid="player-field"
               >
-                {playerField.length === 0 ? (
+                {selfBoard.length === 0 ? (
                   <div className="text-amber-100/30 text-sm italic">
-                    {selectedCard ? "Drop here to play" : "No minions"}
+                    No minions
                   </div>
-                ) : playerField.length >= 7 ? (
-                  <>
-                    {playerField.map((card) => (
-                      <MinionPortrait
-                        key={card.id}
-                        card={card}
-                        isSelected={selectedAttacker === card.id}
-                        canAttack={card.canAttack && isPlayerTurn}
-                        onClick={() => {
-                          if (card.canAttack && isPlayerTurn) {
-                            selectAttacker(
-                              selectedAttacker === card.id ? null : card.id,
-                            );
-                          }
-                        }}
-                        onDragAttack={(targetId) => {
-                          if (card.canAttack && isPlayerTurn) {
-                            selectAttacker(card.id);
-                            if (targetId) {
-                              attackTarget(targetId);
-                            } else {
-                              attackHero();
-                            }
-                          }
-                        }}
-                        isDying={dyingMinions.includes(card.id)}
-                      />
-                    ))}
-                    <div className="absolute -top-6 text-red-400/70 text-xs font-bold">
-                      Board Full! (7/7)
-                    </div>
-                  </>
                 ) : (
-                  playerField.map((card) => (
+                  selfBoard.map((minion) => (
                     <MinionPortrait
-                      key={card.id}
-                      card={card}
-                      isSelected={selectedAttacker === card.id}
-                      canAttack={card.canAttack && isPlayerTurn}
-                      onClick={() => {
-                        if (card.canAttack && isPlayerTurn) {
-                          selectAttacker(
-                            selectedAttacker === card.id ? null : card.id,
-                          );
-                        }
-                      }}
-                      onDragAttack={(targetId) => {
-                        if (card.canAttack && isPlayerTurn) {
-                          selectAttacker(card.id);
-                          if (targetId) {
-                            attackTarget(targetId);
-                          } else {
-                            attackHero(); // Dragged to empty space = attack hero
-                          }
-                        }
-                      }}
-                      isDying={dyingMinions.includes(card.id)}
+                      key={minion.instanceId}
+                      minion={minion}
+                      isSelectedAttacker={
+                        targeting?.kind === "attack" &&
+                        targeting.attackerInstanceId === minion.instanceId
+                      }
+                      isLegalTarget={
+                        targeting !== null &&
+                        isLegalTarget({
+                          kind: "minion",
+                          instanceId: minion.instanceId,
+                        })
+                      }
+                      isTargetingActive={targeting !== null}
+                      onClick={() => handleMinionClick(minion)}
+                      damageTaken={damageFor(minion.instanceId)}
+                      isAttacking={animation.attackingInstanceIds.has(
+                        minion.instanceId,
+                      )}
+                      isDying={animation.dyingInstanceIds.has(
+                        minion.instanceId,
+                      )}
+                      isEntering={animation.enteringInstanceIds.has(
+                        minion.instanceId,
+                      )}
                     />
                   ))
                 )}
               </div>
 
-              {/* Player Hero */}
+              {selfArtifact && (
+                <div
+                  className="px-2 py-1 rounded bg-slate-800/80 border border-slate-500/50 text-[10px] text-slate-200 flex items-center gap-1"
+                  data-testid="player-artifact"
+                >
+                  <span className="font-bold">{selfArtifact.name}</span>
+                  {selfArtifact.durabilityRemaining !== null && (
+                    <span className="text-slate-400">
+                      ({selfArtifact.durabilityRemaining})
+                    </span>
+                  )}
+                </div>
+              )}
+
               <div data-testid="player-health">
                 <div data-testid="player-mana">
                   <HeroPortrait
-                    health={playerHealth}
-                    mana={playerMana}
-                    maxMana={maxPlayerMana}
+                    health={view.self.heroHealth}
+                    armor={view.self.heroArmor}
+                    mana={view.self.mana}
+                    maxMana={view.self.maxMana}
                     isPlayer
+                    isTargetable={
+                      targeting !== null &&
+                      isLegalTarget({ kind: "hero", playerId: view.you })
+                    }
+                    onClick={() => handleHeroClick(view.you)}
                     image={
                       user?.wallet?.address
                         ? `https://metadata.ens.domains/mainnet/avatar/${user.wallet.address.toLowerCase()}`
                         : undefined
                     }
+                    damageTaken={damageFor(`hero:${view.you}`)}
                   />
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Player Hand Zone - OUTSIDE GRID, Bottom Right Corner */}
           <div
             className="absolute bottom-12 right-2 w-96 h-28 z-[100]"
             data-testid="player-hand"
+            onClick={(e) => e.stopPropagation()}
           >
             <DraggableHand
-              cards={playerHand}
-              playerMana={playerMana}
-              isPlayerTurn={isPlayerTurn}
-              onPlayCard={playCard}
+              cards={handCards}
+              awaitingTargetInstanceId={
+                targeting?.kind === "playCard" ? targeting.instanceId : null
+              }
+              onActivateCard={handleActivateHandCard}
             />
           </div>
         </div>
       </div>
 
-      {/* Attack Mode Indicator */}
-      {selectedAttacker && (
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-50">
-          <div className="bg-red-900/95 text-red-100 px-6 py-3 rounded-xl border-2 border-red-500 font-bold text-base animate-pulse shadow-2xl">
-            Drag to target or click enemy to attack
+      {animation.turnBanner && (
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 pointer-events-none z-50">
+          <div className="bg-black/90 text-amber-200 px-8 py-4 rounded-xl border-2 border-amber-500 font-bold text-2xl shadow-2xl">
+            {animation.turnBanner.playerId === HUMAN_PLAYER_ID
+              ? "Your Turn"
+              : "Opponent's Turn"}
+            <span className="block text-sm text-amber-200/60 text-center">
+              Turn {animation.turnBanner.turnNumber}
+            </span>
           </div>
         </div>
       )}
 
-      {/* Game Over Screen */}
-      {gameOver && playerWon !== null && (
-        <GameOverScreen
-          playerWon={playerWon}
-          playerHealth={playerHealth}
-          opponentHealth={opponentHealth}
-          cardsPlayed={cardsPlayed}
-          damageDealt={damageDealt}
-          turnCount={turnNumber}
-          difficulty={difficulty}
-          matchStartTime={matchStartTime}
-          onPlayAgain={resetGame}
+      {targeting && (
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-50">
+          <div className="bg-red-900/95 text-red-100 px-6 py-3 rounded-xl border-2 border-red-500 font-bold text-base animate-pulse shadow-2xl">
+            Choose a target (Esc to cancel)
+          </div>
+        </div>
+      )}
+
+      {view.phase === "mulligan" && (
+        <MulliganScreen
+          hand={handCards}
+          waiting={view.self.hasMulliganed}
+          onConfirm={handleMulliganConfirm}
         />
       )}
 
-      {/* Arcade Wallet Button - Bottom Right */}
+      {view.phase === "gameOver" && (
+        <GameOverScreen
+          winnerId={view.winnerId}
+          youId={view.you}
+          reason={animation.matchEndReason}
+          turnNumber={view.turnNumber}
+          cardsPlayed={animation.matchStats.cardsPlayedByYou}
+          damageDealtToOpponentHero={
+            animation.matchStats.damageDealtToOpponentHero
+          }
+          difficulty={difficulty}
+          matchStartTime={matchStartTime}
+          onPlayAgain={handlePlayAgain}
+        />
+      )}
+
       <ArcadeWalletButton />
+
+      <button
+        data-testid="leave-match-button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onExit();
+        }}
+        className="absolute top-4 left-4 z-50 px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider bg-black/60 text-amber-200/80 border border-amber-800/50 hover:bg-black/80"
+      >
+        Leave Match
+      </button>
     </div>
   );
 }

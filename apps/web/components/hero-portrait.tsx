@@ -1,22 +1,27 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { VTTDamageNumber } from "@/components/attack-effects";
 
 interface HeroPortraitProps {
   health: number;
+  armor?: number;
   mana?: number;
   maxMana?: number;
   isPlayer?: boolean;
   isTargetable?: boolean;
   onClick?: () => void;
   image?: string;
+  /** Positive = damage taken, negative = healed — from the animation
+   * queue's `damageByKey` (see `animationQueue.ts`), keyed
+   * `` `hero:${playerId}` ``. */
   damageTaken?: number | null;
 }
 
 export function HeroPortrait({
   health,
+  armor = 0,
   mana,
   maxMana,
   isPlayer = false,
@@ -31,10 +36,11 @@ export function HeroPortrait({
 
   // Trigger animations when damage is taken
   useEffect(() => {
-    if (damageTaken && damageTaken > 0) {
-      setIsShaking(true);
+    if (damageTaken && damageTaken !== 0) {
+      const isDamage = damageTaken > 0;
       setShowDamage(damageTaken);
-      setShowFlash(true);
+      setShowFlash(isDamage);
+      if (isDamage) setIsShaking(true);
 
       setTimeout(() => setIsShaking(false), 300);
       setTimeout(() => setShowFlash(false), 200);
@@ -104,7 +110,7 @@ export function HeroPortrait({
       </div>
 
       {/* Health Shield */}
-      <div className="absolute -bottom-2 left-1/2 -translate-x-1/2">
+      <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 flex items-end gap-1">
         <div className="relative">
           {/* Shield shape */}
           <div className="w-10 h-12 bg-gradient-to-b from-red-600 to-red-800 rounded-b-full border-2 border-red-400 shadow-lg flex items-center justify-center">
@@ -113,6 +119,20 @@ export function HeroPortrait({
             </span>
           </div>
         </div>
+        {/* Armor badge, only when > 0 */}
+        {armor > 0 && (
+          <div
+            className="relative -ml-1 mb-1"
+            data-testid={isPlayer ? "player-armor" : "opponent-armor"}
+            title={`${armor} armor`}
+          >
+            <div className="w-8 h-9 bg-gradient-to-b from-slate-400 to-slate-600 rounded-b-md border-2 border-slate-300 shadow-lg flex items-center justify-center">
+              <span className="text-white font-bold text-xs drop-shadow-md">
+                {armor}
+              </span>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Mana Display (only for player) */}
@@ -150,7 +170,7 @@ export function HeroPortrait({
       )}
 
       {/* VTT Damage Number */}
-      {showDamage && (
+      {showDamage !== null && (
         <VTTDamageNumber
           damage={showDamage}
           onComplete={() => setShowDamage(null)}
