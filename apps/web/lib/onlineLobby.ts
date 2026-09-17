@@ -1,4 +1,5 @@
 import type { LobbySeat, LobbyStateResponse } from "@gom/protocol";
+import { IdentityMintError } from "./identityClient";
 import { LobbyApiError, type LobbyApiErrorStatus } from "./lobbyApi";
 
 /**
@@ -99,11 +100,43 @@ export function lobbyErrorMessage(error: LobbyApiError): string {
   }
 }
 
-/** Type guard narrowing an unknown `catch` value to the `LobbyApiError`
- * `lobbyErrorMessage` expects — every other error (a network failure, a
- * thrown non-`LobbyApiError`) gets one last generic, still-honest message
- * rather than crashing the page or a `.message` bearing raw error text. */
+/**
+ * Honest copy for `POST /api/lobby/identity` failures (`lib/
+ * identityClient.ts`'s `IdentityMintError`) — a SEPARATE error class from
+ * `LobbyApiError` because it comes from a different route
+ * (`app/api/lobby/identity/route.ts`, not `@gom/match`'s `/lobby*`), but
+ * from the player's point of view it's the same kind of failure (a
+ * server-refused request, not a dropped connection), so it gets the same
+ * treatment: real per-status copy, never a raw error string. That route
+ * (`lib/identity/handleIdentityRequest.ts`) only ever returns 401
+ * (unauthenticated) or 429 (rate limited) — every other status falls to
+ * the same honest fallback `lobbyErrorMessage` uses. */
+export function identityMintErrorMessage(error: IdentityMintError): string {
+  switch (error.status) {
+    case 401:
+      return "Your session expired. Reload and try again.";
+    case 429:
+      return "Too many attempts. Wait a moment and try again.";
+    default:
+      return "Something went wrong reaching that room.";
+  }
+}
+
+/** Type guard narrowing an unknown `catch` value to a typed error this
+ * module knows how to describe honestly (`LobbyApiError` from `@gom/
+ * match`'s lobby routes, or `IdentityMintError` from the identity-minting
+ * route — `app/play/online/page.tsx` calls both `mintIdentityToken` and
+ * the `lobbyApi.ts` functions from the same `catch` blocks, so a caller
+ * here can't assume which one threw). Every other error (a network
+ * failure, a thrown non-typed value) gets one last generic, still-honest
+ * message rather than crashing the page or a `.message` bearing raw error
+ * text — see LESSON: a 429 from the identity route used to fall through
+ * to this generic "check your connection" copy, which is misleading (the
+ * request reached the server fine and was deliberately refused) — found
+ * by stage 4c's rate-limit-spam verification. */
 export function describeLobbyFailure(error: unknown): string {
   if (error instanceof LobbyApiError) return lobbyErrorMessage(error);
+  if (error instanceof IdentityMintError)
+    return identityMintErrorMessage(error);
   return "Could not reach the match server. Check your connection and try again.";
 }

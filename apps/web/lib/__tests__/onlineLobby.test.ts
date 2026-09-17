@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { LobbySeat, LobbyStateResponse } from "@gom/protocol";
+import { IdentityMintError } from "../identityClient";
 import { LobbyApiError } from "../lobbyApi";
 import {
   classifyLobbyPhase,
   describeLobbyFailure,
+  identityMintErrorMessage,
   isReadyToConnect,
   lobbyErrorMessage,
   mySeat,
@@ -163,9 +165,48 @@ describe("describeLobbyFailure", () => {
     expect(describeLobbyFailure(error)).toBe(lobbyErrorMessage(error));
   });
 
-  it("gives a generic, honest message for a non-LobbyApiError failure", () => {
+  it("delegates to identityMintErrorMessage for an IdentityMintError", () => {
+    const error = new IdentityMintError(429, "rate limited");
+    expect(describeLobbyFailure(error)).toBe(identityMintErrorMessage(error));
+  });
+
+  it("never claims a connectivity problem for a 429 identity-mint failure", () => {
+    // Regression: found by stage 4c's rate-limit-spam verification —
+    // `POST /api/lobby/identity` throws `IdentityMintError`, not
+    // `LobbyApiError`, so this used to fall through to the generic
+    // "could not reach the match server" copy even though the request
+    // reached the server fine and was deliberately rate-limited.
+    const error = new IdentityMintError(429, "rate limited");
+    const message = describeLobbyFailure(error);
+    expect(message).not.toMatch(/could not reach the match server/i);
+    expect(message).toMatch(/too many attempts/i);
+  });
+
+  it("gives a generic, honest message for a non-typed failure", () => {
     expect(describeLobbyFailure(new TypeError("network down"))).toMatch(
       /could not reach the match server/i,
     );
+  });
+});
+
+describe("identityMintErrorMessage", () => {
+  it("gives honest copy for 401 (unauthenticated)", () => {
+    expect(identityMintErrorMessage(new IdentityMintError(401, "x"))).toMatch(
+      /session expired/i,
+    );
+  });
+
+  it("gives honest copy for 429 (rate limited)", () => {
+    expect(identityMintErrorMessage(new IdentityMintError(429, "x"))).toMatch(
+      /too many attempts/i,
+    );
+  });
+
+  it("never echoes the raw server message text", () => {
+    const error = new IdentityMintError(
+      500,
+      "some internal detail nobody should see",
+    );
+    expect(identityMintErrorMessage(error)).not.toContain("internal detail");
   });
 });

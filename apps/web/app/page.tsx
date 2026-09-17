@@ -21,6 +21,7 @@ import { useLocalMatch } from "@/lib/useLocalMatch";
 import { isPvpDevEnabled } from "@/lib/matchServerConfig";
 import { createLobby } from "@/lib/lobbyApi";
 import { mintIdentityToken } from "@/lib/identityClient";
+import { describeLobbyFailure } from "@/lib/onlineLobby";
 import { cn } from "@/lib/utils";
 
 interface MatchConfig {
@@ -98,8 +99,16 @@ function PvpDevSection() {
       const identity = await mintIdentityToken();
       const { roomCode } = await createLobby(identity.token);
       router.push(`/play/online?room=${roomCode}`);
-    } catch {
-      setError("Could not create a room. Is the match server running?");
+    } catch (err) {
+      // Regression: this used to be a hardcoded "Is the match server
+      // running?" for EVERY failure (rate limited, expired session,
+      // rejected deck, an actually-unreachable server — all identical
+      // copy) — found by stage 4c's rate-limit-spam verification, which
+      // hit this exact path via a 429 from `mintIdentityToken` while the
+      // match server was fine. `describeLobbyFailure` (already used by
+      // `app/play/online/page.tsx` for the same two error types) gives
+      // real per-status copy instead.
+      setError(describeLobbyFailure(err));
       setCreating(false);
     }
   }
