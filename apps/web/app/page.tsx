@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { usePrivy } from "@privy-io/react-auth";
 import type { Difficulty } from "@gom/ai";
 import type { ContentRegistry } from "@gom/engine";
@@ -16,6 +16,7 @@ import { ArcadeWalletButton } from "@/components/arcade-wallet-button";
 import { useVibeMarketCards } from "@/hooks/useVibeMarketCards";
 import { getStarterDeck, buildLegacyDeck } from "@/lib/decks";
 import { getBuiltDeck } from "@/lib/deckStore";
+import { useLocalMatch } from "@/lib/useLocalMatch";
 import { cn } from "@/lib/utils";
 
 interface MatchConfig {
@@ -228,13 +229,32 @@ function Match({
   // Match reloads the page (back to the pre-match screen) to pick a
   // different one; Play Again keeps this exact value. See
   // GameBoardProps' doc comment for why this is no longer mutable state.
+  //
+  // Stage 4b2: `useLocalMatch` moved OUT of `GameBoard` and up here — the
+  // board now renders a `session: MatchSession` prop instead of owning
+  // its data source, so the identical component also renders
+  // `useOnlineMatch`'s result from `app/play/online/page.tsx`. See
+  // `lib/matchSession.ts` for the shared shape.
+  const local = useLocalMatch({
+    playerDeck: config.playerDeck,
+    aiDeck: config.aiDeck,
+    registry: config.registry,
+    difficulty,
+  });
   return (
     <main className="h-screen w-screen overflow-hidden">
       <GameBoard
-        playerDeck={config.playerDeck}
-        aiDeck={config.aiDeck}
+        session={local}
         registry={config.registry}
         difficulty={difficulty}
+        onPlayAgain={() =>
+          local.restart({
+            playerDeck: config.playerDeck,
+            aiDeck: config.aiDeck,
+            registry: config.registry,
+            difficulty,
+          })
+        }
         onExit={() => window.location.reload()}
       />
     </main>

@@ -17,7 +17,18 @@ interface GameOverScreenProps {
   damageDealtToOpponentHero: number;
   difficulty: string;
   matchStartTime: number;
-  onPlayAgain: () => void;
+  /**
+   * Stage 4b2: the end screen's one call-to-action button, parameterized
+   * rather than a hardcoded "Play Again" — solo play's "Play Again with a
+   * new seed" stays local-only (per the plan's client contract), while
+   * the online screen offers "Back to lobby" instead (there is no
+   * restart-in-place for an authoritative match; leaving and creating/
+   * joining a fresh room is the only way to play again). Both callers
+   * (`app/page.tsx`'s local `Match`, `app/play/online/page.tsx`) build
+   * this object rather than this component branching on a mode flag
+   * itself.
+   */
+  primaryAction: { label: string; onClick: () => void };
 }
 
 export const REASON_LABEL: Record<MatchEndReason, string> = {
@@ -40,7 +51,7 @@ export function GameOverScreen({
   damageDealtToOpponentHero,
   difficulty,
   matchStartTime,
-  onPlayAgain,
+  primaryAction,
 }: GameOverScreenProps) {
   const { user } = usePrivy();
   const hasRecordedRef = useRef(false); // Prevent double-recording (React Strict Mode protection)
@@ -133,10 +144,11 @@ export function GameOverScreen({
               <span className="font-bold">{damageDealtToOpponentHero}</span>
             </div>
 
-            {/* Play Again Button */}
+            {/* Primary action button — "Play Again" (local) or "Back to
+                lobby" (online); see `primaryAction`'s doc comment above. */}
             <button
-              onClick={onPlayAgain}
-              data-testid="play-again-button"
+              onClick={primaryAction.onClick}
+              data-testid="game-over-primary-action"
               className={cn(
                 "w-full py-4 rounded-lg font-bold text-xl transition-all duration-200",
                 "shadow-lg hover:shadow-xl hover:scale-105",
@@ -145,7 +157,7 @@ export function GameOverScreen({
                   : "bg-gradient-to-b from-blue-500 to-blue-700 hover:from-blue-400 hover:to-blue-600 text-white",
               )}
             >
-              Play Again
+              {primaryAction.label}
             </button>
           </div>
         </div>
