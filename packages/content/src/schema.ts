@@ -217,6 +217,20 @@ export const CardInstanceSchema = z.object({
       name: z.string().min(1),
     })
     .optional(),
+  /**
+   * Stage 2a addition (`instances/resolveInstance.ts`): true when this
+   * instance's `definitionId` (a design key) is not yet present in the
+   * PUBLISHED content snapshot the instance was resolved against — a
+   * design that has been ingested/classified locally but not yet rolled
+   * into a released `contentVersion`, per the plan's "Art" rule ("`pending`
+   * cards render placeholder art until the next publish"). Absent (not
+   * `false`) for an instance resolved against a snapshot that already
+   * contains its design, so existing callers that never set this field
+   * (`adapters/legacyCards.ts`, every pre-stage-2a test fixture) are
+   * unaffected — this is an ADDITIVE, optional field, not a new
+   * requirement on every `CardInstance`.
+   */
+  pending: z.boolean().optional(),
 });
 
 export type CardInstance = z.infer<typeof CardInstanceSchema>;
