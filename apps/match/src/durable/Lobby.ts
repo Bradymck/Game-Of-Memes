@@ -209,6 +209,30 @@ export class Lobby extends DurableObject<Env> {
     const seat = lobby.seats[playerId];
     if (!seat) return new Response("not seated", { status: 404 });
 
+    // Residual 1: a status guard, checked BEFORE this call is allowed to
+    // mutate anything. Without this, a second `POST /lobby/:code/ready`
+    // arriving after the match already started (a retried request, a
+    // double-click, a client that never saw the first response) fell
+    // straight through into the exact same "both ready -> start the
+    // match" path below — both seats' `ready` flags are already `true`
+    // from the first call, so `bothReady` is still `true` — minting a
+    // SECOND `matchId`, seeding a SECOND `MatchRoom` for it, and
+    // overwriting BOTH seats' tickets with freshly-minted ones. Anyone
+    // still holding the FIRST response's ticket (e.g. the other seat,
+    // which never re-requested) would then hold a ticket for a
+    // `MatchRoom` this lobby had already abandoned.
+    if (lobby.status === "expired") {
+      return new Response(JSON.stringify({ ok: false, reason: "EXPIRED" }), {
+        status: 410,
+      });
+    }
+    if (lobby.status === "started") {
+      // Idempotent: report the lobby's CURRENT state (including whichever
+      // ticket this seat already has on file from the call that actually
+      // started the match) instead of re-running the start path.
+      return this.stateResponse(lobby, playerId, 200);
+    }
+
     seat.ready = true;
     lobby.seats[playerId] = seat;
 
@@ -263,6 +287,10 @@ export class Lobby extends DurableObject<Env> {
           matchId,
           playerId: id,
           jti: generateJti(),
+          // Residual 3: tickets now carry `iat` too, so `verifyTicket` can
+          // apply the same max-TTL discipline identity tokens get — see
+          // `auth/ticket.ts`'s doc comment.
+          iat: now,
           exp: now + TICKET_TTL_SECONDS,
           aud: "gom-match",
         },

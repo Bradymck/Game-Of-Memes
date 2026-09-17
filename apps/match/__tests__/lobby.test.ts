@@ -1,3 +1,4 @@
+import { runDurableObjectAlarm } from "cloudflare:test";
 import type { CreateLobbyResponse, LobbyStateResponse } from "@gom/protocol";
 import { describe, expect, it } from "vitest";
 import {
@@ -6,6 +7,7 @@ import {
   callWorker,
   jsonBody,
   mintIdentityToken,
+  testEnv,
 } from "./helpers";
 
 const STARTER_DECK = buildStarterDeck();
@@ -172,5 +174,87 @@ describe("lobby HTTP API", () => {
       body: JSON.stringify({ deck: Array(30).fill("not-a-real-card") }),
     });
     expect(res.status).toBe(422);
+  });
+
+  // Residual 1: `handleReady` has no status guard on unpatched code — a
+  // second `ready` call after the match has already started re-runs the
+  // ENTIRE start path (both seats' `ready` flags are still `true`),
+  // minting a fresh `matchId`/tickets and silently abandoning the
+  // MatchRoom the first call already seeded.
+  describe("residual 1: ready is idempotent once the match has started", () => {
+    it("a second ready call from the seat that completed the pair returns the SAME matchId/ticket, not a freshly minted one", async () => {
+      const p1 = await mintIdentityToken("p1");
+      const p2 = await mintIdentityToken("p2");
+      const { roomCode } = await createLobby(p1);
+      await join(roomCode, p1);
+      await join(roomCode, p2);
+      await ready(roomCode, p1);
+
+      const firstReadyP2 = await ready(roomCode, p2);
+      expect(firstReadyP2.status).toBe(200);
+      const first = await jsonBody<LobbyStateResponse>(firstReadyP2);
+      expect(first.status).toBe("started");
+      expect(first.matchId).toBeTruthy();
+      expect(first.ticket).toBeTruthy();
+
+      // A retry (double-click, dropped response, naive client retry) —
+      // on unpatched code this re-runs the whole start path: a brand new
+      // `matchId` (a fresh `crypto.randomUUID()`), a second `MatchRoom`
+      // seeded for it, and a freshly minted ticket that no longer matches
+      // whatever `matchId` p1's own ticket (from ITS last poll) points
+      // at.
+      const secondReadyP2 = await ready(roomCode, p2);
+      expect(secondReadyP2.status).toBe(200);
+      const second = await jsonBody<LobbyStateResponse>(secondReadyP2);
+      expect(second.status).toBe("started");
+      expect(second.matchId).toBe(first.matchId);
+      expect(second.ticket).toBe(first.ticket);
+
+      // p1's own ticket (from the ORIGINAL start, not re-minted by p2's
+      // retry) must still open the WebSocket for the match that
+      // `first.matchId` names — proof no second `MatchRoom` superseded
+      // it.
+      const pollP1 = await callWorker(`/lobby/${roomCode}`, {
+        headers: authHeader(p1),
+      });
+      const polledP1 = await jsonBody<LobbyStateResponse>(pollP1);
+      expect(polledP1.matchId).toBe(first.matchId);
+      expect(polledP1.ticket).toBeTruthy();
+    });
+
+    it("the seat that started the match ALSO gets the idempotent response on its own retried ready", async () => {
+      const p1 = await mintIdentityToken("p1");
+      const p2 = await mintIdentityToken("p2");
+      const { roomCode } = await createLobby(p1);
+      await join(roomCode, p1);
+      await join(roomCode, p2);
+      await ready(roomCode, p1);
+      const readyP2 = await ready(roomCode, p2);
+      const afterStart = await jsonBody<LobbyStateResponse>(readyP2);
+
+      // p1 retries its OWN ready call after the match already started.
+      const retryP1 = await ready(roomCode, p1);
+      expect(retryP1.status).toBe(200);
+      const retried = await jsonBody<LobbyStateResponse>(retryP1);
+      expect(retried.status).toBe("started");
+      expect(retried.matchId).toBe(afterStart.matchId);
+    });
+
+    it("returns 410 for a ready call once the lobby has expired", async () => {
+      const p1 = await mintIdentityToken("p1");
+      const { roomCode } = await createLobby(p1);
+      await join(roomCode, p1);
+
+      // Force the Lobby DO's own 10-minute expiry alarm to fire now,
+      // rather than waiting for it in real time — mirrors the pattern
+      // `__tests__/alarms.test.ts` uses for `MatchRoom`'s alarms.
+      const stub = testEnv.LOBBY.get(testEnv.LOBBY.idFromName(roomCode));
+      expect(await runDurableObjectAlarm(stub)).toBe(true);
+
+      const res = await ready(roomCode, p1);
+      expect(res.status).toBe(410);
+      const body = await jsonBody<{ ok: false; reason: string }>(res);
+      expect(body.reason).toBe("EXPIRED");
+    });
   });
 });
