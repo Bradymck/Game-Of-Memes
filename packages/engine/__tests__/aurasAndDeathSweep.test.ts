@@ -229,6 +229,113 @@ describe("artifact slot", () => {
       true,
     );
   });
+
+  it("PlayCard(Artifact) sweeps a minion that only survives because of the aura it displaces", () => {
+    // Reviewer's repro: equip an aura Artifact (+0/+2), damage a 1/1 to
+    // damageTaken 2 (alive only because of the aura), then play a plain
+    // Artifact that replaces it. `playArtifact`'s own docstring claims it
+    // runs a death sweep right after displacing the old Artifact — before
+    // this fix it never actually did, so the minion stayed on the board
+    // at effective health -1.
+    const { ctx, state: mainState } = freshMainPhaseMatch({
+      ruleset: BIG_MANA_RULESET,
+      deckP1: cycledDeck([
+        "vanilla-1-1",
+        "artifact-aura-plus0-plus2",
+        "artifact-plain-2dur",
+      ]),
+    });
+
+    // Guarantee all three needed cards are in P1's hand regardless of
+    // shuffle outcome — pull one instance of each straight out of the
+    // deck (a 3-way cycled 30-card deck is guaranteed to contain all
+    // three). This is test setup, not the mechanic under test — the same
+    // direct-state-manipulation style `__tests__/turnsAndFatigue.test.ts`'s
+    // "Frozen" test already uses for its own setup.
+    const deckBefore = mainState.players[P1]!.zones.deck;
+    const needed = [
+      "vanilla-1-1",
+      "artifact-aura-plus0-plus2",
+      "artifact-plain-2dur",
+    ].map((definitionId) =>
+      deckBefore.find((c) => c.definitionId === definitionId)!,
+    );
+    const neededIds = new Set(needed.map((c) => c.instanceId));
+    const state = {
+      ...mainState,
+      players: {
+        ...mainState.players,
+        [P1]: {
+          ...mainState.players[P1]!,
+          zones: {
+            ...mainState.players[P1]!.zones,
+            hand: [...mainState.players[P1]!.zones.hand, ...needed],
+            deck: deckBefore.filter((c) => !neededIds.has(c.instanceId)),
+          },
+        },
+      },
+    };
+
+    const minion = playCardByDefinition(ctx, state, P1, "vanilla-1-1");
+    const withAura = playCardByDefinition(
+      ctx,
+      minion.state,
+      P1,
+      "artifact-aura-plus0-plus2",
+    );
+
+    // 1/1 base, +0/+2 aura -> effective 1/3. Exactly 2 damage leaves it at
+    // 1 effective health while the aura holds — alive, matching the repro.
+    const damaged = resolveEffects(
+      withAura.state,
+      [
+        {
+          effect: {
+            kind: "dealDamage",
+            selector: { kind: "chosen" },
+            amount: 2,
+          },
+          sourceInstanceId: "n/a",
+          controllerId: P2,
+          chosenTarget: { kind: "minion", instanceId: minion.instanceId },
+        },
+      ],
+      ctx,
+    ).state;
+    expect(getEffectiveHealth(damaged, minion.instanceId, ctx)).toBe(1);
+    expect(
+      damaged.players[P1]!.zones.board.some(
+        (c) => c.instanceId === minion.instanceId,
+      ),
+    ).toBe(true);
+
+    // Replace the aura Artifact with a plain one via a real PlayCard
+    // command — the exact code path (`engine.ts`'s "PlayCard" case ->
+    // `playArtifact`) the finding says never swept.
+    const evicted = playCardByDefinition(
+      ctx,
+      damaged,
+      P1,
+      "artifact-plain-2dur",
+    );
+
+    expect(
+      evicted.state.players[P1]!.zones.board.some(
+        (c) => c.instanceId === minion.instanceId,
+      ),
+    ).toBe(false);
+    expect(
+      evicted.state.players[P1]!.zones.graveyard.some(
+        (c) => c.instanceId === minion.instanceId,
+      ),
+    ).toBe(true);
+    expect(evicted.events).toContainEqual({
+      type: "MinionDied",
+      playerId: P1,
+      instanceId: minion.instanceId,
+      definitionId: "vanilla-1-1",
+    });
+  });
 });
 
 // Small local helper: run EndTurn and unwrap, throwing (a test-setup bug,

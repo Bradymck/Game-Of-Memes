@@ -1,6 +1,7 @@
 import { resolveEffects } from "./effects/resolveQueue";
 import { collectBattlecryTriggeredEffects } from "./effects/triggers";
 import { summonEntryAttackState } from "./effects/keywords";
+import { getEffectiveAttack } from "./effects/auras";
 import { allPossibleTargets, requiresChosenTarget } from "./effects/selectors";
 import type { EngineContext } from "./types/cards";
 import type {
@@ -28,7 +29,7 @@ import {
 import { resolveMulligan } from "./rules/mulligan";
 import { beginMainPhase, endTurn as endTurnRules } from "./rules/turn";
 import { resolveAttack } from "./rules/combat";
-import { checkHeroDeaths } from "./rules/deaths";
+import { checkHeroDeaths, sweepDeaths } from "./rules/deaths";
 import { updatePlayer } from "./rules/zones";
 
 export type { EngineContext };
@@ -126,6 +127,10 @@ export function createMatch(
         silenced: false,
         durabilityRemaining:
           def.type === "Artifact" ? (def.durability ?? 1) : null,
+        // Not on a board yet — meaningless until `playCreature`/the
+        // `summon` primitive overwrites it with the real placement turn.
+        summonedTurn: 0,
+        frozenOnTurn: null,
       };
     });
     const shuffledDeck = fisherYates(instances, rng);
@@ -218,6 +223,7 @@ function playCreature(
     canAttack: attackState.canAttack,
     attacksRemaining: attackState.attacksRemaining,
     divineShieldActive: def.keywords.includes("DivineShield"),
+    summonedTurn: state.turnNumber,
   };
 
   const player = state.players[playerId]!;
@@ -431,7 +437,35 @@ export function applyCommand(
             ? playSpell(state, ctx, command.playerId, card, command.target)
             : playArtifact(state, ctx, command.playerId, card, command.target);
 
-      return { ok: true, state: result.state, events: result.events };
+      // Unconditional death sweep + deathrattle resolution + hero-death
+      // check, exactly like Attack/EndTurn already do below. Necessary
+      // even when the played card has no battlecry (an empty battlecry
+      // queue makes `playCreature`/`playSpell`/`playArtifact` skip
+      // `resolveEffects` entirely, which is the only other place a sweep
+      // would otherwise happen) — playing an Artifact that displaces an
+      // aura source, or a Creature that occupies the last board slot,
+      // can drop some OTHER minion's effective health to or below its
+      // damage taken with no battlecry involved at all.
+      let nextState = result.state;
+      const events = [...result.events];
+
+      const sweep = sweepDeaths(nextState, ctx);
+      nextState = sweep.state;
+      events.push(...sweep.events);
+
+      if (sweep.triggered.length > 0) {
+        const resolved = resolveEffects(nextState, sweep.triggered, ctx);
+        nextState = resolved.state;
+        events.push(...resolved.events);
+      }
+
+      if (nextState.phase !== "gameOver") {
+        const heroCheck = checkHeroDeaths(nextState);
+        nextState = heroCheck.state;
+        events.push(...heroCheck.events);
+      }
+
+      return { ok: true, state: nextState, events };
     }
     case "Attack": {
       const check = checkAttack(
@@ -439,6 +473,7 @@ export function applyCommand(
         command.playerId,
         command.attackerInstanceId,
         command.target,
+        ctx,
       );
       if (!check.legal) return toError(check, command.type);
 
@@ -452,16 +487,23 @@ export function applyCommand(
       let nextState = combat.state;
       const events = [...combat.events];
 
-      if (nextState.phase !== "gameOver") {
-        const heroCheck = checkHeroDeaths(nextState);
-        nextState = heroCheck.state;
-        events.push(...heroCheck.events);
-      }
-
+      // Deathrattles first, THEN the hero-death check — matching
+      // `resolveEffects`'s own per-primitive ordering (sweep -> resolve
+      // triggered -> hero-death check). Checking hero death first would
+      // drop a lethal attack's own deathrattles: an attack that kills both
+      // the defender AND the opponent's hero in one blow must still let
+      // the defender's deathrattle resolve before the match is allowed to
+      // end.
       if (nextState.phase !== "gameOver" && combat.triggered.length > 0) {
         const resolved = resolveEffects(nextState, combat.triggered, ctx);
         nextState = resolved.state;
         events.push(...resolved.events);
+      }
+
+      if (nextState.phase !== "gameOver") {
+        const heroCheck = checkHeroDeaths(nextState);
+        nextState = heroCheck.state;
+        events.push(...heroCheck.events);
       }
 
       return { ok: true, state: nextState, events };
@@ -593,9 +635,16 @@ export function legalCommands(
   }
 
   for (const card of player.zones.board) {
-    if (card.frozen || card.attacksRemaining <= 0 || !card.canAttack) continue;
-    for (const target of getLegalAttackTargets(state, playerId)) {
-      const check = checkAttack(state, playerId, card.instanceId, target);
+    if (
+      card.frozen ||
+      card.attacksRemaining <= 0 ||
+      !card.canAttack ||
+      getEffectiveAttack(state, card.instanceId, ctx) <= 0
+    ) {
+      continue;
+    }
+    for (const target of getLegalAttackTargets(state, playerId, ctx)) {
+      const check = checkAttack(state, playerId, card.instanceId, target, ctx);
       if (check.legal) {
         commands.push({
           type: "Attack",

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { applyCommand } from "../src/engine";
 import { resolveEffects } from "../src/effects/resolveQueue";
+import { DEFAULT_RULESET } from "../src/constants";
 import { repeatedDeck } from "./fixtures/content";
 import {
   BIG_MANA_RULESET,
@@ -8,6 +9,7 @@ import {
   P2,
   freshMainPhaseMatch,
   playCardByDefinition,
+  setUpOneMinionEach,
 } from "./fixtures/harness";
 
 describe("battlecry", () => {
@@ -164,6 +166,72 @@ describe("deathrattle ordering", () => {
       ),
     ).toBe(true);
     expect(result.state.players[P1]!.heroHealth).toBe(28); // B's deathrattle hit P1's hero for 2
+  });
+
+  it("Attack still resolves a killed minion's deathrattle even when the attacking player's hero is already lethal", () => {
+    // Reviewer's repro for the ordering bug: `engine.ts`'s "Attack" case
+    // used to run `checkHeroDeaths` on the raw post-combat state BEFORE
+    // resolving `combat.triggered` — so once a hero reads as already dead
+    // going into that check, the match is marked over and any deathrattle
+    // from a minion this SAME attack just killed is silently dropped,
+    // never even emitting `DeathrattleTriggered`.
+    //
+    // A hero can never actually reach lethal health without every other
+    // code path (`resolveEffects`, `endTurn`'s draws, etc.) immediately
+    // catching it via its own `checkHeroDeaths` call — so the only way to
+    // exercise this exact ordering is to construct the otherwise-
+    // unreachable precondition directly (same direct-state-manipulation
+    // style `__tests__/turnsAndFatigue.test.ts`'s "Frozen" test already
+    // uses): a player whose hero is already at lethal health while
+    // `phase` is still `"main"`.
+    const { ctx, state: mainState } = freshMainPhaseMatch({
+      ruleset: { ...DEFAULT_RULESET, startingMana: 2 },
+      deckP1: repeatedDeck("m-a5-h10"),
+      deckP2: repeatedDeck("deathrattle-2-opponent-hero"),
+    });
+    const { state, p1InstanceId, p2InstanceId } = setUpOneMinionEach(
+      ctx,
+      mainState,
+    );
+
+    const riggedState = {
+      ...state,
+      players: {
+        ...state.players,
+        [P1]: { ...state.players[P1]!, heroHealth: 0 },
+      },
+    };
+
+    const result = applyCommand(
+      riggedState,
+      {
+        type: "Attack",
+        playerId: P1,
+        attackerInstanceId: p1InstanceId,
+        target: { kind: "minion", instanceId: p2InstanceId },
+      },
+      ctx,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    // The killed defender's deathrattle (2 damage to P1's hero) must still
+    // fire and be reported, not get silently dropped.
+    expect(
+      result.events.some(
+        (e) =>
+          e.type === "DeathrattleTriggered" && e.instanceId === p2InstanceId,
+      ),
+    ).toBe(true);
+    expect(
+      result.events.some(
+        (e) =>
+          e.type === "DamageDealt" && e.targetPlayerId === P1 && e.amount === 2,
+      ),
+    ).toBe(true);
+    expect(result.state.players[P1]!.heroHealth).toBe(-2);
+    expect(result.state.phase).toBe("gameOver");
+    expect(result.state.winnerId).toBe(P2);
   });
 });
 

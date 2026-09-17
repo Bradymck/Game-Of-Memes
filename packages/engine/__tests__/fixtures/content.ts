@@ -190,6 +190,23 @@ export const TEST_DEFINITIONS: CardDefinition[] = [
       },
     },
   ]),
+  // Aura variant matching the reviewer's PlayCard-death-sweep repro: +0/+2
+  // to all of the controller's minions while equipped — an Artifact
+  // counterpart to the "aura-plus0-plus2-self" Creature above, needed so a
+  // test can replace it with a plain Artifact (`artifact-plain-2dur`) and
+  // observe whether the eviction correctly sweeps a minion that's only
+  // alive because of this aura.
+  artifact("artifact-aura-plus0-plus2", 2, 2, [
+    {
+      trigger: { kind: "aura" },
+      effect: {
+        kind: "buff",
+        selector: { kind: "allMinions", side: "self" },
+        attack: 0,
+        health: 2,
+      },
+    },
+  ]),
 
   // --- Creatures with battlecry ----------------------------------------
   creature(
