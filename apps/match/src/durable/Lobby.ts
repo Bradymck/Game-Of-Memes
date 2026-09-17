@@ -2,11 +2,12 @@ import { DurableObject } from "cloudflare:workers";
 import { validateDeck } from "@gom/content";
 import type { PlayerId } from "@gom/engine";
 import {
+  generateJti,
+  mintTicket,
   type LobbySeat,
   type LobbyStateResponse,
   type LobbyStatus,
 } from "@gom/protocol";
-import { generateJti, mintTicket } from "../auth/ticket";
 import { buildContentRegistry, getContentSource } from "../content/registry";
 import type { Env } from "../env";
 import type { SeedRequestBody } from "./MatchRoom";

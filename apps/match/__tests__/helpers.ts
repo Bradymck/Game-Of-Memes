@@ -2,10 +2,10 @@ import { env, exports } from "cloudflare:workers";
 import { STARTER_SET } from "@gom/content";
 import {
   formatWsSubprotocol,
+  mintIdentity,
   type CreateLobbyResponse,
   type LobbyStateResponse,
 } from "@gom/protocol";
-import { mintIdentity } from "../src/auth/identity";
 import type { Env } from "../src/env";
 
 /** The real Worker bindings, as configured by `wrangler.toml` and run by

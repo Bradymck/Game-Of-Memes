@@ -4,8 +4,12 @@
  * kinds share exactly one implementation of "how bytes become a signed
  * string" while remaining independently domain-separated at the payload
  * level (see each file's own doc comment: different claim shapes AND a
- * different literal `aud`). Uses the Workers runtime's native Web Crypto
- * (`crypto.subtle`) — no Node `crypto`, no third-party JWT library.
+ * different literal `aud`). Lives in `@gom/protocol` (not `apps/match`)
+ * so both the Cloudflare Worker (`apps/match`, verify-only) and the
+ * Next.js route that mints tokens (`apps/web/app/api/lobby/identity`)
+ * import the identical implementation. Uses the standard Web Crypto API
+ * (`crypto.subtle`, global in both the Workers runtime and Node >= 19) —
+ * no Node-only `crypto` module, no third-party JWT library.
  */
 
 export function base64UrlEncode(bytes: Uint8Array): string {
@@ -17,7 +21,14 @@ export function base64UrlEncode(bytes: Uint8Array): string {
     .replace(/=+$/, "");
 }
 
-export function base64UrlDecode(value: string): Uint8Array {
+// Explicit `Uint8Array<ArrayBuffer>` (not the bare `Uint8Array`, which
+// newer `lib.dom.d.ts` versions widen to `Uint8Array<ArrayBufferLike>` for
+// backward compat): `crypto.subtle.verify`'s `BufferSource` parameter
+// tightened to require exactly `ArrayBuffer`-backed views, and this return
+// type is what lets both call sites below (`verifySignedPayload`) satisfy
+// that without a cast, across both the Workers and Node 22 `lib.dom.d.ts`
+// typings this package is typechecked under.
+export function base64UrlDecode(value: string): Uint8Array<ArrayBuffer> {
   const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
   const padLength = (4 - (normalized.length % 4)) % 4;
   const padded = normalized + "=".repeat(padLength);
