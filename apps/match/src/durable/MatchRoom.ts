@@ -390,10 +390,13 @@ export class MatchRoom extends DurableObject<Env> {
 
     const state = this.getMatchState();
     const playerView = buildView(state, playerId, this.getEngineContext());
+    // Residual 6: no clamp — see `highWaterMark`'s and `broadcastEvents`'s
+    // doc comments for why `Math.max(0, ...)` here would reintroduce the
+    // "no events yet" (`-1`) vs. "one event at serverSeq 0" ambiguity.
     const welcome: ServerMessage = {
       type: "welcome",
       v: PROTOCOL_VERSION,
-      serverSeq: Math.max(0, this.highWaterMark()),
+      serverSeq: this.highWaterMark(),
       view: playerView,
     };
     server.send(JSON.stringify(welcome));
@@ -420,14 +423,37 @@ export class MatchRoom extends DurableObject<Env> {
       return;
     }
 
+    // Residual 2 (finding 6's own gap): the per-seat token bucket is now
+    // the FIRST gate on every inbound frame, before this frame is even
+    // sized/decoded/classified. Previously `{type:"since"}`/`{type:
+    // "resync"}` requests were dispatched further down, BEFORE this check
+    // ever ran — a flood of either cost nothing, completely bypassing the
+    // budget that every other frame (including oversized ones, below) was
+    // already subject to. There is no validated `ClientMessage` yet at
+    // this point, so no real `clientSeq` to attach the rejection to
+    // (`sendRejected`'s `clientSeq` is optional for exactly this reason —
+    // see `@gom/protocol`'s `RejectedMessageSchema` doc comment).
+    if (!this.messageLimiter.tryConsume(seatPlayerId)) {
+      this.sendRejected(
+        seatPlayerId,
+        undefined,
+        "RATE_LIMITED",
+        "Too many messages; slow down.",
+      );
+      this.recordAbuse(ws, seatPlayerId);
+      return;
+    }
+
     // Finding 6: reject oversized frames before they're even decoded.
     const byteLength =
       typeof raw === "string"
         ? new TextEncoder().encode(raw).length
         : raw.byteLength;
     if (byteLength > MAX_FRAME_BYTES) {
-      this.sendError(
+      this.sendRejected(
         seatPlayerId,
+        undefined,
+        "FRAME_TOO_LARGE",
         `frame exceeds the ${MAX_FRAME_BYTES}-byte limit`,
       );
       this.recordAbuse(ws, seatPlayerId);
@@ -439,7 +465,12 @@ export class MatchRoom extends DurableObject<Env> {
     try {
       json = JSON.parse(text);
     } catch {
-      this.sendError(seatPlayerId, "malformed JSON");
+      this.sendRejected(
+        seatPlayerId,
+        undefined,
+        "MALFORMED_MESSAGE",
+        "malformed JSON",
+      );
       return;
     }
 
@@ -457,8 +488,10 @@ export class MatchRoom extends DurableObject<Env> {
 
     const versionOnly = ClientMessageVersionOnlySchema.safeParse(json);
     if (!versionOnly.success || versionOnly.data.v !== PROTOCOL_VERSION) {
-      this.sendError(
+      this.sendRejected(
         seatPlayerId,
+        undefined,
+        "PROTOCOL_VERSION_MISMATCH",
         `unsupported protocol version (server is v${PROTOCOL_VERSION})`,
       );
       return;
@@ -466,14 +499,24 @@ export class MatchRoom extends DurableObject<Env> {
 
     const parsed = ClientMessageSchema.safeParse(json);
     if (!parsed.success) {
-      this.sendError(seatPlayerId, "malformed client message");
+      this.sendRejected(
+        seatPlayerId,
+        undefined,
+        "MALFORMED_MESSAGE",
+        "malformed client message",
+      );
       return;
     }
     const clientMessage = parsed.data;
 
     const meta = this.getMeta();
     if (clientMessage.matchId !== meta.matchId) {
-      this.sendError(seatPlayerId, "message addressed to a different match");
+      this.sendRejected(
+        seatPlayerId,
+        clientMessage.clientSeq,
+        "MATCH_NOT_FOUND",
+        "message addressed to a different match",
+      );
       return;
     }
 
@@ -504,20 +547,7 @@ export class MatchRoom extends DurableObject<Env> {
       return;
     }
 
-    // Finding 6: per-seat message rate limit, checked once we have a real
-    // `clientSeq` to attach the rejection to.
-    if (!this.messageLimiter.tryConsume(seatPlayerId)) {
-      this.sendRejected(
-        seatPlayerId,
-        clientMessage.clientSeq,
-        "RATE_LIMITED",
-        "Too many messages; slow down.",
-      );
-      this.recordAbuse(ws, seatPlayerId);
-      return;
-    }
-
-    this.applyClientCommand(seatPlayerId, clientMessage);
+    await this.applyClientCommand(seatPlayerId, clientMessage);
   }
 
   async webSocketClose(ws: WebSocket): Promise<void> {
@@ -582,10 +612,10 @@ export class MatchRoom extends DurableObject<Env> {
 
   // --- Command application + broadcast --------------------------------
 
-  private applyClientCommand(
+  private async applyClientCommand(
     playerId: PlayerId,
     clientMessage: ClientMessage,
-  ): void {
+  ): Promise<void> {
     const seats = this.getSeats();
     const seat = seats[playerId]!;
 
@@ -648,35 +678,59 @@ export class MatchRoom extends DurableObject<Env> {
     seat.lastAppliedClientSeq = clientMessage.clientSeq;
     seats[playerId] = seat;
 
-    this.broadcastEvents(result.events, seats, result.state, {
-      playerId,
-      clientSeq: clientMessage.clientSeq,
-    });
-    this.refreshTimersAfterStateChange(result.state);
+    // Residual 6: derive the post-command timers from `result.state`
+    // BEFORE persisting anything, and hand them straight to
+    // `broadcastEvents` so they land in the SAME `atomicWrite` as
+    // `seats`/`matchState`/`events` — never a separate write after the
+    // fact (see `deriveTimersAfterStateChange`'s and `atomicWrite`'s doc
+    // comments for why that used to be a bug).
+    const timers = this.deriveTimersAfterStateChange(result.state);
+    this.broadcastEvents(
+      result.events,
+      seats,
+      result.state,
+      { playerId, clientSeq: clientMessage.clientSeq },
+      timers,
+    );
+    await this.scheduleNextAlarm();
   }
 
   /**
-   * Persists `matchState`/`seats` and the new `events` in ONE
-   * `atomicWrite` (finding 13), then broadcasts the per-seat-projected
-   * events. `ackFor` (finding 12) is used ONLY to decide which recipient's
-   * copy of THIS SAME broadcast carries `ackClientSeq` — every seat still
-   * receives the real game events (an opponent needs to know a turn
-   * ended), just never a spurious empty "events" message the way the old
-   * duplicate-ack path used to send (see `applyClientCommand`'s
+   * Persists `matchState`/`seats`/`timers` and the new `events` in ONE
+   * `atomicWrite` (finding 13, residual 6), then broadcasts the per-seat-
+   * projected events. `ackFor` (finding 12) is used ONLY to decide which
+   * recipient's copy of THIS SAME broadcast carries `ackClientSeq` — every
+   * seat still receives the real game events (an opponent needs to know a
+   * turn ended), just never a spurious empty "events" message the way the
+   * old duplicate-ack path used to send (see `applyClientCommand`'s
    * `duplicate` branch, which now never calls this function at all).
+   * `timers`, when passed, is whatever `deriveTimersAfterStateChange`
+   * computed from `matchState` BEFORE this call — bundling it into the
+   * same transaction as `matchState` itself is the residual 6 fix: the
+   * old code persisted timers in a SEPARATE, LATER `atomicWrite` call
+   * after this one, so `matchState` and `timers` could be observed
+   * (however briefly) out of sync with each other.
    */
   private broadcastEvents(
     rawEvents: MatchEvent[],
     seats: Seats,
     matchState: MatchState,
     ackFor?: { playerId: PlayerId; clientSeq: number },
+    timers?: MatchTimers,
   ): void {
     const { toSeq } = this.atomicWrite({
       seats,
       matchState,
       events: rawEvents,
+      timers,
     });
-    const serverSeq = Math.max(0, toSeq);
+    // Residual 6: never clamp to 0 — `toSeq` is only ever negative (`-1`)
+    // when `rawEvents` was empty and nothing had been written before this
+    // call, i.e. genuinely "no events exist yet". Clamping it to `0` made
+    // that indistinguishable from "one event exists, at serverSeq 0" on
+    // the wire (`@gom/protocol`'s `EventsMessageSchema.serverSeq` now
+    // allows `-1` for exactly this reason).
+    const serverSeq = toSeq;
     const meta = this.getMeta();
 
     for (const playerId of meta.playerIds) {
@@ -706,9 +760,18 @@ export class MatchRoom extends DurableObject<Env> {
     }
   }
 
+  /** `clientSeq` is `undefined` for the transport-level rejections that
+   * fire before a validated `ClientMessage` exists to read a real one off
+   * of: `RATE_LIMITED` (residual 2 — now checked before the frame is even
+   * sized or decoded), `FRAME_TOO_LARGE`, `MALFORMED_MESSAGE`, and
+   * `PROTOCOL_VERSION_MISMATCH` (residual 5). See `@gom/protocol`'s
+   * `RejectedMessageSchema` doc comment. Every other `RejectedCode`
+   * (engine rejections, `WRONG_SEAT`, `MATCH_NOT_FOUND`, `STALE_SEQ`/
+   * `FUTURE_SEQ`, `SERVER_ONLY_COMMAND`) still passes the sender's real
+   * `clientSeq`. */
   private sendRejected(
     playerId: PlayerId,
-    clientSeq: number,
+    clientSeq: number | undefined,
     code: RejectedCode,
     reason: string,
   ): void {
@@ -721,10 +784,6 @@ export class MatchRoom extends DurableObject<Env> {
     });
   }
 
-  private sendError(playerId: PlayerId, message: string): void {
-    this.sendToSeat(playerId, { type: "error", v: PROTOCOL_VERSION, message });
-  }
-
   private handleSinceRequest(playerId: PlayerId, lastSeenSeq: number): void {
     const cursor = this.sql.exec<{ serverSeq: number; json: string }>(
       "SELECT serverSeq, json FROM events WHERE serverSeq > ? ORDER BY serverSeq ASC",
@@ -733,10 +792,14 @@ export class MatchRoom extends DurableObject<Env> {
     const rows = cursor.toArray();
 
     if (rows.length === 0) {
+      // Residual 6: send the real high-water mark, including a genuine
+      // `-1` for "no events exist at all" — never clamped to `0`, which
+      // would be indistinguishable on the wire from "you're caught up
+      // through serverSeq 0".
       this.sendToSeat(playerId, {
         type: "events",
         v: PROTOCOL_VERSION,
-        serverSeq: Math.max(0, this.highWaterMark()),
+        serverSeq: this.highWaterMark(),
         events: [],
       });
       return;
@@ -756,18 +819,42 @@ export class MatchRoom extends DurableObject<Env> {
   private handleResyncRequest(playerId: PlayerId): void {
     const state = this.getMatchState();
     const playerView = buildView(state, playerId, this.getEngineContext());
+    // Residual 6: same no-clamp fix as `handleSinceRequest`.
     this.sendToSeat(playerId, {
       type: "resync",
       v: PROTOCOL_VERSION,
-      serverSeq: Math.max(0, this.highWaterMark()),
+      serverSeq: this.highWaterMark(),
       view: playerView,
     });
   }
 
   // --- Timers (one alarm, earliest-deadline record) --------------------
 
-  private refreshTimersAfterStateChange(state: MatchState): void {
-    const timers = this.getTimers();
+  /**
+   * Pure computation, no storage write: derives the timers that should be
+   * in effect once `state` is persisted. Residual 6: this USED to be
+   * `refreshTimersAfterStateChange`, which read timers, mutated them, AND
+   * wrote them via its own separate `atomicWrite` call — always AFTER
+   * whichever `broadcastEvents` call had just persisted the `matchState`
+   * these timers are derived from. Two separate transactions for one
+   * logical state transition meant `matchState` and `timers` could (even
+   * if only for the current synchronous turn) be observed out of sync;
+   * every call site below now calls this FIRST, then hands the result to
+   * `broadcastEvents` (or its own `atomicWrite`) so timers commit in the
+   * SAME transaction as the state they were derived from.
+   *
+   * `base`, when passed, is the starting point to mutate instead of a
+   * fresh `this.getTimers()` read — callers that need to clear a field
+   * (e.g. `disconnectGraceAt[playerId]`) BEFORE the phase-based logic
+   * below runs pass their own pre-mutated copy so that clearing and the
+   * phase-based update land in the same returned object (and therefore
+   * the same eventual write) instead of two.
+   */
+  private deriveTimersAfterStateChange(
+    state: MatchState,
+    base: MatchTimers = this.getTimers(),
+  ): MatchTimers {
+    const timers = base;
     if (state.phase === "gameOver") {
       timers.turnTimeoutAt = null;
       timers.disconnectGraceAt = {};
@@ -787,8 +874,7 @@ export class MatchRoom extends DurableObject<Env> {
         timers.mulliganDeadlineAt = Date.now() + MULLIGAN_TIMEOUT_MS;
       }
     }
-    this.atomicWrite({ timers });
-    void this.scheduleNextAlarm();
+    return timers;
   }
 
   private async scheduleNextAlarm(): Promise<void> {
@@ -849,9 +935,18 @@ export class MatchRoom extends DurableObject<Env> {
     seat.consecutiveTimeouts += 1;
     seats[timedOutPlayerId] = seat;
 
-    this.broadcastEvents(result.events, seats, result.state);
+    // Residual 6: derive+persist timers atomically with EACH state write
+    // below, from whichever state that particular write is committing —
+    // not once, at the end, from whatever `finalState` ends up being.
+    const timersAfterEndTurn = this.deriveTimersAfterStateChange(result.state);
+    this.broadcastEvents(
+      result.events,
+      seats,
+      result.state,
+      undefined,
+      timersAfterEndTurn,
+    );
 
-    let finalState = result.state;
     if (
       seat.consecutiveTimeouts >= MAX_CONSECUTIVE_TIMEOUTS &&
       result.state.phase !== "gameOver"
@@ -864,28 +959,36 @@ export class MatchRoom extends DurableObject<Env> {
         engineCtx,
       );
       if (timeoutResult.ok) {
-        finalState = timeoutResult.state;
         seat.consecutiveTimeouts = 0;
         const seatsAfterTimeout = this.getSeats();
         seatsAfterTimeout[timedOutPlayerId] = seat;
+        // `deriveTimersAfterStateChange`'s default `base` re-reads
+        // storage, which by now reflects `timersAfterEndTurn` (already
+        // committed above) — this second derivation builds on top of
+        // that, then commits its OWN result in the SAME `atomicWrite` as
+        // `timeoutResult.state`.
+        const timersAfterTimeout = this.deriveTimersAfterStateChange(
+          timeoutResult.state,
+        );
         this.broadcastEvents(
           timeoutResult.events,
           seatsAfterTimeout,
           timeoutResult.state,
+          undefined,
+          timersAfterTimeout,
         );
       }
     }
 
-    this.refreshTimersAfterStateChange(finalState);
+    await this.scheduleNextAlarm();
   }
 
   private async handleDisconnectGrace(playerId: PlayerId): Promise<void> {
-    const timers = this.getTimers();
-    delete timers.disconnectGraceAt[playerId];
-    this.atomicWrite({ timers });
-
     const state = this.getMatchState();
     if (state.phase === "gameOver") {
+      const timers = this.getTimers();
+      delete timers.disconnectGraceAt[playerId];
+      this.atomicWrite({ timers });
       await this.scheduleNextAlarm();
       return;
     }
@@ -896,13 +999,24 @@ export class MatchRoom extends DurableObject<Env> {
       { type: "Concede", playerId },
       engineCtx,
     );
-    let finalState = state;
-    if (result.ok) {
-      finalState = result.state;
-      const seats = this.getSeats();
-      this.broadcastEvents(result.events, seats, result.state);
+    if (!result.ok) {
+      const timers = this.getTimers();
+      delete timers.disconnectGraceAt[playerId];
+      this.atomicWrite({ timers });
+      await this.scheduleNextAlarm();
+      return;
     }
-    this.refreshTimersAfterStateChange(finalState);
+
+    // Residual 6: clear THIS seat's grace deadline in the SAME base
+    // object `deriveTimersAfterStateChange` then applies its phase-based
+    // logic to — one derived `timers` value, committed in the SAME
+    // `atomicWrite` as the `Concede`'s own `seats`/`matchState`/`events`.
+    const seats = this.getSeats();
+    const base = this.getTimers();
+    delete base.disconnectGraceAt[playerId];
+    const timers = this.deriveTimersAfterStateChange(result.state, base);
+    this.broadcastEvents(result.events, seats, result.state, undefined, timers);
+    await this.scheduleNextAlarm();
   }
 
   /**
@@ -915,12 +1029,17 @@ export class MatchRoom extends DurableObject<Env> {
    * broadcast in this file.
    */
   private async handleMulliganTimeout(): Promise<void> {
-    const timers = this.getTimers();
-    timers.mulliganDeadlineAt = null;
-    this.atomicWrite({ timers });
+    // Residual 6: clear `mulliganDeadlineAt` in the SAME base object the
+    // post-loop `deriveTimersAfterStateChange` call mutates further below
+    // — one derived value, one eventual write, instead of clearing it
+    // here via its own `atomicWrite` and re-deriving/re-writing again
+    // after the loop.
+    const base = this.getTimers();
+    base.mulliganDeadlineAt = null;
 
     const state = this.getMatchState();
     if (state.phase !== "mulligan") {
+      this.atomicWrite({ timers: base });
       await this.scheduleNextAlarm();
       return;
     }
@@ -943,31 +1062,52 @@ export class MatchRoom extends DurableObject<Env> {
       }
     }
 
+    const timers = this.deriveTimersAfterStateChange(currentState, base);
     if (allEvents.length > 0) {
       const seats = this.getSeats();
-      this.broadcastEvents(allEvents, seats, currentState);
+      this.broadcastEvents(allEvents, seats, currentState, undefined, timers);
+    } else {
+      // No seat actually needed mulliganing (a stale alarm) — nothing to
+      // broadcast, but the cleared/derived timers still need to land.
+      this.atomicWrite({ timers });
     }
-    this.refreshTimersAfterStateChange(currentState);
+    await this.scheduleNextAlarm();
   }
 
   private async handleRoomExpiry(): Promise<void> {
-    const timers = this.getTimers();
-    timers.roomExpiryAt = null;
-    this.atomicWrite({ timers });
+    const base = this.getTimers();
+    base.roomExpiryAt = null;
 
     const state = this.getMatchState();
-    if (state.phase !== "gameOver") {
-      // Finding 10: a room that expires with no one at fault ends in a
-      // no-fault DRAW (`Abort`), never a `Concede` blaming whoever
-      // happened to be active — the previous behavior arbitrarily
-      // penalized "whoever's turn it is" for a room simply timing out,
-      // which has nothing to do with either player's actual conduct.
-      const engineCtx = this.getEngineContext();
-      const result = applyCommand(state, { type: "Abort" }, engineCtx);
-      if (result.ok) {
-        const seats = this.getSeats();
-        this.broadcastEvents(result.events, seats, result.state);
-      }
+    if (state.phase === "gameOver") {
+      this.atomicWrite({ timers: base });
+      await this.scheduleNextAlarm();
+      return;
+    }
+
+    // Finding 10: a room that expires with no one at fault ends in a
+    // no-fault DRAW (`Abort`), never a `Concede` blaming whoever happened
+    // to be active — the previous behavior arbitrarily penalized
+    // "whoever's turn it is" for a room simply timing out, which has
+    // nothing to do with either player's actual conduct.
+    const engineCtx = this.getEngineContext();
+    const result = applyCommand(state, { type: "Abort" }, engineCtx);
+    if (result.ok) {
+      // Residual 6: `Abort` always lands the match in `gameOver`, so
+      // `deriveTimersAfterStateChange` clears every remaining timer
+      // (turn/disconnect-grace/mulligan) — not just `roomExpiryAt` — in
+      // the SAME `atomicWrite` as the `Abort`'s own state/events/seats.
+      const seats = this.getSeats();
+      const timers = this.deriveTimersAfterStateChange(result.state, base);
+      this.broadcastEvents(
+        result.events,
+        seats,
+        result.state,
+        undefined,
+        timers,
+      );
+    } else {
+      this.atomicWrite({ timers: base });
     }
     await this.scheduleNextAlarm();
   }

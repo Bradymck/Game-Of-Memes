@@ -96,11 +96,17 @@ type _RejectedCodeIsExactlyEngineCodesPlusProtocolOnly = Expect<
   MutuallyAssignable<RejectedCode, EngineErrorCode | ProtocolOnlyRejectedCode>
 >;
 
+/** Residual 6: `-1` is a legal `serverSeq` (mirroring `SinceRequestSchema.
+ * lastSeenSeq`'s own `-1` sentinel below) — "no events exist yet" — so a
+ * caller that clamped it to `0` before sending could never be told apart
+ * from "one event exists, at serverSeq 0". `MatchRoom` never clamps this
+ * anymore (see its `highWaterMark`/`atomicWrite` doc comments); the wire
+ * schema has to actually allow the value it now sends. */
 const EventsMessageSchema = z
   .object({
     type: z.literal("events"),
     v: z.literal(PROTOCOL_VERSION),
-    serverSeq: z.number().int().nonnegative(),
+    serverSeq: z.number().int().min(-1),
     ackClientSeq: z.number().int().nonnegative().optional(),
     events: z.array(MatchEventSchema),
   })
@@ -110,7 +116,7 @@ const ResyncMessageSchema = z
   .object({
     type: z.literal("resync"),
     v: z.literal(PROTOCOL_VERSION),
-    serverSeq: z.number().int().nonnegative(),
+    serverSeq: z.number().int().min(-1),
     view: PlayerViewSchema,
   })
   .strict();
@@ -119,7 +125,15 @@ const RejectedMessageSchema = z
   .object({
     type: z.literal("rejected"),
     v: z.literal(PROTOCOL_VERSION),
-    clientSeq: z.number().int().nonnegative(),
+    // Residual 5: several protocol/transport-level codes (`FRAME_TOO_
+    // LARGE`, `MALFORMED_MESSAGE`, `PROTOCOL_VERSION_MISMATCH`,
+    // `MATCH_NOT_FOUND`) can fire before `MatchRoom` has a validated
+    // `ClientMessage` to read a real `clientSeq` off of — an oversized or
+    // unparseable frame, or one addressed to the wrong protocol version,
+    // never reaches the point where `clientSeq` is known. `clientSeq` is
+    // optional for exactly those cases; every other `RejectedCode` still
+    // carries the real one.
+    clientSeq: z.number().int().nonnegative().optional(),
     reason: z.string(),
     code: RejectedCodeSchema,
   })
@@ -164,7 +178,7 @@ const WelcomeMessageSchema = z
   .object({
     type: z.literal("welcome"),
     v: z.literal(PROTOCOL_VERSION),
-    serverSeq: z.number().int().nonnegative(),
+    serverSeq: z.number().int().min(-1),
     view: PlayerViewSchema,
   })
   .strict();
