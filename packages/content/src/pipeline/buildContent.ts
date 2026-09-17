@@ -1,12 +1,13 @@
 import type { CardDefinition } from "@gom/engine";
 import type { CollectionRegistryEntry } from "../registry/schema";
 import { isClassifiable } from "../registry/policy";
+import type { RawAttribute } from "../classifier/normalize";
 import { normalizeAttributes } from "../classifier/normalize";
 import { classify } from "../classifier/classify";
-import { designKey } from "../classifier/designKey";
+import { designKey, isRichDesign } from "../classifier/designKey";
 import { stableChecksum } from "../classifier/hash";
 import type { ContentManifest } from "../manifest";
-import type { RawSnapshot, RawTokenSample } from "./rawSnapshot";
+import type { RawSnapshot, RawDesignSample } from "./rawSnapshot";
 import { stableStringify } from "./stableStringify";
 
 /**
@@ -20,11 +21,14 @@ import { stableStringify } from "./stableStringify";
  * provable by actually shelling out to the CLI script twice.
  *
  * For each classifiable registry entry with a raw snapshot: groups that
- * collection's raw token samples by design key, classifies ONE
- * representative sample per group (the lowest `tokenId`, for determinism —
- * "lowest" rather than "first in file order" so even a raw snapshot
- * written in a different sample order classifies identically), and
- * collects the resulting definitions (sorted by `id`) into
+ * collection's raw DESIGN samples by design key (in the common case, one
+ * Wield all-metadata row already IS one design — this grouping is a
+ * defensive collapse for the case where two raw rows compute the same
+ * key, e.g. two sparse designs of the same rarity, or a duplicate row),
+ * classifies ONE representative sample per group (the lowest `id`, for
+ * determinism — "lowest" rather than "first in file order" so even a raw
+ * snapshot written in a different sample order classifies identically),
+ * and collects the resulting definitions (sorted by `id`) into
  * `generatedBySlug`. A registry entry with `isClassifiable(policy) ===
  * false`, or with no matching raw snapshot at all, contributes nothing
  * (not an error — `verify.ts`/`STATE.md` report coverage separately).
@@ -40,30 +44,141 @@ export interface BuildContentResult {
   manifest: ContentManifest;
 }
 
-function groupSamplesByDesignKey(
-  samples: readonly RawTokenSample[],
-  registryEntry: CollectionRegistryEntry,
-): Map<string, RawTokenSample[]> {
-  const groups = new Map<string, RawTokenSample[]>();
-  for (const sample of samples) {
-    const normalized = normalizeAttributes(sample.attributes);
-    if (!normalized.rarity) continue; // malformed sample — skip, don't crash the build
-    const id = designKey(normalized, registryEntry, sample.name);
-    const group = groups.get(id);
-    if (group) group.push(sample);
-    else groups.set(id, [sample]);
+/**
+ * Adapts a raw DESIGN sample (Wield all-metadata shape: `rarity` as its
+ * own field, `traits: {key, value}[]`) into the synthetic
+ * `{trait_type, value}[]` attribute list `classifier/normalize.ts`
+ * already knows how to sanitize/split — reusing that module unchanged
+ * rather than teaching it a second input shape. `Rarity` is synthesized
+ * first so it lands in `normalize.ts`'s STANDARD_TRAIT_TYPES branch
+ * exactly like every other rarity source in this package.
+ */
+function designSampleToAttributes(sample: RawDesignSample): RawAttribute[] {
+  const attributes: RawAttribute[] = [
+    { trait_type: "Rarity", value: sample.rarity },
+  ];
+  for (const trait of sample.traits) {
+    attributes.push({ trait_type: trait.key, value: trait.value });
   }
-  return groups;
+  return attributes;
 }
 
-/** Deterministic tokenId comparison: numeric when both sides parse as
- * integers (the common case), lexicographic otherwise — never relies on
- * array/object iteration order. */
-function compareTokenIds(a: string, b: string): number {
+/** Deterministic design-id comparison: numeric when both sides parse as
+ * integers, lexicographic otherwise (Wield's real design `id` is a
+ * 24-hex-char ObjectId string, which never parses as a finite number, so
+ * this is effectively `localeCompare` on live data today — the numeric
+ * branch stays for the on-chain-tokenId-shaped fixture/test data this
+ * function also has to handle) — never relies on array/object iteration
+ * order. */
+function compareRawDesignIds(a: string, b: string): number {
   const numA = Number(a);
   const numB = Number(b);
   if (Number.isFinite(numA) && Number.isFinite(numB)) return numA - numB;
   return a.localeCompare(b);
+}
+
+/** A rich design's real-content fingerprint — what actually distinguishes
+ * two designs beyond whatever name `classify.ts`'s `designKey` happened
+ * to pick for them. Rarity is included because `registryEntry.
+ * editionOverride` designs are otherwise indistinguishable from a shared
+ * displayName alone. */
+function sampleFingerprint(sample: RawDesignSample): string {
+  const traits = [...sample.traits]
+    .map((t) => `${t.key}=${t.value}`)
+    .sort()
+    .join(",");
+  return `${sample.imageUrl ?? ""}|${traits}|${sample.rarity}`;
+}
+
+interface DesignGroup {
+  samples: RawDesignSample[];
+  /** Set only when this group's key had to be disambiguated from another
+   * design that computed the same NATURAL `designKey` — see
+   * `groupSamplesByDesignKey`'s own doc comment (finding #4). */
+  designIdSuffix?: string;
+}
+
+/**
+ * Groups a collection's raw DESIGN samples by design key — in the common
+ * case, one Wield all-metadata row already IS one design, and this is a
+ * defensive collapse for the case where two raw rows compute the same
+ * key (a true duplicate row, or two sparse designs of the same rarity,
+ * which is the WHOLE POINT of sparse collapsing).
+ *
+ * REWRITTEN (finding #4, BLOCKER): a rich design's picked NAME
+ * (`classifier/designKey.ts`'s `pickDesignName`) is not always unique per
+ * REAL design — verified against `mythic-y2kgames`'s real data: all 40
+ * designs are genuinely distinct (40 distinct `imageUrl`s), but they
+ * share only 6 distinct `game` trait values (the collection's
+ * `richTraitKeys` fallback name source, since it has no per-character
+ * `name` trait), so naively keying by `designKey`'s output alone would
+ * have silently collapsed 40 real designs down to 6 definitions — a
+ * content-coverage bug, not a feature. Distinguished here from a
+ * LEGITIMATE collapse (two rows describing the literal same design, or a
+ * sparse design's intentional per-rarity collapse) by `sampleFingerprint`
+ * (imageUrl + sorted traits + rarity): the FIRST sample (by `id`, for
+ * determinism regardless of the raw snapshot's own array order) to
+ * produce a given natural key keeps that clean key; every subsequent
+ * sample computing the SAME natural key but a DIFFERENT fingerprint is a
+ * real, different design that happened to share a name source, and gets
+ * `designIdSuffix` set to its own stable raw `id` prefix so `classify()`
+ * (via `ClassifyOptions.designIdSuffix`) gives it a distinct
+ * `CardDefinition.id` instead of being dropped. A sparse design never
+ * triggers this path (`isRichDesign` gates it) — sparse collapsing by
+ * rarity alone stays exactly as intentional as before.
+ */
+function groupSamplesByDesignKey(
+  samples: readonly RawDesignSample[],
+  registryEntry: CollectionRegistryEntry,
+): Map<string, DesignGroup> {
+  const groups = new Map<string, DesignGroup>();
+  // Fingerprint -> resolved key, scoped per natural key, so which
+  // fingerprint "wins" the clean (unsuffixed) key never depends on the
+  // raw snapshot's own array order.
+  const resolvedKeysByNaturalKey = new Map<string, Map<string, string>>();
+
+  const sorted = [...samples].sort((a, b) => compareRawDesignIds(a.id, b.id));
+
+  for (const sample of sorted) {
+    const normalized = normalizeAttributes(designSampleToAttributes(sample));
+    if (!normalized.rarity) continue; // malformed sample — skip, don't crash the build
+    const naturalKey = designKey(normalized, registryEntry, sample.name);
+
+    let resolvedKey = naturalKey;
+    let designIdSuffix: string | undefined;
+    if (isRichDesign(normalized, registryEntry)) {
+      const fingerprint = sampleFingerprint(sample);
+      let byFingerprint = resolvedKeysByNaturalKey.get(naturalKey);
+      if (!byFingerprint) {
+        byFingerprint = new Map();
+        resolvedKeysByNaturalKey.set(naturalKey, byFingerprint);
+      }
+      const existing = byFingerprint.get(fingerprint);
+      if (existing) {
+        resolvedKey = existing;
+      } else if (byFingerprint.size === 0) {
+        byFingerprint.set(fingerprint, naturalKey);
+      } else {
+        // The FULL raw id, not a short prefix: verified against real
+        // `mythic-y2kgames` data that a MongoDB ObjectId's leading bytes
+        // (a timestamp + machine/process identifier) are IDENTICAL across
+        // every design in a single ingest batch — all 40 real ids here
+        // share the same first 8 hex chars, which would have silently
+        // collided every "different design, same natural key" case back
+        // together under a short-prefix suffix. The full id is unique by
+        // construction (verified: 40 distinct full ids for 40 distinct
+        // designs), at the cost of a less pretty definition id.
+        designIdSuffix = sample.id;
+        resolvedKey = `${naturalKey}-${designIdSuffix}`;
+        byFingerprint.set(fingerprint, resolvedKey);
+      }
+    }
+
+    const group = groups.get(resolvedKey);
+    if (group) group.samples.push(sample);
+    else groups.set(resolvedKey, { samples: [sample], designIdSuffix });
+  }
+  return groups;
 }
 
 export function buildContent(input: BuildContentInput): BuildContentResult {
@@ -82,14 +197,17 @@ export function buildContent(input: BuildContentInput): BuildContentResult {
     const groups = groupSamplesByDesignKey(raw.samples, registryEntry);
     const definitions: CardDefinition[] = [];
 
-    for (const samples of groups.values()) {
-      const representative = [...samples].sort((a, b) =>
-        compareTokenIds(a.tokenId, b.tokenId),
+    for (const group of groups.values()) {
+      const representative = [...group.samples].sort((a, b) =>
+        compareRawDesignIds(a.id, b.id),
       )[0]!;
-      const normalized = normalizeAttributes(representative.attributes);
+      const normalized = normalizeAttributes(
+        designSampleToAttributes(representative),
+      );
       const definition = classify(normalized, registryEntry, {
         displayName: representative.name,
-        image: representative.image,
+        image: representative.imageUrl,
+        designIdSuffix: group.designIdSuffix,
       });
       definitions.push(definition);
     }
@@ -106,7 +224,11 @@ export function buildContent(input: BuildContentInput): BuildContentResult {
     for (const definition of definitions) {
       manifest.designs[definition.id] = {
         collectionSlug: registryEntry.collectionSlug,
-        pinnedImage: definition.metadata.image,
+        // Not pinned — see `manifest.ts`'s `ManifestDesignEntrySchema` doc
+        // comment (finding #6): this is the design's source `imageUrl`
+        // recorded verbatim, never re-hosted by this content version.
+        sourceImageUrl: definition.metadata.image,
+        pinned: false,
       };
     }
   }

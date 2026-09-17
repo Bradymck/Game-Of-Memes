@@ -1,181 +1,267 @@
 /**
  * `content:ingest` — Node script (real network I/O; excluded from this
  * package's `tsconfig.json` typecheck, same treatment `packages/engine/
- * scripts/make-golden.ts` and `packages/ai/sim/cli.ts` get). Samples each
- * registered collection's ON-CHAIN token metadata directly (`viem`
- * multicall against the exact `PACK_ABI` `apps/web/app/api/cards/
- * route.ts` already uses — `getTokenRarity` to find opened tokens,
- * `tokenURI` + a JSON fetch for their metadata) and writes a raw snapshot
- * per collection to `raw/<slug>.json`.
+ * scripts/make-golden.ts` and `packages/ai/sim/cli.ts` get). Pulls every
+ * card DESIGN for each registered, classifiable collection from Wield's
+ * bulk metadata endpoint and writes a raw snapshot per collection to
+ * `raw/<slug>.json`.
  *
- * WHY on-chain sampling instead of a Wield "all-metadata" bulk endpoint:
- * the task brief describes one, but no such endpoint could be found
- * (every guessed path 404s — `GET /vibe/boosterbox/contractAddress/
- * {address}` is the only confirmed-working Wield read, and it returns
- * collection-level info, not a card-design listing). `apps/web`'s own
- * production read path (`app/api/cards/route.ts`) never called such an
- * endpoint either — it always went straight to on-chain `tokenURI`. This
- * script does the same, for real: sampling token IDs, keeping ones with
- * on-chain `getTokenRarity() > 0`, and fetching each one's real tokenURI
- * JSON metadata. `WIELD_API_KEY` is read (never printed) only to log
- * whether it's present — it's not required for on-chain sampling and
- * nothing in this script sends it anywhere.
+ * REWRITTEN (finding #1, BLOCKER — verified against the live API by an
+ * independent reviewer): a prior version of this script believed no
+ * Wield bulk-metadata listing endpoint existed and fell back to scanning
+ * on-chain `tokenId` ranges via `getTokenRarity()`/`tokenURI()` multicall
+ * — real network calls, but sampling only a handful of tokens per
+ * collection (25 by construction) and inferring designs from whatever
+ * happened to be opened on-chain at ingest time, which is why one
+ * collection (`based-kids`) fell back to a hand-constructed fixture when
+ * its scan window found zero opened tokens. That endpoint DOES exist:
  *
- * No owner addresses anywhere in this flow (tokenIds are scanned by
- * range, never by wallet) — the raw snapshot this writes never contains
- * one, satisfying the "no owner addresses" HARD RULE by construction.
+ *   GET https://build.wield.xyz/vibe/boosterbox/contractAddress/{contractAddress}/all-metadata
+ *   header: API-KEY: <key>
+ *
+ * confirmed HTTP 200 for all 7 registered contracts, returning EVERY
+ * design directly (`{success, metadata: [...], totalTokens}` — no
+ * `tokenId` scanning, no chain calls, no sampling: `metadata.length`
+ * already equals the collection's real design count, e.g. 111 for
+ * `based-kids`, 1000 for `rotten-riches`). This script now calls that
+ * endpoint exclusively; the on-chain sampler is deleted.
+ *
+ * Response shape per design row (`metadata[i]`), trimmed to what
+ * `mapDesignRow` below keeps: `id` (a MongoDB ObjectId, returned as
+ * `{buffer: {"0": n, ..., "11": n}}` — `objectIdBufferToHex` turns this
+ * into a plain 24-hex-char string), `name`, `description`, `imageUrl`,
+ * `odds.rarity` (one of the 5 tiers, already title-cased), `tokenRange`
+ * (`{start, end, count}`), `traits: [{key, value}]` (creator custom
+ * traits — empty array for a sparse design). Everything else the real
+ * response carries (`originalImageUrl`, `wear`, `foil`, `isActive`,
+ * `contractAddress`, `chainId`, `createdAt`, `updatedAt`, `disableFoil`,
+ * `disableWear`, ...) is dropped — per the HARD RULE "strip anything
+ * that is not card metadata; no owner addresses" (there is no owner
+ * anywhere in this response to begin with; it's a design-level catalog,
+ * not an ownership listing).
+ *
+ * Pagination: empirically, all 7 collections (including `rotten-riches`
+ * at 1000 designs) return their FULL design list in one response with no
+ * cursor/`hasMore`/`nextPage` field of any kind. `fetchAllDesigns` below
+ * still defensively loops on a `cursor`-shaped field if one ever appears
+ * in a future response, capped the same way `chain/
+ * resolveOwnedInstances.ts`'s `fetchAllOwnedItems` caps Wield pagination
+ * (finding #9), so a future paginated response can't hang this script
+ * either.
+ *
+ * `WIELD_API_KEY` is read from the environment (populated by the shell
+ * that invokes this script from Keychain, per the HARD RULE — this file
+ * never mentions Keychain, never prints the key, never writes it to
+ * disk) and sent as the `API-KEY` header. If it's missing, or every
+ * attempt against the endpoint fails, `ingestFixture` below is the
+ * documented fallback.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createPublicClient, http } from "viem";
-import { base } from "viem/chains";
 
 import { COLLECTION_REGISTRY, isClassifiable } from "../src/registry/index";
 import type { CollectionRegistryEntry } from "../src/registry/schema";
-import { PACK_ABI, ipfsToHttp } from "../src/chain/index";
 import {
   RawSnapshotSchema,
   type RawSnapshot,
-  type RawTokenSample,
+  type RawDesignSample,
+  type RawTrait,
 } from "../src/pipeline/rawSnapshot";
 import { FIXTURE_SAMPLES } from "./fixtures/rawSamples";
 
-/**
- * `GOM_BASE_RPC_URL` (explicit override) > an Alchemy Base mainnet RPC
- * built from `ALCHEMY_API_KEY` (an existing Keychain secret already
- * documented for game-project use, `security find-generic-password -a
- * openclaw -s alchemy-api-key -w`, read into this env var the same
- * never-printed, never-written-to-disk way `WIELD_API_KEY` is) > the free
- * public `mainnet.base.org` endpoint. The public endpoint alone proved
- * too rate-limited for a `multicall` batch during this stage's own
- * pipeline run (every call in every batch came back `"failure"` under
- * load, while individual `readContract` calls against the same RPC
- * succeeded — a public-endpoint capacity issue, not a contract/ABI bug);
- * Alchemy's endpoint handled the exact same batched calls reliably.
- */
-const RPC_URL =
-  process.env.GOM_BASE_RPC_URL ??
-  (process.env.ALCHEMY_API_KEY
-    ? `https://base-mainnet.g.alchemy.com/v2/${process.env.ALCHEMY_API_KEY}`
-    : "https://mainnet.base.org");
-const SCAN_RANGE = 300;
-const SCAN_CHUNK = 25;
-const SAMPLE_TARGET = 25;
-const FETCH_TIMEOUT_MS = 15_000;
-const MAX_RETRIES = 3;
+const WIELD_BASE_URL = "https://build.wield.xyz/vibe/boosterbox";
+const FETCH_TIMEOUT_MS = 20_000;
+const MAX_RETRIES = 4;
+const MAX_PAGES = 50;
 
-const client = createPublicClient({ chain: base, transport: http(RPC_URL) });
+interface WieldObjectId {
+  buffer?: Record<string, number>;
+}
 
-async function withRetry<T>(label: string, fn: () => Promise<T>): Promise<T> {
+interface WieldDesignRow {
+  id?: WieldObjectId | string;
+  name?: unknown;
+  description?: unknown;
+  imageUrl?: unknown;
+  tokenRange?: { start?: unknown; end?: unknown; count?: unknown };
+  traits?: { key?: unknown; value?: unknown }[];
+  odds?: { rarity?: unknown };
+  /** Defensive: not observed on any of the 7 registered contracts today
+   * (every response returns every design in one page), but checked in
+   * case a future/different collection's response ever pages. */
+  nextCursor?: unknown;
+  cursor?: unknown;
+}
+
+interface WieldAllMetadataResponse {
+  success?: unknown;
+  metadata?: WieldDesignRow[];
+  nextCursor?: unknown;
+  cursor?: unknown;
+}
+
+/** Turns Wield's `{buffer: {"0": n, ..., "11": n}}` MongoDB ObjectId
+ * shape into the plain 24-hex-char string form — this package's own
+ * `RawDesignSample.id`, used only for deterministic tie-breaking
+ * (`buildContent.ts`'s `compareRawDesignIds`), never surfaced to a
+ * player. Falls back to `String(id)` for anything else so a future API
+ * change that returns a plain string id degrades gracefully instead of
+ * throwing. */
+function objectIdToHex(id: WieldObjectId | string | undefined): string {
+  if (typeof id === "string" && id.length > 0) return id;
+  const buffer = id && typeof id === "object" ? id.buffer : undefined;
+  if (!buffer) return "";
+  const bytes: string[] = [];
+  for (let i = 0; i < 12; i++) {
+    const byte = buffer[String(i)];
+    if (typeof byte !== "number") return "";
+    bytes.push(byte.toString(16).padStart(2, "0"));
+  }
+  return bytes.join("");
+}
+
+function mapTraits(raw: WieldDesignRow["traits"]): RawTrait[] {
+  if (!Array.isArray(raw)) return [];
+  const traits: RawTrait[] = [];
+  for (const entry of raw) {
+    if (typeof entry?.key !== "string" || typeof entry?.value !== "string") {
+      continue;
+    }
+    traits.push({ key: entry.key, value: entry.value });
+  }
+  return traits;
+}
+
+function mapDesignRow(row: WieldDesignRow): RawDesignSample | undefined {
+  const id = objectIdToHex(row.id);
+  const rarity = row.odds?.rarity;
+  if (
+    id.length === 0 ||
+    typeof row.name !== "string" ||
+    row.name.length === 0 ||
+    typeof rarity !== "string" ||
+    rarity.length === 0
+  ) {
+    return undefined;
+  }
+  const tokenRange =
+    row.tokenRange &&
+    typeof row.tokenRange.start === "number" &&
+    typeof row.tokenRange.end === "number" &&
+    typeof row.tokenRange.count === "number"
+      ? {
+          start: row.tokenRange.start,
+          end: row.tokenRange.end,
+          count: row.tokenRange.count,
+        }
+      : undefined;
+
+  return {
+    id,
+    name: row.name,
+    ...(typeof row.description === "string"
+      ? { description: row.description }
+      : {}),
+    ...(typeof row.imageUrl === "string" ? { imageUrl: row.imageUrl } : {}),
+    rarity,
+    ...(tokenRange ? { tokenRange } : {}),
+    traits: mapTraits(row.traits),
+  };
+}
+
+function extractCursor(value: unknown): string | undefined {
+  return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
+async function fetchWithBackoff(
+  url: string,
+  headers: Record<string, string>,
+): Promise<Response> {
   let lastError: unknown;
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
     try {
-      return await fn();
+      const response = await fetch(url, {
+        headers,
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
+      if (response.status === 429) {
+        const retryAfterHeader = response.headers.get("retry-after");
+        const retryAfterMs = retryAfterHeader
+          ? Number(retryAfterHeader) * 1000
+          : NaN;
+        const backoffMs = Number.isFinite(retryAfterMs)
+          ? retryAfterMs
+          : 1000 * 2 ** attempt;
+        console.warn(
+          `  429 rate-limited, backing off ${backoffMs}ms (attempt ${attempt}/${MAX_RETRIES})`,
+        );
+        await new Promise((resolve) => setTimeout(resolve, backoffMs));
+        continue;
+      }
+      return response;
     } catch (error) {
       lastError = error;
       const backoffMs = 500 * attempt;
       console.warn(
-        `  retry ${attempt}/${MAX_RETRIES} for ${label} after ${backoffMs}ms (${String(error).slice(0, 120)})`,
+        `  retry ${attempt}/${MAX_RETRIES} after ${backoffMs}ms (${String(error).slice(0, 160)})`,
       );
       await new Promise((resolve) => setTimeout(resolve, backoffMs));
     }
   }
-  throw lastError;
-}
-
-async function findOpenedTokenIds(
-  contractAddress: `0x${string}`,
-  scanRange: number,
-  target: number,
-): Promise<number[]> {
-  const found: number[] = [];
-  for (
-    let start = 1;
-    start <= scanRange && found.length < target;
-    start += SCAN_CHUNK
-  ) {
-    const ids = Array.from(
-      { length: Math.min(SCAN_CHUNK, scanRange - start + 1) },
-      (_, i) => start + i,
-    );
-    const calls = ids.map((id) => ({
-      address: contractAddress,
-      abi: PACK_ABI,
-      functionName: "getTokenRarity" as const,
-      args: [BigInt(id)] as const,
-    }));
-    const results = await withRetry(`getTokenRarity[${start}..]`, () =>
-      client.multicall({ contracts: calls, allowFailure: true }),
-    );
-    for (let i = 0; i < ids.length; i++) {
-      const r = results[i];
-      if (r && r.status === "success" && Number(r.result[0]) > 0) {
-        found.push(ids[i]!);
-        if (found.length >= target) break;
-      }
-    }
-  }
-  return found;
-}
-
-async function fetchSamples(
-  contractAddress: `0x${string}`,
-  tokenIds: number[],
-): Promise<RawTokenSample[]> {
-  const uriCalls = tokenIds.map((id) => ({
-    address: contractAddress,
-    abi: PACK_ABI,
-    functionName: "tokenURI" as const,
-    args: [BigInt(id)] as const,
-  }));
-  const uriResults = await withRetry("tokenURI batch", () =>
-    client.multicall({ contracts: uriCalls, allowFailure: true }),
+  throw (
+    lastError ?? new Error(`fetchWithBackoff: exhausted retries for ${url}`)
   );
+}
 
-  const samples: RawTokenSample[] = [];
-  for (let i = 0; i < tokenIds.length; i++) {
-    const result = uriResults[i];
-    if (!result || result.status !== "success") continue;
-    try {
-      const httpUri = ipfsToHttp(result.result);
-      const response = await fetch(httpUri, {
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      });
-      if (!response.ok) continue;
-      const meta = (await response.json()) as {
-        name?: unknown;
-        image?: unknown;
-        attributes?: unknown;
-      };
-      samples.push({
-        tokenId: String(tokenIds[i]),
-        ...(typeof meta.name === "string" ? { name: meta.name } : {}),
-        ...(typeof meta.image === "string" ? { image: meta.image } : {}),
-        attributes: Array.isArray(meta.attributes)
-          ? (meta.attributes as Record<string, unknown>[])
-          : [],
-      });
-    } catch (error) {
-      console.warn(
-        `  tokenId ${tokenIds[i]}: metadata fetch failed (${String(error).slice(0, 120)})`,
+/**
+ * Fetches every design for one contract from Wield's all-metadata
+ * endpoint. Loops on a cursor if the response ever carries one (see the
+ * file header comment — not observed live on any of the 7 registered
+ * contracts, defensive only), capped at `MAX_PAGES` per the same
+ * bounded-pagination posture finding #9 applies to `chain/
+ * resolveOwnedInstances.ts`.
+ */
+async function fetchAllDesigns(
+  contractAddress: string,
+  apiKey: string | undefined,
+): Promise<WieldDesignRow[]> {
+  const headers: Record<string, string> = apiKey ? { "API-KEY": apiKey } : {};
+  const rows: WieldDesignRow[] = [];
+  let cursor: string | undefined;
+
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const url = new URL(
+      `${WIELD_BASE_URL}/contractAddress/${contractAddress}/all-metadata`,
+    );
+    if (cursor) url.searchParams.set("cursor", cursor);
+
+    const response = await fetchWithBackoff(url.toString(), headers);
+    if (!response.ok) {
+      throw new Error(
+        `all-metadata request failed: HTTP ${response.status} ${response.statusText}`,
       );
     }
+    const body = (await response.json()) as WieldAllMetadataResponse;
+    if (Array.isArray(body.metadata)) rows.push(...body.metadata);
+
+    const nextCursor = extractCursor(body.nextCursor ?? body.cursor);
+    if (!nextCursor || nextCursor === cursor) break;
+    cursor = nextCursor;
+    console.log(`  paginating (page ${page + 2})...`);
   }
-  return samples;
+
+  return rows;
 }
 
 async function ingestLive(
   entry: CollectionRegistryEntry,
+  apiKey: string | undefined,
 ): Promise<RawSnapshot | undefined> {
-  const contractAddress = entry.contractAddress as `0x${string}`;
-  const openedIds = await findOpenedTokenIds(
-    contractAddress,
-    SCAN_RANGE,
-    SAMPLE_TARGET,
-  );
-  if (openedIds.length === 0) return undefined;
-  const samples = await fetchSamples(contractAddress, openedIds);
+  const rows = await fetchAllDesigns(entry.contractAddress, apiKey);
+  const samples = rows
+    .map(mapDesignRow)
+    .filter((s): s is RawDesignSample => s !== undefined);
   if (samples.length === 0) return undefined;
   return {
     collectionSlug: entry.collectionSlug,
@@ -201,18 +287,10 @@ function ingestFixture(
 }
 
 async function main(): Promise<void> {
-  const wieldKey = process.env.WIELD_API_KEY;
+  const apiKey = process.env.WIELD_API_KEY;
   console.log(
-    `WIELD_API_KEY: ${wieldKey ? "found (not required for on-chain sampling)" : "MISSING"}`,
+    `WIELD_API_KEY: ${apiKey ? "found" : "MISSING — live requests will likely 401/403; falling back to fixtures per collection"}`,
   );
-  // Never print `RPC_URL` itself when it embeds `ALCHEMY_API_KEY` — log
-  // only which source was used.
-  const rpcSource = process.env.GOM_BASE_RPC_URL
-    ? "GOM_BASE_RPC_URL override"
-    : process.env.ALCHEMY_API_KEY
-      ? "Alchemy (ALCHEMY_API_KEY)"
-      : "public mainnet.base.org";
-  console.log(`RPC: ${rpcSource}`);
 
   const rawDir = join(dirname(fileURLToPath(import.meta.url)), "..", "raw");
   mkdirSync(rawDir, { recursive: true });
@@ -228,11 +306,11 @@ async function main(): Promise<void> {
     }
 
     console.log(
-      `${entry.collectionSlug}: scanning on-chain (contract ${entry.contractAddress})...`,
+      `${entry.collectionSlug}: fetching all-metadata (contract ${entry.contractAddress})...`,
     );
     let snapshot: RawSnapshot | undefined;
     try {
-      snapshot = await ingestLive(entry);
+      snapshot = await ingestLive(entry, apiKey);
     } catch (error) {
       console.warn(
         `${entry.collectionSlug}: live ingest failed entirely (${String(error).slice(0, 200)})`,
@@ -243,7 +321,7 @@ async function main(): Promise<void> {
       const existingPath = join(rawDir, `${entry.collectionSlug}.json`);
       if (existsSync(existingPath)) {
         console.log(
-          `${entry.collectionSlug}: live sampling found nothing new — keeping existing raw/${entry.collectionSlug}.json unchanged`,
+          `${entry.collectionSlug}: live fetch found nothing new — keeping existing raw/${entry.collectionSlug}.json unchanged`,
         );
         const existing = RawSnapshotSchema.parse(
           JSON.parse(readFileSync(existingPath, "utf8")),
@@ -258,7 +336,7 @@ async function main(): Promise<void> {
       snapshot = ingestFixture(entry);
       if (!snapshot) {
         console.warn(
-          `${entry.collectionSlug}: no live samples and no fixture available — skipping`,
+          `${entry.collectionSlug}: no live data and no fixture available — skipping`,
         );
         continue;
       }
@@ -278,13 +356,13 @@ async function main(): Promise<void> {
       count: validated.samples.length,
     });
     console.log(
-      `${entry.collectionSlug}: wrote ${validated.samples.length} sample(s) (source=${validated.source})`,
+      `${entry.collectionSlug}: wrote ${validated.samples.length} design(s) (source=${validated.source})`,
     );
   }
 
   console.log("\ningest summary:");
   for (const row of summary) {
-    console.log(`  ${row.slug}: ${row.count} sample(s), source=${row.source}`);
+    console.log(`  ${row.slug}: ${row.count} design(s), source=${row.source}`);
   }
 }
 

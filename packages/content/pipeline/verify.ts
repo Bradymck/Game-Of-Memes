@@ -29,13 +29,14 @@ import { fileURLToPath } from "node:url";
 import { COLLECTION_REGISTRY } from "../src/registry/index";
 import { buildContent } from "../src/pipeline/buildContent";
 import { verifyContent } from "../src/pipeline/verifyContent";
+import { stableStringify } from "../src/pipeline/stableStringify";
 import {
   RawSnapshotSchema,
   type RawSnapshot,
 } from "../src/pipeline/rawSnapshot";
 import { ContentManifestSchema } from "../src/manifest";
 
-const CONTENT_VERSION = process.env.GOM_CONTENT_VERSION ?? "0.1.0";
+const CONTENT_VERSION = process.env.GOM_CONTENT_VERSION ?? "0.2.0";
 
 function loadRawSnapshots(rawDir: string): Record<string, RawSnapshot> {
   const snapshots: Record<string, RawSnapshot> = {};
@@ -128,12 +129,32 @@ function main(): void {
       ...Object.keys(rebuiltFiles),
     ]);
     for (const file of allFiles) {
-      if (committed[file] !== rebuiltFiles[file]) {
-        ok = false;
-        console.error(
-          `determinism: ${file} differs between committed generated/ and a fresh rebuild in ${tmpDir}`,
-        );
+      if (committed[file] === rebuiltFiles[file]) continue;
+      // `manifest.json`'s `publishedAt` is the ONE field `pipeline/
+      // publish.ts` is allowed to stamp with the real clock (per the
+      // determinism HARD RULE's own carve-out) — a fresh `buildContent`
+      // rebuild never sets it, so a PUBLISHED manifest legitimately
+      // byte-differs from an unpublished rebuild by exactly that one
+      // field. Compare structurally with `publishedAt` excluded on both
+      // sides rather than raw bytes for `manifest.json` specifically, so
+      // `content:verify` stays safely re-runnable after `content:publish`
+      // — every other file (every collection's own `<slug>.json`, which
+      // never contains a timestamp) still gets the strict byte comparison.
+      if (file === "manifest.json" && committed[file] && rebuiltFiles[file]) {
+        const { publishedAt: _c, ...committedRest } = JSON.parse(
+          committed[file],
+        ) as Record<string, unknown>;
+        const { publishedAt: _r, ...rebuiltRest } = JSON.parse(
+          rebuiltFiles[file],
+        ) as Record<string, unknown>;
+        if (stableStringify(committedRest) === stableStringify(rebuiltRest)) {
+          continue;
+        }
       }
+      ok = false;
+      console.error(
+        `determinism: ${file} differs between committed generated/ and a fresh rebuild in ${tmpDir}`,
+      );
     }
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });

@@ -7,9 +7,10 @@ import type {
 } from "@gom/engine";
 import type { CollectionRegistryEntry } from "../registry/schema";
 import { PLACEHOLDER_CARD_IMAGE } from "../constants";
+import { getDesignOverride } from "../registry/designs/index";
 import type { NormalizedAttributes } from "./normalize";
 import { designKey, isRichDesign } from "./designKey";
-import { hashRoll } from "./hash";
+import { fnv1a32 } from "./hash";
 import { pickBaselineKeyword } from "./keywordPool";
 import { pickGenericEffects } from "./effectBank";
 import { applyLexicon } from "./lexicon";
@@ -36,19 +37,83 @@ import { baseStatsForRarity } from "../baseStats";
 export interface ClassifyOptions {
   displayName?: string;
   image?: string;
+  /**
+   * Finding #4's content-coverage fix: appended (as `"<naturalId>-<suffix>"`)
+   * to the rich-design id `designKey` would otherwise compute, when the
+   * PIPELINE (which has full-collection context this pure function
+   * deliberately doesn't) detects that two genuinely different raw
+   * designs would otherwise collapse onto the same picked name — e.g.
+   * `mythic-y2kgames`'s real data: 40 distinct character designs share
+   * only 6 distinct `game` values, so `designKey`'s richTraitKeys-value
+   * name fallback alone would silently drop 34 of them. `pipeline/
+   * buildContent.ts`'s `groupSamplesByDesignKey` is the only caller that
+   * ever sets this (from each raw sample's own stable Wield design id,
+   * never from a tokenId) — never set for a sparse design (collapsing by
+   * rarity is the correct, intended behavior there) and never needed for
+   * a collection whose rich identity is already unique per design (e.g.
+   * `vibe-most-wanted`'s real `name` trait, verified pairwise-distinct).
+   * Absent by default so `classify(normalized, registryEntry)`'s literal
+   * two-argument shape keeps producing the plain, unsuffixed id.
+   */
+  designIdSuffix?: string;
 }
 
-const SPELL_PERCENT_BY_RARITY: Record<Rarity, number> = {
-  Common: 70,
-  Rare: 70,
-  Epic: 50,
-  Legendary: 30,
-  Mythic: 30,
-};
+/**
+ * Step 3's sparse Spell-vs-Artifact roll.
+ *
+ * REWRITTEN (finding #8): this used to weight the roll by rarity alone
+ * (`hashRoll("<designKey>:sparse-type") < percentByRarity[rarity]`,
+ * e.g. "Common 70% Spell"). Because a sparse design collapses to exactly
+ * ONE definition per (collection, rarity), that was really one coin flip
+ * per rarity per collection — real output from this exact bug: `the-
+ * cartel`'s three observed rarities all landed "Artifact" by chance, a
+ * whole collection with zero Spells. A percentage is not a property of
+ * one flip.
+ *
+ * Fixed to be deterministic by (collection, rarity) via a per-collection
+ * PERMUTATION of the full 5-rarity ladder, then alternating type by
+ * permuted position: `offset = fnv1a32(collectionSlug) % 5`; a rarity's
+ * permuted position is `(ladderIndex(rarity) + offset) % 5`; even
+ * position -> Spell, odd -> Artifact. This is a 2-coloring of a 5-CYCLE
+ * (positions wrap mod 5), and a cycle of ODD length can never be
+ * perfectly bipartite: exactly one adjacent pair in the cycle (wherever
+ * it "wraps", e.g. position 4 back to position 0) necessarily shares a
+ * color — so a length-2 rarity run CAN land exactly on that one
+ * same-parity pair and stay monochromatic (verified with a fast-check
+ * counterexample during this rewrite: `("ama0cal", start=1, runLength=2)`
+ * lands both rarities on the wrap pair). Every OTHER adjacent pair does
+ * alternate, and since there is only ONE non-alternating step around the
+ * whole cycle, any run of length >= 3 must span at least one alternating
+ * step too and can never be monochromatic — which is finding #8's actual,
+ * literal claim: "a collection with >= 3 rarities yields both types" (see
+ * `__tests__/properties.test.ts`'s fast-check property, which pins this
+ * exact `>= 3` boundary, not `>= 2`). Real ingest data fills a
+ * collection's rarities as a growing prefix from Common upward in
+ * practice (a collection ingested to Common/Rare/Epic today gains
+ * Legendary/Mythic later without ever losing Common/Rare/Epic), so this
+ * covers the realistic case well before a collection would ever be stuck
+ * at exactly 2 rarities long-term. This trades away the OLD approach's
+ * soft global percentage skew (which no longer means anything once
+ * collapsed to one flip per rarity) for that guarantee.
+ */
+const RARITY_LADDER: readonly Rarity[] = [
+  "Common",
+  "Rare",
+  "Epic",
+  "Legendary",
+  "Mythic",
+];
 
-function rollSparseType(seed: string, rarity: Rarity): CardType {
-  const roll = hashRoll(`${seed}:sparse-type`);
-  return roll < SPELL_PERCENT_BY_RARITY[rarity] ? "Spell" : "Artifact";
+function sparseTypePosition(collectionSlug: string, rarity: Rarity): number {
+  const offset = fnv1a32(collectionSlug) % RARITY_LADDER.length;
+  const rarityIndex = RARITY_LADDER.indexOf(rarity);
+  return (rarityIndex + offset) % RARITY_LADDER.length;
+}
+
+function rollSparseType(collectionSlug: string, rarity: Rarity): CardType {
+  return sparseTypePosition(collectionSlug, rarity) % 2 === 0
+    ? "Spell"
+    : "Artifact";
 }
 
 function deriveTicker(collectionSlug: string): string {
@@ -89,6 +154,32 @@ function pushUniqueKeyword(keywords: Keyword[], keyword: Keyword): void {
   if (!keywords.includes(keyword)) keywords.push(keyword);
 }
 
+/**
+ * Finding #2's rotten-riches override: when `registryEntry.editionOverride`
+ * matches this design, every stat/keyword-pool/definition-rarity
+ * computation below uses `forcedRarity` instead of the design's own
+ * on-chain `odds.rarity` — "designs carrying `Edition` (the 5
+ * one-of-ones) become Legendary-rarity Creatures" is a deliberate,
+ * reviewed DOWNGRADE from these designs' real on-chain rarity (verified:
+ * all 5 mint as `Mythic`), documented in `rotten-riches.json`'s own
+ * `notes`, not a bug. `designKey`/`isRichDesign` never see this
+ * substitution — a design's identity (sparse-vs-rich, its id) is always
+ * computed from the REAL `normalized.rarity`/traits; only the definition
+ * this function ultimately builds reflects the override.
+ */
+function effectiveRarity(
+  normalized: NormalizedAttributes,
+  registryEntry: CollectionRegistryEntry,
+  rarity: Rarity,
+): Rarity {
+  const override = registryEntry.editionOverride;
+  if (!override) return rarity;
+  const value = normalized.custom[override.traitKey];
+  return typeof value === "string" && value.length > 0
+    ? override.forcedRarity
+    : rarity;
+}
+
 export function classify(
   normalized: NormalizedAttributes,
   registryEntry: CollectionRegistryEntry,
@@ -99,13 +190,16 @@ export function classify(
       `classify: normalized attributes have no recognized Rarity (collection "${registryEntry.collectionSlug}")`,
     );
   }
-  const rarity = normalized.rarity;
-  const id = designKey(normalized, registryEntry, opts.displayName);
+  const naturalId = designKey(normalized, registryEntry, opts.displayName);
+  const id = opts.designIdSuffix
+    ? `${naturalId}-${opts.designIdSuffix}`
+    : naturalId;
   const rich = isRichDesign(normalized, registryEntry);
+  const rarity = effectiveRarity(normalized, registryEntry, normalized.rarity);
 
   const type: CardType =
     registryEntry.typeOverride ??
-    (rich ? "Creature" : rollSparseType(id, rarity));
+    (rich ? "Creature" : rollSparseType(registryEntry.collectionSlug, rarity));
 
   const stats = applyCostCurveOverride(
     registryEntry,
@@ -124,15 +218,37 @@ export function classify(
     // Rich designs never reach this branch (they classify as Creature
     // unless an explicit `typeOverride` forces otherwise, in which case
     // the bank still doesn't apply — a rich design's effects come only
-    // from its lexicon, below).
+    // from its lexicon/per-design-table, below).
     effects.push(...pickGenericEffects(id, type, rarity));
   }
 
   if (rich) {
+    // (a) trait-value-keyed, closed-dictionary mappings — still the
+    // right mechanism for e.g. `mythic-y2kgames`'s small, fully-known
+    // `game` vocabulary.
     const lexiconMatch = applyLexicon(normalized, registryEntry);
     for (const keyword of lexiconMatch.keywords)
       pushUniqueKeyword(keywords, keyword);
     effects.push(...lexiconMatch.effects);
+
+    // (b) finding #3's OPTIONAL reviewed per-design table, keyed on the
+    // design's own picked NAME (the NATURAL id's final path segment —
+    // deliberately `naturalId`, not `id`: a pipeline-assigned
+    // `designIdSuffix` disambiguates two designs that collapsed onto the
+    // same picked name, finding #4, and must never change which
+    // per-design table entry a lookup resolves to). The only sound way to
+    // give one specific character a curated mechanic when the
+    // collection's other rich trait (e.g. `vibe-most-wanted`'s `crime`)
+    // is free-form prose no closed dictionary could cover. Never used to
+    // derive the design's identity/id — only additional keywords/effects
+    // layered on top of (a) and the rarity keyword pool.
+    const nameSlug = naturalId.slice(registryEntry.collectionSlug.length + 1);
+    const override = getDesignOverride(registryEntry.collectionSlug, nameSlug);
+    if (override) {
+      for (const keyword of override.keywords ?? [])
+        pushUniqueKeyword(keywords, keyword);
+      effects.push(...(override.effects ?? []));
+    }
   }
 
   // A sparse design's `displayName` (if any caller passed one) is one

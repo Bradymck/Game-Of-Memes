@@ -38,12 +38,18 @@ export {
   isClassifiable,
   SYNTHETIC_TOKENS,
   syntheticTokenIds,
+  getDesignOverride,
+  DesignOverrideEntrySchema,
+  DesignOverrideTableSchema,
+  parseDesignOverrideTable,
 } from "./registry/index";
 export type {
   CollectionRegistryEntry,
   RegistryPolicy,
   TraitMappingRule,
   InterfaceDetection,
+  DesignOverrideEntry,
+  DesignOverrideTable,
 } from "./registry/index";
 
 // --- Stage 2a: classifier ---------------------------------------------
@@ -79,13 +85,21 @@ export type {
   ResolveInstanceFailure,
 } from "./instances/index";
 
-export { ipfsToHttp, resolveOwnedInstances, PACK_ABI } from "./chain/index";
+export {
+  ipfsToHttp,
+  ipfsGatewayCandidates,
+  fetchIpfsJson,
+  IPFS_GATEWAYS,
+  resolveOwnedInstances,
+  PACK_ABI,
+} from "./chain/index";
 export type {
   WieldOwnedItem,
   WieldOwnerPage,
   WieldOwnerFetch,
   ChainReader,
   MetadataFetch,
+  FetchIpfsJsonOptions,
   ResolveOwnedInstancesInput,
   ResolveOwnedInstancesResult,
   DroppedOwnedItem,
@@ -121,6 +135,7 @@ export type {
   DeckFormat,
   FormatDeckError,
   FormatValidationResult,
+  ValidateDeckAgainstFormatOptions,
   DeckFacets,
   FacetCount,
 } from "./deck/index";
@@ -142,11 +157,15 @@ export type {
   VerifyIssue,
   VerifyContentInput,
   RawSnapshot,
-  RawTokenSample,
+  RawDesignSample,
+  RawTrait,
+  RawTokenRange,
 } from "./pipeline/index";
 export {
   RawSnapshotSchema,
-  RawTokenSampleSchema,
+  RawDesignSampleSchema,
+  RawTraitSchema,
+  RawTokenRangeSchema,
   parseRawSnapshot,
 } from "./pipeline/index";
 

@@ -2,39 +2,96 @@ import { z } from "zod";
 
 /**
  * The committed shape of `packages/content/raw/<slug>.json` — a
- * point-in-time sample of one collection's on-chain token metadata,
- * gathered by the top-level `pipeline/ingest.ts` Node script (real
- * network I/O; excluded from this package's `tsconfig.json` `include`,
- * same as `packages/ai/sim/cli.ts`) and consumed by the PURE
+ * point-in-time snapshot of one collection's card DESIGNS (not
+ * individual tokens), gathered by the top-level `pipeline/ingest.ts` Node
+ * script (real network I/O; excluded from this package's `tsconfig.json`
+ * `include`, same as `packages/ai/sim/cli.ts`) and consumed by the PURE
  * `buildContent` below.
  *
- * Deliberately narrow: `tokenId` + `name`/`image`/`attributes` only — NO
- * owner address anywhere (per the HARD RULE "strip anything that is not
- * card metadata; no owner addresses" — ingest samples by scanning
- * tokenId ranges for `getTokenRarity() > 0`, never by wallet, so there
- * never is an owner in this data to begin with).
+ * REWRITTEN (finding #1, verified against the live Wield API): this used
+ * to model an on-chain TOKEN sample (`tokenId` + a raw `attributes`
+ * array shaped like a tokenURI's JSON, gathered by scanning `tokenId`
+ * ranges and calling `getTokenRarity()`/`tokenURI()` on-chain) because an
+ * earlier build of this pipeline believed no Wield bulk-metadata listing
+ * endpoint existed. It does:
+ * `GET https://build.wield.xyz/vibe/boosterbox/contractAddress/{address}/all-metadata`
+ * (header `API-KEY: <key>`) returns HTTP 200 for all 7 registered
+ * contracts and lists every card DESIGN directly — `id`, `name`,
+ * `description`, `imageUrl`, `odds.rarity` (one of the 5 tiers),
+ * `tokenRange` (mint-weight bucket, kept for provenance, not read by the
+ * classifier), and creator `traits: {key, value}[]`. One response element
+ * IS one design (no token-level scanning, no per-design collapsing of
+ * many raw samples needed at the ingest layer — `buildContent.ts`'s own
+ * design-key grouping still runs, defensively, in case the same design
+ * ever appears twice in one response).
+ *
+ * Deliberately narrow, per the HARD RULE "strip anything that is not card
+ * metadata; no owner addresses": `id`/`name`/`description`/`imageUrl`/
+ * `rarity`/`tokenRange`/`traits` only. No owner address exists anywhere
+ * in the all-metadata response to begin with (it's a design-level catalog
+ * endpoint, not an ownership listing) — `chain/resolveOwnedInstances.ts`
+ * (a completely separate code path, per-wallet, never persisted to
+ * `raw/`) is the only place this package ever reads ownership.
  */
-export const RawTokenSampleSchema = z.object({
-  tokenId: z.string().min(1),
-  name: z.string().optional(),
-  image: z.string().optional(),
-  attributes: z.array(z.record(z.string(), z.unknown())),
+
+export const RawTraitSchema = z.object({
+  key: z.string(),
+  value: z.string(),
+});
+
+export const RawTokenRangeSchema = z.object({
+  start: z.number(),
+  end: z.number(),
+  count: z.number(),
+});
+
+/**
+ * One design row, trimmed to exactly the fields the classifier pipeline
+ * needs. `id` is Wield's own design identifier (this package normalizes
+ * whatever shape their API returns it in — today a MongoDB ObjectId's
+ * 24-hex-char string form, computed by `pipeline/ingest.ts` from the raw
+ * `{buffer: {"0":n, ..., "11":n}}` shape the live endpoint actually
+ * returns for `id` — into a plain string here, so nothing downstream of
+ * this schema needs to know Wield uses Mongo under the hood) — used only
+ * for deterministic tie-breaking when more than one raw row collapses to
+ * the same computed design key (`buildContent.ts`'s
+ * `compareRawDesignIds`), never surfaced to a player.
+ */
+export const RawDesignSampleSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  description: z.string().optional(),
+  imageUrl: z.string().optional(),
+  /** Raw `odds.rarity` string exactly as Wield returns it (e.g.
+   * `"Mythic"`) — mapped through the same `RARITY_BY_STRING` table every
+   * other rarity source in this package uses via
+   * `classifier/normalize.ts`'s synthetic-attribute adapter in
+   * `buildContent.ts`, not re-implemented here. */
+  rarity: z.string().min(1),
+  tokenRange: RawTokenRangeSchema.optional(),
+  traits: z.array(RawTraitSchema),
 });
 
 export const RawSnapshotSchema = z.object({
   collectionSlug: z.string().min(1),
   contractAddress: z.string().min(1),
   chainId: z.literal(8453),
-  /** `"live"` = real on-chain ingest via `pipeline/ingest.ts`; `"fixture"`
-   * = committed fixture data used when the network/API key was
-   * unavailable at ingest time (per the HARD RULE fallback). Recorded so
-   * `build.ts`/`STATE.md` can report which collections were classified
-   * from real data vs a fixture without guessing from file provenance. */
+  /** `"live"` = a real `pipeline/ingest.ts` run against Wield's
+   * all-metadata endpoint; `"fixture"` = committed fixture data used only
+   * when the key is missing or the endpoint is unreachable (per the HARD
+   * RULE fallback). Recorded so `build.ts`/`STATE.md` can report which
+   * collections were classified from real data vs a fixture without
+   * guessing from file provenance. Every one of the 7 registered
+   * collections classified `"live"` as of this rewrite — the fixture path
+   * exists purely as a defensive fallback for a future run, not because
+   * any of today's committed `raw/*.json` needed it. */
   source: z.enum(["live", "fixture"]),
-  samples: z.array(RawTokenSampleSchema),
+  samples: z.array(RawDesignSampleSchema),
 });
 
-export type RawTokenSample = z.infer<typeof RawTokenSampleSchema>;
+export type RawTrait = z.infer<typeof RawTraitSchema>;
+export type RawTokenRange = z.infer<typeof RawTokenRangeSchema>;
+export type RawDesignSample = z.infer<typeof RawDesignSampleSchema>;
 export type RawSnapshot = z.infer<typeof RawSnapshotSchema>;
 
 export function parseRawSnapshot(data: unknown): RawSnapshot {

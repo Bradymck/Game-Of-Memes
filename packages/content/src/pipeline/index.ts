@@ -15,7 +15,14 @@ export { stableStringify } from "./stableStringify";
 
 export {
   RawSnapshotSchema,
-  RawTokenSampleSchema,
+  RawDesignSampleSchema,
+  RawTraitSchema,
+  RawTokenRangeSchema,
   parseRawSnapshot,
 } from "./rawSnapshot";
-export type { RawSnapshot, RawTokenSample } from "./rawSnapshot";
+export type {
+  RawSnapshot,
+  RawDesignSample,
+  RawTrait,
+  RawTokenRange,
+} from "./rawSnapshot";

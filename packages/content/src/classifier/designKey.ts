@@ -1,19 +1,49 @@
 import type { CollectionRegistryEntry } from "../registry/schema";
 import type { NormalizedAttributes } from "./normalize";
-import { fnv1a32, toHex32 } from "./hash";
+
+/**
+ * True when `registryEntry.editionOverride` is set and this design carries
+ * a non-empty value for its `traitKey` — per finding #2's reviewed
+ * rotten-riches case: the 5 designs carrying a custom `Edition` trait
+ * ("1 of 1", "2 of 4", ...) are one-of-a-kind items that get their own
+ * `CardDefinition` (never collapsed into the sparse `-generic` bucket)
+ * even though `rotten-riches.richTraitKeys` is otherwise empty (every
+ * other design in that 1000-design collection really is sparse — see
+ * that collection's own registry notes). Kept separate from
+ * `richTraitKeys` on purpose rather than just adding `"edition"` to that
+ * list: `pickDesignName` below must name an edition-override design from
+ * its own `displayName` (there is no meaningful "name" custom trait on
+ * these 5 rows — see `classify.ts`'s edition-override handling for why
+ * silently falling through to the raw `"1 of 1"` trait VALUE as a name
+ * would be wrong), and keeping the two mechanisms independent means
+ * `pickDesignName`'s existing richTraitKeys-value fallback (correct for
+ * `mythic-y2kgames`'s `game` trait, see below) never has to special-case
+ * this one collection's override key.
+ */
+function hasEditionOverride(
+  normalized: NormalizedAttributes,
+  registryEntry: CollectionRegistryEntry,
+): boolean {
+  const override = registryEntry.editionOverride;
+  if (!override) return false;
+  const value = normalized.custom[override.traitKey];
+  return typeof value === "string" && value.length > 0;
+}
 
 /**
  * Step 2 of the plan's classifier: is this design SPARSE or RICH, relative
- * to one collection's reviewed `richTraitKeys`. A design counts as rich
- * only if at least one of the collection's declared rich keys is present
- * WITH A NON-EMPTY sanitized value — an attribute that normalized to an
- * empty string (stripped down to nothing by `sanitizeTraitString`, e.g.
- * `"<script>"`) never promotes a design to rich.
+ * to one collection's reviewed `richTraitKeys` (plus, independently, its
+ * `editionOverride` — see `hasEditionOverride` above). A design counts as
+ * rich only if at least one of the collection's declared rich keys is
+ * present WITH A NON-EMPTY sanitized value — an attribute that normalized
+ * to an empty string (stripped down to nothing by `sanitizeTraitString`,
+ * e.g. `"<script>"`) never promotes a design to rich.
  */
 export function isRichDesign(
   normalized: NormalizedAttributes,
   registryEntry: CollectionRegistryEntry,
 ): boolean {
+  if (hasEditionOverride(normalized, registryEntry)) return true;
   return registryEntry.richTraitKeys.some((key) => {
     const value = normalized.custom[key];
     return typeof value === "string" && value.length > 0;
@@ -32,7 +62,12 @@ function slugify(input: string): string {
  * when more than one is present — a `name`-shaped key wins over a
  * `richTraitKeys` entry that merely differentiates the design indirectly
  * (e.g. `game`, where the character IS the design but "name" wasn't
- * itself one of the collection's custom attributes). */
+ * itself one of the collection's custom attributes). An edition-override
+ * design (see `hasEditionOverride` above) never matches either of the
+ * loops below in practice — `editionOverride.traitKey` is deliberately
+ * kept OUT of `richTraitKeys` — so it always falls through to
+ * `displayName`, which is exactly "named by their design name" per
+ * finding #2's rotten-riches requirement. */
 const NAME_LIKE_KEYS = ["name", "character", "title"];
 
 function pickDesignName(
@@ -57,24 +92,32 @@ function pickDesignName(
   return "design";
 }
 
-/** Short, stable fingerprint of every custom trait VALUE (sorted by key,
- * so key insertion order never affects the result) — the piece that keeps
- * two rich designs with the same name but different other custom traits
- * from colliding into one design key. */
-function customTraitFingerprint(normalized: NormalizedAttributes): string {
-  const sortedEntries = Object.entries(normalized.custom).sort(([a], [b]) =>
-    a.localeCompare(b),
-  );
-  const serialized = sortedEntries.map(([k, v]) => `${k}=${v}`).join("|");
-  return toHex32(fnv1a32(serialized)).slice(0, 8);
-}
-
 /**
- * Step 2's id shape: sparse designs collapse to one id per rarity;
- * rich designs get one id per distinct (name, custom-trait-fingerprint)
- * pair. Pure — no I/O, no tokenId, no clock; the SAME normalized
- * attributes always produce the SAME design key, which is exactly what
- * lets many tokens collapse into one `CardDefinition`.
+ * Step 2's id shape: sparse designs collapse to one id per rarity; rich
+ * designs get one id per distinct picked NAME (`pickDesignName` above),
+ * slugified — `"<collectionSlug>/<slugified-name>"`, no other component.
+ *
+ * REWRITTEN (finding #3, verified against live data): this used to append
+ * a fingerprint of every custom trait VALUE (sorted) to the name, e.g.
+ * `"<slug>/<name>-<hash-of-custom-traits>"`, specifically so two rich
+ * designs sharing a name but differing in some OTHER custom trait still
+ * got distinct ids. That assumption breaks on `vibe-most-wanted`'s real
+ * data: its second rich trait, `crime`, is 51 DISTINCT FREE-FORM
+ * sentences across 54 designs (not a small closed vocabulary) — fine as
+ * flavor text, but wrong to fold into an id's IDENTITY component. Rich
+ * identity is the picked NAME alone now; verified against the real
+ * ingested `vibe-most-wanted` data that all 54 designs' own `name` custom
+ * trait values are already pairwise distinct once slugified (no
+ * collision), so dropping the fingerprint loses no real distinctness on
+ * the one collection whose free-form second trait made the fingerprint
+ * approach unsound in the first place. `mythic-y2kgames` (rich on `game`
+ * alone, not `name`) is unaffected either way — its fingerprint used to
+ * be a function of `game` alone too, so this is a no-op for that
+ * collection's ids.
+ *
+ * Pure — no I/O, no tokenId, no clock; the SAME normalized attributes
+ * always produce the SAME design key, which is exactly what lets many
+ * tokens collapse into one `CardDefinition`.
  *
  * Throws if `normalized.rarity` is missing — every real VibeMarket
  * tokenURI carries a `Rarity` trait (per the plan's verified facts); a
@@ -99,6 +142,5 @@ export function designKey(
   }
 
   const name = slugify(pickDesignName(normalized, registryEntry, displayName));
-  const fingerprint = customTraitFingerprint(normalized);
-  return `${registryEntry.collectionSlug}/${name}-${fingerprint}`;
+  return `${registryEntry.collectionSlug}/${name}`;
 }
