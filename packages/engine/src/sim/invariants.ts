@@ -321,21 +321,35 @@ export function checkStepInvariants(
     // stays that way for the rest of the match, regardless of whether a
     // second hidden copy remains. `alreadyPubliclyKnownDefinitionIds`
     // captures every definitionId sitting in one of the opponent's public
-    // zones in `after` (board/graveyard/artifact) EXCLUDING whatever this
-    // very step just revealed (that half is already covered by
-    // `legitimatelyRevealedDefinitionIds` below) — i.e. everything that
-    // was ALREADY public before this step, from some earlier reveal.
-    const opponentAfter = after.players[opponentId]!;
-    const alreadyPubliclyKnownDefinitionIds = new Set<string>();
-    for (const c of [
-      ...opponentAfter.zones.board,
-      ...opponentAfter.zones.graveyard,
-      ...(opponentAfter.artifact ? [opponentAfter.artifact] : []),
-    ]) {
-      if (!legitimatelyRevealedInstanceIds.has(c.instanceId)) {
-        alreadyPubliclyKnownDefinitionIds.add(c.definitionId);
-      }
-    }
+    // zones in the BEFORE state (board/graveyard/artifact) — i.e.
+    // everything that was ALREADY public before this step, from some
+    // earlier reveal.
+    //
+    // CORRECTNESS NOTE (tautology found in review, fixed here): this used
+    // to read from `after` (excluding whatever `legitimatelyRevealedInstanceIds`
+    // named) instead of `before`. But `after`'s opponent board/graveyard/
+    // artifact is the EXACT SAME set `opponentDefinitionIdsInView` below
+    // reads from — so any definitionId that leaked into a public zone was,
+    // by construction, always already a member of "already publicly
+    // known" the moment it leaked, subtracting itself out of
+    // `checkableDefinitionIds` before the comparison against
+    // `opponentDefinitionIdsInView` ever ran. Nothing could ever be
+    // flagged. Building this set from `before` instead means a
+    // definitionId only escapes the check if it was ALREADY public prior
+    // to this step, or is legitimately revealed by a public event this
+    // step (`legitimatelyRevealedDefinitionIds` below) — not merely
+    // because it happens to be sitting in a public zone right now, which
+    // is exactly the thing under test.
+    const beforeOpponent = before.players[opponentId]!;
+    const alreadyPubliclyKnownDefinitionIds = new Set([
+      ...beforeOpponent.zones.board.map((c: CardInstance) => c.definitionId),
+      ...beforeOpponent.zones.graveyard.map(
+        (c: CardInstance) => c.definitionId,
+      ),
+      ...(beforeOpponent.artifact
+        ? [beforeOpponent.artifact.definitionId]
+        : []),
+    ]);
     const checkableDefinitionIds = [...hiddenDefinitionIds].filter(
       (id) =>
         !legitimatelyRevealedDefinitionIds.has(id) &&
