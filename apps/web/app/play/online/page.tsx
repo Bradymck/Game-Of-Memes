@@ -6,7 +6,11 @@ import { validateDeckAgainstFormat, type DeckFormat } from "@gom/content";
 import type { ContentRegistry } from "@gom/engine";
 import type { LobbyStateResponse, ReadyResponse } from "@gom/protocol";
 import { GameBoard } from "@/components/game-board";
-import { buildCollectionDeck, getStarterDeck } from "@/lib/decks";
+import {
+  buildCollectionDeck,
+  fullCatalogRegistry,
+  getStarterDeck,
+} from "@/lib/decks";
 import { getBuiltDeck } from "@/lib/deckStore";
 import { mintIdentityToken, type MintedIdentity } from "@/lib/identityClient";
 import { LobbyApiError, getLobby, joinLobby, readyLobby } from "@/lib/lobbyApi";
@@ -164,6 +168,15 @@ function OnlineMatchContent() {
    */
   function chooseOnlineDeck(): { registry: ContentRegistry; deck: string[] } {
     const current = collectionRef.current;
+    // Regardless of which deck this SEAT submits, the local `GameBoard`
+    // also has to render whatever the OPPONENT plays — a different
+    // wallet's own collection, possibly from a different published
+    // collection entirely. `fullCatalogRegistry` (the full published
+    // catalog plus this wallet's own possibly-pending extras) resolves
+    // any real card either seat could hold; a truly deck-illegal id never
+    // reaches either seat's board regardless (the match server rejects it
+    // at join, per `Lobby.ts`'s own `ONLINE_FORMAT` check).
+    const registry = fullCatalogRegistry(current.definitions);
     if (current.instances.length > 0) {
       const built = getBuiltDeck();
       if (built) {
@@ -173,7 +186,7 @@ function OnlineMatchContent() {
           ONLINE_FORMAT,
         );
         if (validation.ok) {
-          return { registry: current.registry, deck: built.definitionIds };
+          return { registry, deck: built.definitionIds };
         }
       }
       const sampled = buildCollectionDeck(
@@ -182,10 +195,10 @@ function OnlineMatchContent() {
         { format: ONLINE_FORMAT },
       );
       if (sampled.info.validation.ok) {
-        return { registry: sampled.registry, deck: sampled.deck };
+        return { registry, deck: sampled.deck };
       }
     }
-    return getStarterDeck(randomSeed());
+    return { registry, deck: getStarterDeck(randomSeed()).deck };
   }
 
   const stopPolling = useCallback(() => {

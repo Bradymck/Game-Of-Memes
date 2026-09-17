@@ -10,7 +10,12 @@ import { toast } from "sonner";
 import { GameBoard } from "@/components/game-board";
 import { ArcadeWalletButton } from "@/components/arcade-wallet-button";
 import { useCollection } from "@/lib/useCollection";
-import { getAiDeck, getStarterDeck, buildCollectionDeck } from "@/lib/decks";
+import {
+  fullCatalogRegistry,
+  getAiDeck,
+  getStarterDeck,
+  buildCollectionDeck,
+} from "@/lib/decks";
 import { getBuiltDeck } from "@/lib/deckStore";
 import { useLocalMatch } from "@/lib/useLocalMatch";
 import { isPvpDevEnabled } from "@/lib/matchServerConfig";
@@ -186,7 +191,11 @@ function PreMatchScreen({
     const player = getStarterDeck(randomSeed());
     const ai = getAiDeck(randomSeed());
     onStart(
-      { playerDeck: player.deck, aiDeck: ai.deck, registry: player.registry },
+      {
+        playerDeck: player.deck,
+        aiDeck: ai.deck,
+        registry: fullCatalogRegistry(),
+      },
       difficulty,
     );
   }
@@ -225,7 +234,11 @@ function PreMatchScreen({
     }
     const ai = getAiDeck(randomSeed());
     onStart(
-      { playerDeck: built.deck, aiDeck: ai.deck, registry: built.registry },
+      {
+        playerDeck: built.deck,
+        aiDeck: ai.deck,
+        registry: fullCatalogRegistry(definitions),
+      },
       difficulty,
     );
   }
@@ -246,7 +259,11 @@ function PreMatchScreen({
     }
     const ai = getAiDeck(randomSeed());
     onStart(
-      { playerDeck: stored.definitionIds, aiDeck: ai.deck, registry },
+      {
+        playerDeck: stored.definitionIds,
+        aiDeck: ai.deck,
+        registry: fullCatalogRegistry(definitions),
+      },
       difficulty,
     );
   }

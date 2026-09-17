@@ -95,6 +95,28 @@ export function getAiDeck(
   return { registry: content.registry, deck };
 }
 
+/**
+ * The one registry a caller composing a match from TWO independently-
+ * sourced decks needs — e.g. `app/page.tsx`'s solo match (player: starter
+ * or a wallet's own collection; AI: `getAiDeck`'s full-catalog sample) and
+ * `app/play/online/page.tsx`'s local rendering (this seat's own deck, but
+ * the OPPONENT's cards may come from a different collection entirely).
+ * Neither side's own narrower registry (starter-only, or one wallet's own
+ * referenced definitions) is guaranteed to resolve the OTHER side's ids —
+ * built from `loadPublishedContent()`'s full definition list (already a
+ * superset of the starter set) plus `extraDefinitions` for anything only
+ * ONE side can produce that isn't in the static published snapshot yet
+ * (a wallet's own `pending` instance — still a real, freshly-classified
+ * `CardDefinition`, just not rolled into a publish yet; see
+ * `useCollection`'s/`/api/collection`'s own `pending` field).
+ */
+export function fullCatalogRegistry(
+  extraDefinitions: readonly CardDefinition[] = [],
+): ContentRegistry {
+  const content = loadPublishedContent();
+  return createRegistry([...content.definitions, ...extraDefinitions]);
+}
+
 export interface CollectionForDeck {
   instances: CardInstance[];
   /** Every definition an instance can reference, PLUS the starter set —
