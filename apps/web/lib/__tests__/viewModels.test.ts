@@ -1,0 +1,139 @@
+import { describe, expect, it } from "vitest";
+import type {
+  ArtifactView,
+  CardInstanceView,
+  GraveyardCardView,
+  MinionView,
+} from "@gom/engine";
+import { createRegistry } from "@gom/content";
+import {
+  toArtifactViewModel,
+  toGraveyardViewModel,
+  toHandCardViewModel,
+  toMinionViewModel,
+  toRarityKey,
+} from "../viewModels";
+
+const registry = createRegistry([
+  {
+    id: "test/creature",
+    name: "Test Creature",
+    type: "Creature",
+    manaCost: 3,
+    attack: 4,
+    health: 5,
+    keywords: ["Taunt"],
+    effects: [],
+    rarity: "Epic",
+    metadata: { image: "/creature.png", ticker: "$TEST" },
+  },
+  {
+    id: "test/artifact",
+    name: "Test Artifact",
+    type: "Artifact",
+    manaCost: 2,
+    durability: 3,
+    keywords: [],
+    effects: [],
+    rarity: "Mythic",
+    metadata: { image: "/artifact.png", ticker: "$TEST" },
+  },
+]);
+
+describe("toRarityKey", () => {
+  it("lowercases every rarity", () => {
+    expect(toRarityKey("Common")).toBe("common");
+    expect(toRarityKey("Mythic")).toBe("mythic");
+  });
+});
+
+describe("toHandCardViewModel", () => {
+  it("pulls name/image/ticker/rarity from the registry, legality flags from the view", () => {
+    const card: CardInstanceView = {
+      instanceId: "i1",
+      definitionId: "test/creature",
+      canPlay: true,
+      requiresTarget: false,
+      manaCost: 3,
+      type: "Creature",
+    };
+    const vm = toHandCardViewModel(card, registry);
+    expect(vm).toMatchObject({
+      instanceId: "i1",
+      name: "Test Creature",
+      image: "/creature.png",
+      ticker: "$TEST",
+      rarity: "epic",
+      attack: 4,
+      health: 5,
+      canPlay: true,
+      requiresTarget: false,
+    });
+  });
+
+  it("falls back to an honest placeholder for an unknown definitionId instead of throwing", () => {
+    const card: CardInstanceView = {
+      instanceId: "i2",
+      definitionId: "does/not-exist",
+      canPlay: false,
+      requiresTarget: false,
+      manaCost: 0,
+      type: "Creature",
+    };
+    const vm = toHandCardViewModel(card, registry);
+    expect(vm.name).toBe("Unknown Card");
+    expect(vm.rarity).toBe("common");
+  });
+});
+
+describe("toMinionViewModel", () => {
+  it("maps effective stats and keyword/status flags straight through", () => {
+    const minion: MinionView = {
+      instanceId: "m1",
+      definitionId: "test/creature",
+      ownerId: "human",
+      attack: 6,
+      health: 5,
+      maxHealth: 5,
+      keywords: ["Taunt"],
+      canAttack: true,
+      attacksRemaining: 1,
+      divineShieldActive: false,
+      frozen: true,
+      silenced: false,
+    };
+    const vm = toMinionViewModel(minion, registry);
+    expect(vm).toMatchObject({
+      name: "Test Creature",
+      rarity: "epic",
+      attack: 6,
+      health: 5,
+      maxHealth: 5,
+      canAttack: true,
+      frozen: true,
+    });
+  });
+});
+
+describe("toArtifactViewModel", () => {
+  it("carries durabilityRemaining through unchanged", () => {
+    const artifact: ArtifactView = {
+      instanceId: "a1",
+      definitionId: "test/artifact",
+      durabilityRemaining: 2,
+    };
+    const vm = toArtifactViewModel(artifact, registry);
+    expect(vm).toMatchObject({ name: "Test Artifact", durabilityRemaining: 2 });
+  });
+});
+
+describe("toGraveyardViewModel", () => {
+  it("resolves name/image for a dead card", () => {
+    const card: GraveyardCardView = {
+      instanceId: "g1",
+      definitionId: "test/creature",
+    };
+    const vm = toGraveyardViewModel(card, registry);
+    expect(vm).toMatchObject({ name: "Test Creature", image: "/creature.png" });
+  });
+});

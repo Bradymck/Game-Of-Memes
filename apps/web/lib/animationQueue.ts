@@ -1,0 +1,309 @@
+import type { MatchEndReason, MatchEvent, PlayerView } from "@gom/engine";
+
+/**
+ * Sequential animation scheduler for a `LocalMatch`'s event stream.
+ *
+ * DESIGN: `LocalMatch.subscribe` (see `localMatch.ts`) fires one callback
+ * per individually-applied command (human or AI), each carrying that
+ * command's own `MatchEvent[]` plus the resulting authoritative
+ * `PlayerView` — call each of those a "step". This queue accepts steps via
+ * `push()` and replays them ONE AT A TIME, with a real client-side delay
+ * per event, via `getSnapshot().view` — a DISPLAYED view that lags the
+ * authoritative one until its step's animations finish playing.
+ *
+ * Per-event handling inside a step:
+ *   - Most event types set a transient flag (attacking/damage number/dying/
+ *     entering/turn banner), hold it for that event's fixed duration, then
+ *     clear it before moving to the step's next event — so two events in
+ *     the same step still play in visible sequence, not simultaneously.
+ *   - `MinionDied` is the one exception: its `dyingInstanceIds` entry is
+ *     deliberately NOT cleared when its own hold ends. It stays until the
+ *     step's `view` itself flips (see `drain()` below), because flipping
+ *     `view` is what actually removes the dead minion from the rendered
+ *     board — clearing the "dying" (dissolve) CSS class first would jump-cut
+ *     the corpse away for one frame before the view-swap removes it.
+ *   - `view` only flips once EVERY event in a step has finished playing —
+ *     "keep a displayed view that advances as animations complete" is
+ *     implemented at step granularity, not per-event. A step can therefore
+ *     hold its dying minion on screen slightly longer than its own 1200ms
+ *     (if later events in the same step still have to play out first) —
+ *     acceptable: the minion is never removed too EARLY, only sometimes a
+ *     little late, and per-command steps in this engine rarely carry more
+ *     than a couple of trailing events after a death.
+ *
+ * `matchStats`/`matchEndReason` are updated synchronously inside `push()`
+ * (not the playback loop above) specifically so they are never lost to
+ * React's synchronous-update batching: a single `submit()` call can drive
+ * several AI commands through `push()` before React ever re-renders, and a
+ * value only ever set once *animation playback* reaches it could silently
+ * skip an intermediate step's contribution. Reading state out of a pull-
+ * based snapshot (`getSnapshot()`), rather than accumulating from a
+ * React-state history of raw events, is what keeps these exact regardless
+ * of how many steps land in one JS tick.
+ */
+
+export const ANIMATION_DURATIONS_MS = {
+  attack: 450,
+  damage: 450,
+  death: 1200,
+  enter: 350,
+  turnBanner: 1000,
+} as const;
+
+export interface TurnBanner {
+  playerId: string;
+  turnNumber: number;
+}
+
+export interface MatchStats {
+  /** `CardPlayed` events where `playerId === view.you`, counted live as
+   * steps are pushed (see the module doc comment on why this can't wait
+   * for playback). */
+  cardsPlayedByYou: number;
+  /** Sum of `DamageDealt.amount` where `targetPlayerId === view.opponent.id`
+   * — i.e. damage landed on the opponent's HERO specifically (minion
+   * trades are not counted: the view doesn't cheaply tell us who dealt
+   * them, only who received them, so "damage dealt" here means "damage
+   * dealt to the opponent's face", not total combat damage). */
+  damageDealtToOpponentHero: number;
+}
+
+export interface AnimationSnapshot {
+  view: PlayerView;
+  attackingInstanceIds: ReadonlySet<string>;
+  /** Keyed by `instanceId`, or `` `hero:${playerId}` `` for hero-targeted
+   * damage/heal/fatigue. Positive = damage, negative = heal (matches
+   * `VTTDamageNumber`'s existing sign convention: `damage > 0 ? -N : +N`). */
+  damageByKey: ReadonlyMap<string, number>;
+  dyingInstanceIds: ReadonlySet<string>;
+  enteringInstanceIds: ReadonlySet<string>;
+  turnBanner: TurnBanner | null;
+  matchStats: MatchStats;
+  matchEndReason: MatchEndReason | null;
+}
+
+export interface AnimationStep {
+  view: PlayerView;
+  events: MatchEvent[];
+}
+
+export interface AnimationQueue {
+  push(step: AnimationStep): void;
+  subscribe(listener: () => void): () => void;
+  getSnapshot(): AnimationSnapshot;
+  dispose(): void;
+}
+
+function damageKey(
+  targetInstanceId: string | null,
+  targetPlayerId: string | null,
+): string | null {
+  if (targetInstanceId) return targetInstanceId;
+  if (targetPlayerId) return `hero:${targetPlayerId}`;
+  return null;
+}
+
+export function createAnimationQueue(initialView: PlayerView): AnimationQueue {
+  let snapshot: AnimationSnapshot = {
+    view: initialView,
+    attackingInstanceIds: new Set(),
+    damageByKey: new Map(),
+    dyingInstanceIds: new Set(),
+    enteringInstanceIds: new Set(),
+    turnBanner: null,
+    matchStats: { cardsPlayedByYou: 0, damageDealtToOpponentHero: 0 },
+    matchEndReason: null,
+  };
+  const listeners = new Set<() => void>();
+  const pending: AnimationStep[] = [];
+  let processing = false;
+  let disposed = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  function notify(): void {
+    for (const listener of listeners) listener();
+  }
+
+  function patch(partial: Partial<AnimationSnapshot>): void {
+    snapshot = { ...snapshot, ...partial };
+    notify();
+  }
+
+  function wait(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      if (ms <= 0 || disposed) {
+        resolve();
+        return;
+      }
+      timer = setTimeout(() => {
+        timer = null;
+        resolve();
+      }, ms);
+    });
+  }
+
+  interface WorkingSets {
+    attacking: Set<string>;
+    damage: Map<string, number>;
+    dying: Set<string>;
+    entering: Set<string>;
+  }
+
+  async function playEvent(
+    event: MatchEvent,
+    working: WorkingSets,
+  ): Promise<void> {
+    switch (event.type) {
+      case "TurnStarted": {
+        patch({
+          turnBanner: {
+            playerId: event.playerId,
+            turnNumber: event.turnNumber,
+          },
+        });
+        await wait(ANIMATION_DURATIONS_MS.turnBanner);
+        patch({ turnBanner: null });
+        return;
+      }
+      case "AttackDeclared": {
+        working.attacking.add(event.attackerInstanceId);
+        patch({ attackingInstanceIds: new Set(working.attacking) });
+        await wait(ANIMATION_DURATIONS_MS.attack);
+        working.attacking.delete(event.attackerInstanceId);
+        patch({ attackingInstanceIds: new Set(working.attacking) });
+        return;
+      }
+      case "DamageDealt": {
+        const key = damageKey(event.targetInstanceId, event.targetPlayerId);
+        if (!key) return;
+        working.damage.set(key, event.amount);
+        patch({ damageByKey: new Map(working.damage) });
+        await wait(ANIMATION_DURATIONS_MS.damage);
+        working.damage.delete(key);
+        patch({ damageByKey: new Map(working.damage) });
+        return;
+      }
+      case "HealApplied": {
+        const key = damageKey(event.targetInstanceId, event.targetPlayerId);
+        if (!key) return;
+        working.damage.set(key, -event.amount);
+        patch({ damageByKey: new Map(working.damage) });
+        await wait(ANIMATION_DURATIONS_MS.damage);
+        working.damage.delete(key);
+        patch({ damageByKey: new Map(working.damage) });
+        return;
+      }
+      case "FatigueDamage": {
+        const key = `hero:${event.playerId}`;
+        working.damage.set(key, event.amount);
+        patch({ damageByKey: new Map(working.damage) });
+        await wait(ANIMATION_DURATIONS_MS.damage);
+        working.damage.delete(key);
+        patch({ damageByKey: new Map(working.damage) });
+        return;
+      }
+      case "MinionDied": {
+        working.dying.add(event.instanceId);
+        patch({ dyingInstanceIds: new Set(working.dying) });
+        await wait(ANIMATION_DURATIONS_MS.death);
+        // Intentionally left in `working.dying` — see the module doc
+        // comment on why the corpse is cleared by the step's `view` flip
+        // in `drain()`, not here.
+        return;
+      }
+      case "CardPlayed":
+      case "MinionSummoned": {
+        working.entering.add(event.instanceId);
+        patch({ enteringInstanceIds: new Set(working.entering) });
+        await wait(ANIMATION_DURATIONS_MS.enter);
+        working.entering.delete(event.instanceId);
+        patch({ enteringInstanceIds: new Set(working.entering) });
+        return;
+      }
+      default:
+        // MatchStarted, CardDrawn, CardBurned, DeathrattleTriggered,
+        // BuffApplied, KeywordGranted, Silenced, Frozen, ArtifactDestroyed,
+        // MatchEnded: no dedicated transient effect. Board-affecting
+        // outcomes (keywords/frozen/board contents) are read straight off
+        // `MinionView` once `view` flips; `MatchEnded`'s outcome is the
+        // flipped view's own `phase === "gameOver"`, which the board reads
+        // directly to show the game-over screen — no separate signal
+        // needed here.
+        return;
+    }
+  }
+
+  async function drain(): Promise<void> {
+    if (processing || disposed) return;
+    processing = true;
+    const working: WorkingSets = {
+      attacking: new Set(),
+      damage: new Map(),
+      dying: new Set(),
+      entering: new Set(),
+    };
+    while (pending.length > 0 && !disposed) {
+      const step = pending.shift()!;
+      for (const event of step.events) {
+        if (disposed) break;
+        await playEvent(event, working);
+      }
+      if (disposed) break;
+      working.dying.clear();
+      patch({ view: step.view, dyingInstanceIds: new Set() });
+    }
+    processing = false;
+  }
+
+  return {
+    push(step: AnimationStep): void {
+      if (disposed) return;
+
+      // Synchronous, playback-independent bookkeeping — see the module doc
+      // comment on why this can't wait for `drain()`.
+      let { cardsPlayedByYou, damageDealtToOpponentHero } = snapshot.matchStats;
+      let matchEndReason = snapshot.matchEndReason;
+      for (const event of step.events) {
+        if (event.type === "CardPlayed" && event.playerId === step.view.you) {
+          cardsPlayedByYou += 1;
+        }
+        if (
+          event.type === "DamageDealt" &&
+          event.targetPlayerId === step.view.opponent.id
+        ) {
+          damageDealtToOpponentHero += event.amount;
+        }
+        if (event.type === "MatchEnded") {
+          matchEndReason = event.reason;
+        }
+      }
+      if (
+        cardsPlayedByYou !== snapshot.matchStats.cardsPlayedByYou ||
+        damageDealtToOpponentHero !==
+          snapshot.matchStats.damageDealtToOpponentHero ||
+        matchEndReason !== snapshot.matchEndReason
+      ) {
+        patch({
+          matchStats: { cardsPlayedByYou, damageDealtToOpponentHero },
+          matchEndReason,
+        });
+      }
+
+      pending.push(step);
+      void drain();
+    },
+    subscribe(listener: () => void): () => void {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    getSnapshot(): AnimationSnapshot {
+      return snapshot;
+    },
+    dispose(): void {
+      disposed = true;
+      pending.length = 0;
+      if (timer) clearTimeout(timer);
+      listeners.clear();
+    },
+  };
+}
