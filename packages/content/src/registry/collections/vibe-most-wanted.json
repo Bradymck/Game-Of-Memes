@@ -1,0 +1,12 @@
+{
+  "collectionSlug": "vibe-most-wanted",
+  "contractAddress": "0xF14C1dC8Ce5fE65413379F76c43fA1460C31E728",
+  "chainId": 8453,
+  "displayName": "Vibe Most Wanted",
+  "policy": "generic",
+  "richTraitKeys": [],
+  "traitMappingRules": [],
+  "reviewedBy": "content-team",
+  "reviewedAt": "2026-09-17",
+  "notes": "Sparse: this build's real content:ingest run sampled 25 live opened on-chain tokens — every one carries only the six standard trait_types, zero custom attributes. BoosterDropV2 confirmed live. No curated lexicon coverage exists for this collection even though it was flagged as a candidate 'rich' collection in earlier repo notes (STATE.md) — until a live design is observed carrying a reviewable custom trait, it stays generic/sparse rather than guessing at richTraitKeys with no lexicon behind them."
+}

@@ -1,0 +1,12 @@
+{
+  "collectionSlug": "rotten-riches",
+  "contractAddress": "0xfF18ff973337BCc07d4B5a8Fa741b904014a1172",
+  "chainId": 8453,
+  "displayName": "Rotten Riches",
+  "policy": "generic",
+  "richTraitKeys": [],
+  "traitMappingRules": [],
+  "reviewedBy": "content-team",
+  "reviewedAt": "2026-09-17",
+  "notes": "Sparse: this build's real content:ingest run sampled 25 live opened on-chain tokens (via a reliable Alchemy Base RPC, after the free mainnet.base.org endpoint proved too rate-limited for batched multicall reads) — every one carries only the six standard trait_types, zero custom attributes. BoosterDropV2 confirmed live. Flagged as a candidate 'rich' collection in earlier repo notes (STATE.md) but with no curated lexicon coverage and no live evidence of a custom trait — kept generic/sparse."
+}

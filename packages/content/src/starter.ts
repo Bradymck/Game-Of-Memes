@@ -1,4 +1,5 @@
 import type { CardDefinition, CardEffectBinding } from "@gom/engine";
+import { PLACEHOLDER_CARD_IMAGE as PLACEHOLDER_IMAGE } from "./constants";
 
 /**
  * The provisional free starter set: ~40 vanilla-ish definitions across all
@@ -21,7 +22,6 @@ import type { CardDefinition, CardEffectBinding } from "@gom/engine";
  *     `id`, instead of reusing the id as the name.
  */
 
-const PLACEHOLDER_IMAGE = "/placeholder.svg";
 const STARTER_TICKER = "$STARTER";
 
 function creature(

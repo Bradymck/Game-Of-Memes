@@ -1,0 +1,65 @@
+{
+  "collectionSlug": "jbm-ohio-city",
+  "contractAddress": "0xdc7d37cae0497495f70492ca5824db8f81425695",
+  "chainId": 8453,
+  "displayName": "JBM: Ohio City",
+  "policy": "allowlisted",
+  "richTraitKeys": ["name", "crime"],
+  "traitMappingRules": [
+    {
+      "traitKey": "crime",
+      "traitValue": "poisoning",
+      "effect": {
+        "trigger": { "kind": "battlecry" },
+        "effect": {
+          "kind": "dealDamage",
+          "selector": { "kind": "randomEnemyMinion" },
+          "amount": 1
+        }
+      },
+      "notes": "Plan's own suggestion was an 'aura' + 'dealDamage' binding to flavor Poisonous (deferred to v1.1) -- but @gom/engine's effects/auras.ts (accumulateAuraDelta) documents that an 'aura' trigger is inert unless paired with a 'buff' effect ('a keyword-granting or damage-dealing effect bound to an aura trigger is inert'). Shipping that literal shape would validate against CardDefinitionSchema but be a silently dead card in every real match. Substituted a real, functioning battlecry chip-damage effect that keeps the poison flavor (a lingering toxin bites something on the way in) without claiming the real Poisonous keyword."
+    },
+    {
+      "traitKey": "crime",
+      "traitValue": "assault",
+      "keyword": "Charge"
+    },
+    {
+      "traitKey": "crime",
+      "traitValue": "arson",
+      "effect": {
+        "trigger": { "kind": "battlecry" },
+        "effect": {
+          "kind": "dealDamage",
+          "selector": { "kind": "allMinions", "side": "opponent" },
+          "amount": 2
+        }
+      }
+    },
+    {
+      "traitKey": "crime",
+      "traitValue": "grand theft",
+      "effect": {
+        "trigger": { "kind": "battlecry" },
+        "effect": { "kind": "silence", "selector": { "kind": "chosen" } }
+      }
+    },
+    {
+      "traitKey": "crime",
+      "traitValue": "forgery",
+      "effect": {
+        "trigger": { "kind": "deathrattle" },
+        "effect": {
+          "kind": "summon",
+          "side": "self",
+          "definitionId": "synthetic/token-1-1",
+          "count": 1
+        }
+      },
+      "notes": "definitionId references registry/tokens.ts's SYNTHETIC_TOKENS -- a forged copy of the original. Any ContentRegistry a match is played against must include SYNTHETIC_TOKENS (see registry/index.ts's ALWAYS_AVAILABLE_DEFINITIONS) or this deathrattle summons nothing."
+    }
+  ],
+  "reviewedBy": "content-team",
+  "reviewedAt": "2026-09-17",
+  "notes": "Rich per the plan's known-collections list ('name'/'crime' custom traits; description confirms a crime/street theme matching the 'crime' trait values named in the plan). This build's real content:ingest run sampled 25 live opened tokens (on-chain via Alchemy Base RPC) -- ZERO carried populated 'name'/'crime' attributes; every sample showed only the six standard trait_types. Generated content for this collection is therefore 100% sparse-generic today (see generated/jbm-ohio-city.json). Seeded per the plan's documented fact so the rich path + lexicon activate the moment a design actually carrying 'name'/'crime' is ingested, with zero code change; classify()'s rich + lexicon behavior is independently verified by this package's fixture-based unit tests regardless of live data. Re-review (and consider downgrading richTraitKeys) if further ingest runs keep confirming the traits are absent site-wide."
+}

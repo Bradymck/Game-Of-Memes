@@ -1,0 +1,19 @@
+{
+  "collectionSlug": "mythic-y2kgames",
+  "contractAddress": "0x3eA4861190176BcB192764B1496EbEB7e38bC366",
+  "chainId": 8453,
+  "displayName": "Mythic y2kGames",
+  "policy": "allowlisted",
+  "richTraitKeys": ["game"],
+  "traitMappingRules": [
+    {
+      "traitKey": "game",
+      "traitValue": "*",
+      "keyword": "Charge",
+      "notes": "Plan's known rich-collection mapping: a 'game' custom trait (which retro/videogame the character art is from) -> Charge, regardless of which game it names. '*' is the lexicon's documented wildcard traitValue — see classifier/lexicon.ts."
+    }
+  ],
+  "reviewedBy": "content-team",
+  "reviewedAt": "2026-09-17",
+  "notes": "Rich per the plan's known-collections list (a 'Game' custom trait). This build's real content:ingest run sampled 25 live opened tokens (tokenIds 1-90ish, on-chain via Alchemy Base RPC) -- ZERO carried a populated 'game' attribute; every sample showed only the six standard trait_types. Generated content for this collection is therefore 100% sparse-generic today (see generated/mythic-y2kgames.json). richTraitKeys/traitMappingRules are still seeded per the plan's documented fact (this is one of the two curated rich collections named in the spec) so the classifier's rich path activates the moment a design actually carrying 'game' is ingested, with zero code change; classify()'s rich behavior itself is independently verified by this package's fixture-based unit tests regardless of live data. Re-review (and consider downgrading richTraitKeys) if further ingest runs keep confirming the trait is absent site-wide."
+}
