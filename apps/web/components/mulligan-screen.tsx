@@ -10,6 +10,18 @@ interface MulliganScreenProps {
    * to finish the mulligan phase) — shows a waiting state instead of the
    * toggle grid. */
   waiting: boolean;
+  /** True while `useLocalMatch`'s animation queue is still resolving a
+   * prior step — see N2 in the phase 3 review. `game-board.tsx` renders
+   * this screen keyed off the animation-LAGGED `view.phase`, so there is a
+   * real window where the lagged `waiting` is still `false` (the display
+   * hasn't caught up to the human's own just-submitted Mulligan yet) even
+   * though a second `Confirm` right now would only be rejected client-side
+   * as `ANIMATING` (see `useLocalMatch.ts`). Disables Confirm the same as
+   * `waiting` does, without changing the "Starting..."/waiting COPY, which
+   * stays keyed to `waiting` alone. Optional (defaults to not-resolving)
+   * so every existing caller/test that doesn't care about this window
+   * keeps working unchanged. */
+  resolving?: boolean;
   onConfirm: (keepInstanceIds: string[]) => void;
 }
 
@@ -32,9 +44,11 @@ const rarityBorder: Record<string, string> = {
 export function MulliganScreen({
   hand,
   waiting,
+  resolving = false,
   onConfirm,
 }: MulliganScreenProps) {
   const [replacing, setReplacing] = useState<Set<string>>(new Set());
+  const confirmDisabled = waiting || resolving;
 
   const toggle = (instanceId: string) => {
     setReplacing((prev) => {
@@ -114,11 +128,11 @@ export function MulliganScreen({
         <button
           type="button"
           data-testid="mulligan-confirm"
-          disabled={waiting}
+          disabled={confirmDisabled}
           onClick={() => onConfirm(keepInstanceIds)}
           className={cn(
             "px-8 py-3 rounded-xl font-bold text-lg uppercase tracking-wider transition-all border-2 shadow-xl",
-            waiting
+            confirmDisabled
               ? "bg-stone-700 border-stone-600 text-stone-400 cursor-not-allowed"
               : "bg-gradient-to-b from-green-500 to-green-700 border-green-400 text-white hover:scale-105 active:scale-95",
           )}

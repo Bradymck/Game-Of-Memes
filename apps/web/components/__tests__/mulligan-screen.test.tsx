@@ -50,6 +50,40 @@ describe("MulliganScreen", () => {
     expect(buttonMatch![0]).toMatch(/disabled/);
   });
 
+  // N2 (phase 3 review): a second Confirm click during the opening
+  // animation used to be able to reach `onConfirm` while `waiting`
+  // (derived from the animation-lagged `view`) hadn't caught up yet,
+  // producing a spurious "ANIMATING" rejection toast. `resolving` closes
+  // that window independently of `waiting`/the lagged view.
+  it("disables the confirm button while resolving, even when waiting is false", () => {
+    const html = renderToStaticMarkup(
+      <MulliganScreen
+        hand={[card()]}
+        waiting={false}
+        resolving
+        onConfirm={() => {}}
+      />,
+    );
+
+    const buttonMatch = html.match(
+      /<button[^>]*data-testid="mulligan-confirm"[^>]*>/,
+    );
+    expect(buttonMatch).not.toBeNull();
+    expect(buttonMatch![0]).toMatch(/disabled/);
+  });
+
+  it("does not disable confirm when resolving is omitted (defaults to not-resolving)", () => {
+    const html = renderToStaticMarkup(
+      <MulliganScreen hand={[card()]} waiting={false} onConfirm={() => {}} />,
+    );
+
+    const buttonMatch = html.match(
+      /<button[^>]*data-testid="mulligan-confirm"[^>]*>/,
+    );
+    expect(buttonMatch).not.toBeNull();
+    expect(buttonMatch![0]).not.toMatch(/disabled/);
+  });
+
   it("renders one toggle card per hand card, defaulting to Keep", () => {
     const hand = [
       card({ instanceId: "a" }),

@@ -96,6 +96,15 @@ export interface UseLocalMatchResult {
    * `submit()` will actually accept even if the displayed view is still
    * mid-animation a step or two behind. */
   legalCommands: Command[];
+  /** The human's `PlayerView`, freshly computed from the AUTHORITATIVE
+   * match state every render — same timing guarantee as `legalCommands`
+   * above, never the animation-lagged `view`. Anything that reads hand/
+   * phase data to decide whether a command is even worth attempting
+   * (rather than to render what's currently on screen) should read this,
+   * not `view` — e.g. `game-board.tsx`'s mulligan screen, which otherwise
+   * can show a stale `hasMulliganed`/hand for a beat while a prior step is
+   * still animating (see N2 in the phase 3 review). */
+  authoritativeView: PlayerView | undefined;
   matchId: string | undefined;
   seed: string | undefined;
   restart: (options?: LocalMatchOptions) => void;
@@ -146,8 +155,19 @@ export function useLocalMatch(
     instanceRef.current = created;
     setInstance(created);
     return () => {
-      created.queue.dispose();
-      if (instanceRef.current === created) instanceRef.current = null;
+      // Disposes whatever `instanceRef.current` holds RIGHT NOW, not the
+      // `created` instance this effect closed over at mount — those are
+      // the same thing only if `restart()` (below) was never called. Once
+      // it has been, `restart()` already disposed `created` itself and
+      // moved `instanceRef.current` on to the new, still-live instance;
+      // disposing the stale `created` again here (the bug this replaces)
+      // is a harmless no-op that leaves the ACTUAL current instance's
+      // timers/subscriptions running forever, since nothing else ever
+      // disposes it — masked in practice only because every caller's
+      // `onExit` happens to reload the whole page instead of merely
+      // unmounting `GameBoard`.
+      instanceRef.current?.queue.dispose();
+      instanceRef.current = null;
     };
     // Deliberately runs once on mount only, from the ref captured at first
     // render — `restart()` below is the only supported way to build a new
@@ -230,6 +250,7 @@ export function useLocalMatch(
     animation,
     submit,
     legalCommands: instance ? instance.match.getLegalCommands() : [],
+    authoritativeView: instance?.match.getView(),
     matchId: instance?.match.getView().matchId,
     seed: instance?.match.seed,
     restart,

@@ -138,3 +138,79 @@ describe("useLocalMatch — client-side animation gating (finding 1)", () => {
     );
   });
 });
+
+describe("useLocalMatch — mount-effect cleanup disposes the CURRENT instance (finding N1)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** `push()` (see `animationQueue.ts`) synchronously registers the real
+   * `setTimeout` for a step's FIRST wait-worthy event only once its async
+   * `drain()` loop's execution actually reaches that event — which, for
+   * the very first step logged at match creation (`[MatchStarted,
+   * TurnStarted, ...]`), is one event later, i.e. one microtask tick after
+   * `push()` itself returns (`MatchStarted` has no transient effect, so
+   * `drain()`'s `await playEvent(MatchStarted, ...)` resolves and hands
+   * control back after exactly one queued microtask). Flushing a handful
+   * of microtask ticks — WITHOUT advancing the fake-timer clock, which
+   * would fire the real timer instead of merely proving it exists — makes
+   * that registration observable without depending on the exact tick
+   * count, which is an implementation detail of `drain()`'s event loop,
+   * not of this test. */
+  async function flushMicrotasks(): Promise<void> {
+    for (let i = 0; i < 10; i++) {
+      await Promise.resolve();
+    }
+  }
+
+  it("clears the restarted match's own pending animation timer on unmount, not just the original mount instance's", async () => {
+    // Mulligan disabled so match creation itself fires a `TurnStarted`
+    // event synchronously — the one event type with a real `setTimeout`-
+    // backed animation delay (see `animationQueue.ts`'s `playEvent`) that's
+    // guaranteed to be pending immediately after `buildInstance` runs, on
+    // BOTH the initial mount and every `restart()`, with no need to drive
+    // any gameplay through the policy/legalCommands machinery above.
+    const ruleset = { ...DEFAULT_RULESET, mulliganEnabled: false };
+    const options = {
+      playerDeck: PLAYER_DECK,
+      aiDeck: AI_DECK,
+      registry,
+      difficulty: "hard" as const,
+      seed: FIXED_SEED,
+      ruleset,
+    };
+
+    const { result, unmount } = renderHook(() => useLocalMatch(options));
+    await act(flushMicrotasks);
+
+    // Mount's own TurnStarted step leaves exactly one real timer pending
+    // (the turn-banner hold) — never advanced, so it stays pending.
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+
+    await act(async () => {
+      result.current.restart(options);
+      await flushMicrotasks();
+    });
+
+    // `restart()` disposes the mount instance's queue (clearing its timer)
+    // and starts a fresh one for the restarted match — a new pending timer
+    // for the SAME reason as above.
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+
+    act(() => {
+      unmount();
+    });
+
+    // The instance alive at unmount is the RESTARTED one. Before this fix,
+    // the mount effect's cleanup closed over the ORIGINAL mount-time
+    // instance (already disposed by `restart()`) instead of reading
+    // `instanceRef.current`, so the restarted instance's own timer/
+    // subscription was never disposed here and this would still report a
+    // pending timer.
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});

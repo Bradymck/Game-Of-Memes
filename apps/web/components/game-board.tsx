@@ -61,13 +61,20 @@ export function GameBoard({
 }: GameBoardProps) {
   const { user } = usePrivy();
 
-  const { ready, view, animation, submit, legalCommands, restart } =
-    useLocalMatch({
-      playerDeck,
-      aiDeck,
-      registry,
-      difficulty,
-    });
+  const {
+    ready,
+    view,
+    animation,
+    submit,
+    legalCommands,
+    authoritativeView,
+    restart,
+  } = useLocalMatch({
+    playerDeck,
+    aiDeck,
+    registry,
+    difficulty,
+  });
 
   const [targeting, setTargeting] = useState<TargetingState>(null);
   const [matchStartTime, setMatchStartTime] = useState(() => Date.now());
@@ -268,6 +275,21 @@ export function GameBoard({
   const isResolving = animation.resolving;
 
   const handCards = view.self.hand.map((c) =>
+    toHandCardViewModel(
+      c,
+      registry,
+      canPlayInstance(legalCommands, c.instanceId),
+    ),
+  );
+  /** For the mulligan screen ONLY — deliberately read off the AUTHORITATIVE
+   * `authoritativeView`, never the animation-lagged `view` above, and
+   * likewise for that screen's `waiting`/`resolving` props below. The
+   * mulligan phase's own log replay (match creation, the AI's opening
+   * mulligan) can leave `view` a step or two behind for a moment, which
+   * used to let a second Confirm click land while the display just hadn't
+   * caught up to the human's own already-submitted Mulligan yet — see N2
+   * in the phase 3 review. */
+  const mulliganHandCards = (authoritativeView ?? view).self.hand.map((c) =>
     toHandCardViewModel(
       c,
       registry,
@@ -699,8 +721,9 @@ export function GameBoard({
 
       {view.phase === "mulligan" && (
         <MulliganScreen
-          hand={handCards}
-          waiting={view.self.hasMulliganed}
+          hand={mulliganHandCards}
+          waiting={(authoritativeView ?? view).self.hasMulliganed}
+          resolving={isResolving}
           onConfirm={handleMulliganConfirm}
         />
       )}
