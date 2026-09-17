@@ -15,18 +15,28 @@ class_name = "MatchRoom"
 name = "LOBBY"
 class_name = "Lobby"
 
-# SQLite-backed storage for both classes: point-in-time recovery, no
+# Finding 9: the authoritative per-key rate limiter Durable Object,
+# replacing the per-Worker-isolate in-memory buckets for every lobby HTTP
+# route and the match WebSocket upgrade.
+[[durable_objects.bindings]]
+name = "RATE_LIMITER"
+class_name = "RateLimiter"
+
+# SQLite-backed storage for all three classes: point-in-time recovery, no
 # 128 KiB per-value cap, and real SQL for MatchRoom's `events` log table
 # (see docs/adr/002-durable-objects-match-server.md and the plan's "Match
 # server" section). `new_sqlite_classes` (not `new_classes`) is what
 # selects SQLite storage for a Durable Object class on its first
-# migration.
+# migration. `RateLimiter` only ever stores one small KV entry per
+# instance, but SQLite-backed is still the right default (same point-in-
+# time recovery guarantees, no reason to special-case it).
 [[migrations]]
 tag = "v1"
-new_sqlite_classes = ["MatchRoom", "Lobby"]
+new_sqlite_classes = ["MatchRoom", "Lobby", "RateLimiter"]
 
-# `TICKET_HMAC_SECRET` and `ALLOWED_ORIGINS` are read from `.dev.vars`
-# locally (see `.dev.vars.example`) and would be real Worker secrets/vars
-# in any deployed environment (out of scope for stage 4a) — neither is
-# declared under `[vars]` here so no value, placeholder or otherwise,
-# ever lands in committed config.
+# `TICKET_HMAC_SECRET`, `IDENTITY_HMAC_SECRET`, `ALLOWED_ORIGINS`, and
+# `ALLOW_NO_ORIGIN` are read from `.dev.vars` locally (see `.dev.vars.
+# example`) and would be real Worker secrets/vars in any deployed
+# environment (out of scope for stage 4a) — none is declared under
+# `[vars]` here so no value, placeholder or otherwise, ever lands in
+# committed config.

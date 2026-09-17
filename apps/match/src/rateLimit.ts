@@ -1,20 +1,21 @@
 /**
- * A simple per-IP token bucket, held in the Worker isolate's own memory —
- * NOT Durable Object storage, NOT KV, NOT Cloudflare Rate Limiting
- * bindings. Per the plan: "a simple per-IP token bucket in the Worker for
- * lobby create/join/ticket paths (in-memory per isolate is acceptable for
- * v0; document the limitation)."
+ * A simple token bucket, keyed by an arbitrary caller-chosen string.
  *
- * LIMITATION (documented per the plan's own instruction, not fixed here):
- * a Worker isolate is not a singleton. Cloudflare may run many isolates
- * for this Worker concurrently across colos/CPUs, each with its OWN
- * `Map`, and an idle isolate can be evicted and a fresh one spun up at any
- * time, silently resetting its bucket. This bounds abuse from a single
- * client hitting a single isolate; it is not a global rate limit and must
- * not be relied on as the only defense before this Worker is ever
- * deployed publicly (a real deployment would move this to a Durable
- * Object or Cloudflare's Rate Limiting binding — explicitly out of scope
- * for stage 4a, which never deploys at all).
+ * HISTORY / CURRENT USE (finding 9): this used to be held in the Worker
+ * ISOLATE's own memory and gate `index.ts`'s lobby HTTP routes and the WS
+ * upgrade directly — documented there as a v0 limitation (an isolate is
+ * not a singleton; Cloudflare may run many concurrently, each with its own
+ * `Map`, silently resetting on eviction; not a global limit). That usage
+ * has been REPLACED by `durable/RateLimiter.ts`, a small Durable Object
+ * that makes the same token-bucket algorithm authoritative per key
+ * regardless of which isolate handles a request.
+ *
+ * This class itself is NOT deleted: `durable/MatchRoom.ts` now uses it for
+ * finding 6's PER-SEAT in-DO message rate limit, where "per single
+ * authoritative instance" is exactly correct (there is only ever one
+ * `MatchRoom` for a given match, so no isolate-multiplicity problem
+ * exists there) — a Durable-Object-backed limiter would be pure overhead
+ * for that case.
  */
 
 export interface TokenBucketOptions {

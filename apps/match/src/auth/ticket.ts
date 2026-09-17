@@ -1,20 +1,28 @@
 /**
  * Match tickets: a short-TTL, HMAC-SHA256-signed, single-use credential a
  * client presents (via `Sec-WebSocket-Protocol`, never a query string — see
- * `protocol/lobby.ts::formatWsSubprotocol`) to open the WebSocket for one
- * seat of one match. Minted by the `Lobby` DO once both seats are ready
- * (`durable/Lobby.ts`), verified by the Worker router (`index.ts`) before
- * it ever forwards the upgrade to `MatchRoom`. `MatchRoom` itself then
- * enforces single-use (`jti` seen before -> reject) and seat eviction
- * (`durable/MatchRoom.ts`) — this file only mints/verifies the signature,
- * expiry, and shape; it has no notion of "already used".
+ * `@gom/protocol`'s `formatWsSubprotocol`) to open the WebSocket for one
+ * seat of one match, on a FRESH connect only. Minted by the `Lobby` DO once
+ * both seats are ready (`durable/Lobby.ts`), verified by the Worker router
+ * (`index.ts`) before it ever forwards the upgrade to `MatchRoom`.
+ * `MatchRoom` itself then enforces single-use (`jti` seen before -> reject)
+ * and seat eviction (`durable/MatchRoom.ts`) — this file only mints/
+ * verifies the signature, expiry, audience, and shape; it has no notion of
+ * "already used".
  *
- * Uses the Workers runtime's native Web Crypto (`crypto.subtle`) — no
- * Node `crypto`, no third-party JWT library. The token is NOT a JWT (no
- * header, no alg-confusion surface): `<base64url(payload json)>.
- * <base64url(hmac-sha256 signature)>`, always HMAC-SHA256, always this
- * one shape.
+ * Reconnecting no longer uses a ticket at all (finding 3): the rotating,
+ * bearer-only reconnect token this file used to mint (`generateReconnectToken`)
+ * is gone — a leaked one was a permanent, unrecoverable seat takeover with
+ * no way for the real owner to reclaim it. Reconnect now re-presents the
+ * SAME identity token (`auth/identity.ts`) used everywhere else, which
+ * `MatchRoom` checks against the seat's own player id — nothing here to
+ * rotate, nothing to leak that grants more than the identity already does.
+ *
+ * `aud: "gom-match"` (finding 1's domain separation): checked on verify so
+ * an identity token (`aud: "gom-lobby"`, structurally different anyway —
+ * see `identity.ts`) can never be accepted as a ticket, and vice versa.
  */
+import { base64UrlEncode, signPayload, verifySignedPayload } from "./webCrypto";
 
 export interface TicketPayload {
   matchId: string;
@@ -29,7 +37,12 @@ export interface TicketPayload {
    * check happens in the Worker/DO's own auth layer, not inside
    * `@gom/engine`, so this is not a "wall-clock in the rules" violation. */
   exp: number;
+  /** Domain separator — always `"gom-match"`. See this file's own doc
+   * comment and `identity.ts`'s matching comment for why this exists. */
+  aud: "gom-match";
 }
+
+export const TICKET_AUD = "gom-match" as const;
 
 export type VerifyTicketResult =
   | { ok: true; payload: TicketPayload }
@@ -43,39 +56,8 @@ function isTicketPayload(value: unknown): value is TicketPayload {
     typeof v.playerId === "string" &&
     typeof v.jti === "string" &&
     typeof v.exp === "number" &&
-    Number.isFinite(v.exp)
-  );
-}
-
-function base64UrlEncode(bytes: Uint8Array): string {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary)
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
-}
-
-function base64UrlDecode(value: string): Uint8Array {
-  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
-  const padLength = (4 - (normalized.length % 4)) % 4;
-  const padded = normalized + "=".repeat(padLength);
-  const binary = atob(padded);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return bytes;
-}
-
-async function importHmacKey(
-  secret: string,
-  usages: string[],
-): Promise<CryptoKey> {
-  return crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    usages,
+    Number.isFinite(v.exp) &&
+    v.aud === TICKET_AUD
   );
 }
 
@@ -83,54 +65,26 @@ export async function mintTicket(
   payload: TicketPayload,
   secret: string,
 ): Promise<string> {
-  const payloadB64 = base64UrlEncode(
-    new TextEncoder().encode(JSON.stringify(payload)),
-  );
-  const key = await importHmacKey(secret, ["sign"]);
-  const signature = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    new TextEncoder().encode(payloadB64),
-  );
-  const signatureB64 = base64UrlEncode(new Uint8Array(signature));
-  return `${payloadB64}.${signatureB64}`;
+  return signPayload(payload, secret);
 }
 
 /**
- * Verifies signature (via `crypto.subtle.verify` — the runtime's own
- * constant-time comparison, not a hand-rolled string diff), shape, and
- * expiry, in that order. Does NOT check single-use — that's `MatchRoom`'s
- * `seats`/`usedJtis` bookkeeping, since only the DO instance for this
- * specific match can know whether a `jti` has been consumed before.
+ * Verifies signature, shape, audience, and expiry, in that order. Does NOT
+ * check single-use — that's `MatchRoom`'s `seats`/`usedJtis` bookkeeping,
+ * since only the DO instance for this specific match can know whether a
+ * `jti` has been consumed before.
  */
 export async function verifyTicket(
   token: string,
   secret: string,
   nowSeconds: number = Math.floor(Date.now() / 1000),
 ): Promise<VerifyTicketResult> {
-  const parts = token.split(".");
-  if (parts.length !== 2 || parts[0].length === 0 || parts[1].length === 0) {
-    return { ok: false, reason: "MALFORMED" };
-  }
-  const [payloadB64, signatureB64] = parts;
-
-  const key = await importHmacKey(secret, ["verify"]);
-  let signatureValid: boolean;
-  try {
-    signatureValid = await crypto.subtle.verify(
-      "HMAC",
-      key,
-      base64UrlDecode(signatureB64),
-      new TextEncoder().encode(payloadB64),
-    );
-  } catch {
-    return { ok: false, reason: "MALFORMED" };
-  }
-  if (!signatureValid) return { ok: false, reason: "BAD_SIGNATURE" };
+  const verified = await verifySignedPayload(token, secret);
+  if (!verified.ok) return { ok: false, reason: verified.reason };
 
   let payload: unknown;
   try {
-    payload = JSON.parse(new TextDecoder().decode(base64UrlDecode(payloadB64)));
+    payload = JSON.parse(verified.payloadJson);
   } catch {
     return { ok: false, reason: "MALFORMED" };
   }
@@ -138,21 +92,6 @@ export async function verifyTicket(
   if (payload.exp <= nowSeconds) return { ok: false, reason: "EXPIRED" };
 
   return { ok: true, payload };
-}
-
-/**
- * Generates a fresh opaque reconnect token — NOT HMAC-signed, since it's
- * never presented across a trust boundary the way a ticket is: it's
- * minted by `MatchRoom` itself, stored in its own `seats` table, and
- * compared byte-for-byte against whatever a reconnecting client presents
- * back to that SAME durable object instance (see `durable/MatchRoom.ts`).
- * Rotated (a brand new one replaces the old) on every successful
- * reconnect, per the plan's "rotating reconnect token per seat" rule.
- */
-export function generateReconnectToken(): string {
-  const bytes = new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  return base64UrlEncode(bytes);
 }
 
 export function generateJti(): string {

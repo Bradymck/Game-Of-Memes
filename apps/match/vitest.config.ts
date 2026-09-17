@@ -18,6 +18,7 @@ import { defineConfig } from "vitest/config";
 // config; these two bindings exist ONLY inside the test pool.
 const TEST_BINDINGS = {
   TICKET_HMAC_SECRET: "test-only-ticket-secret-never-used-outside-vitest",
+  IDENTITY_HMAC_SECRET: "test-only-identity-secret-never-used-outside-vitest",
   ALLOWED_ORIGINS: "http://localhost:3000",
 };
 

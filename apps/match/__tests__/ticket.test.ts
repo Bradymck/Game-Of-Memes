@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { mintTicket, verifyTicket } from "../src/auth/ticket";
+import {
+  mintTicket,
+  verifyTicket,
+  type TicketPayload,
+} from "../src/auth/ticket";
 
 const SECRET = "test-secret-do-not-use-in-prod";
+const AUD = "gom-match" as const;
 
-/** Mirrors `ticket.ts`'s own private base64url encoder (not exported —
- * this test needs to forge a re-encoded payload without access to the
- * module's internals, exactly as an attacker crafting a tampered token
- * would). */
+/** Mirrors `webCrypto.ts`'s own base64url encoder (used directly here, not
+ * re-imported, because this test needs to forge a re-encoded payload
+ * exactly as an attacker crafting a tampered token would — without relying
+ * on the module it's testing). */
 function base64UrlEncode(text: string): string {
   const bytes = new TextEncoder().encode(text);
   let binary = "";
@@ -17,16 +22,27 @@ function base64UrlEncode(text: string): string {
     .replace(/=+$/, "");
 }
 
+function ticketPayload(overrides: Partial<TicketPayload> = {}): TicketPayload {
+  return {
+    matchId: "m1",
+    playerId: "p1",
+    jti: "jti-1",
+    exp: 2_000,
+    aud: AUD,
+    ...overrides,
+  };
+}
+
 describe("mintTicket / verifyTicket", () => {
   it("mints a ticket that verifies successfully before expiry", async () => {
-    const payload = { matchId: "m1", playerId: "p1", jti: "jti-1", exp: 2_000 };
+    const payload = ticketPayload();
     const token = await mintTicket(payload, SECRET);
     const result = await verifyTicket(token, SECRET, 1_000);
     expect(result).toEqual({ ok: true, payload });
   });
 
   it("rejects a ticket at/after its exp", async () => {
-    const payload = { matchId: "m1", playerId: "p1", jti: "jti-1", exp: 1_000 };
+    const payload = ticketPayload({ exp: 1_000 });
     const token = await mintTicket(payload, SECRET);
     expect(await verifyTicket(token, SECRET, 1_000)).toEqual({
       ok: false,
@@ -39,7 +55,7 @@ describe("mintTicket / verifyTicket", () => {
   });
 
   it("rejects a ticket signed with a different secret", async () => {
-    const payload = { matchId: "m1", playerId: "p1", jti: "jti-1", exp: 2_000 };
+    const payload = ticketPayload();
     const token = await mintTicket(payload, SECRET);
     const result = await verifyTicket(
       token,
@@ -50,7 +66,7 @@ describe("mintTicket / verifyTicket", () => {
   });
 
   it("rejects a tampered payload (signature no longer matches)", async () => {
-    const payload = { matchId: "m1", playerId: "p1", jti: "jti-1", exp: 2_000 };
+    const payload = ticketPayload();
     const token = await mintTicket(payload, SECRET);
     const [payloadB64, signatureB64] = token.split(".");
 
@@ -88,6 +104,34 @@ describe("mintTicket / verifyTicket", () => {
 
   it("rejects a token whose signature part isn't valid base64url", async () => {
     expect(await verifyTicket("abc.not*base64url!!", SECRET, 1_000)).toEqual({
+      ok: false,
+      reason: "MALFORMED",
+    });
+  });
+
+  // Finding 1: domain separation. A well-signed payload with any `aud`
+  // other than "gom-match" (e.g. an identity token's own "gom-lobby", or
+  // one simply missing) must never verify as a ticket — this is what
+  // stops a leaked identity token from being replayed as a match ticket.
+  it('rejects a well-signed payload whose aud isn\'t "gom-match"', async () => {
+    const wrongAud = { ...ticketPayload(), aud: "gom-lobby" };
+    const token = await mintTicket(
+      wrongAud as unknown as TicketPayload,
+      SECRET,
+    );
+    expect(await verifyTicket(token, SECRET, 1_000)).toEqual({
+      ok: false,
+      reason: "MALFORMED",
+    });
+  });
+
+  it("rejects a well-signed payload with no aud at all", async () => {
+    const { aud: _aud, ...withoutAud } = ticketPayload();
+    const token = await mintTicket(
+      withoutAud as unknown as TicketPayload,
+      SECRET,
+    );
+    expect(await verifyTicket(token, SECRET, 1_000)).toEqual({
       ok: false,
       reason: "MALFORMED",
     });

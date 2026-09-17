@@ -7,6 +7,19 @@
 # this from a Worker secret, never from `.dev.vars`.
 TICKET_HMAC_SECRET=
 
-# Comma-separated list of Origins allowed to open a match WebSocket
-# (checked against the `Origin` header on `GET /match/:id/ws`).
+# HMAC-SHA256 signing key for identity tokens
+# (apps/match/src/auth/identity.ts). Deliberately a DIFFERENT secret from
+# TICKET_HMAC_SECRET above — see identity.ts's own doc comment. apps/match
+# never mints these itself; this secret only lets it VERIFY tokens minted
+# by stage 4b's Next.js route after it verifies a wallet login.
+IDENTITY_HMAC_SECRET=
+
+# Comma-separated list of Origins allowed to open a match WebSocket or hit
+# a /lobby* route (checked against the `Origin` header).
 ALLOWED_ORIGINS=http://localhost:3000
+
+# Set to "true" only for local tooling that legitimately sends no Origin
+# header at all (curl, a native WebView). Leave unset otherwise — with
+# ALLOWED_ORIGINS configured, a missing Origin is refused by default
+# (finding 11).
+ALLOW_NO_ORIGIN=
