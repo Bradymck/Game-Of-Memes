@@ -91,18 +91,35 @@ export interface BuildLegacyDeckResult {
   info: BuildLegacyDeckInfo;
 }
 
+function randomSeed(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 /**
  * Adapts a wallet's `GET /api/cards` response into a deck: every owned
  * card becomes one deck slot (via `adaptLegacyCards`), topped up with
- * starter-set fillers (never a duplicated single card) if the wallet owns
- * fewer than `rules.deckSize` legal cards, or truncated if it owns more.
- * Always runs the result through `validateDeck` and reports the outcome
- * in `info.validation` rather than throwing — a caller (stage 3b's deck
- * builder) decides how to surface a still-invalid deck to the player.
+ * starter-set fillers if the wallet owns fewer than `rules.deckSize` legal
+ * cards, or truncated if it owns more. Always runs the result through
+ * `validateDeck` and reports the outcome in `info.validation` rather than
+ * throwing — a caller (stage 3b's deck builder) decides how to surface a
+ * still-invalid deck to the player.
+ *
+ * Filler is a SEEDED SHUFFLE of the starter pool, not a fixed leading
+ * slice — `starterPool()` is built in `STARTER_SET`'s own declaration
+ * order, so `.slice(0, fillerNeeded)` used to hand every wallet needing,
+ * say, 6 filler cards the exact same 6 (whichever definitions happen to
+ * come first in `starter.ts`), invisibly, every single time. `seed`
+ * defaults to a fresh random one (this is cosmetic variety, not gameplay
+ * determinism the way a match's own RNG is) but accepts an explicit one so
+ * a caller (tests; a future "reshuffle" affordance) can get a reproducible
+ * result.
  */
 export function buildLegacyDeck(
   cards: LegacyCard[],
   rules: Ruleset = DEFAULT_RULESET,
+  seed: string = randomSeed(),
 ): BuildLegacyDeckResult {
   const { definitions, instances } = adaptLegacyCards(cards);
   const registry = createRegistry([...definitions, ...STARTER_SET]);
@@ -112,7 +129,10 @@ export function buildLegacyDeck(
   if (truncated) ownedIds = ownedIds.slice(0, rules.deckSize);
 
   const fillerNeeded = Math.max(0, rules.deckSize - ownedIds.length);
-  const starterFiller = starterPool().slice(0, fillerNeeded);
+  const starterFiller =
+    fillerNeeded > 0
+      ? fisherYates(starterPool(), createRng(seed, 0)).slice(0, fillerNeeded)
+      : [];
 
   const deck = [...ownedIds, ...starterFiller];
   const validation = validateDeck(deck, registry, rules);

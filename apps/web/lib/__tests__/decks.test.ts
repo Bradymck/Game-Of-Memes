@@ -80,6 +80,28 @@ describe("buildLegacyDeck", () => {
     expect(info.validation).toEqual({ ok: true });
   });
 
+  it("is a seeded shuffle, not a fixed leading slice of the starter pool", () => {
+    // Regression: filler used to be `starterPool().slice(0, fillerNeeded)`
+    // — the exact same leading N cards, in STARTER_SET's own declaration
+    // order, for every wallet needing that many fillers. Two different
+    // seeds must produce different filler, and the same seed must
+    // reproduce the same filler.
+    const cards = Array.from({ length: 5 }, (_, i) =>
+      legacyCard("0xabc", String(i)),
+    );
+
+    const a = buildLegacyDeck(cards, DEFAULT_RULESET, "decks-filler-seed-a");
+    const b = buildLegacyDeck(cards, DEFAULT_RULESET, "decks-filler-seed-b");
+    const aAgain = buildLegacyDeck(
+      cards,
+      DEFAULT_RULESET,
+      "decks-filler-seed-a",
+    );
+
+    expect(a.deck.slice(5)).not.toEqual(b.deck.slice(5));
+    expect(a.deck).toEqual(aAgain.deck);
+  });
+
   it("respects a custom ruleset's deckSize", () => {
     const smallRuleset = { ...DEFAULT_RULESET, deckSize: 6 };
     const cards = Array.from({ length: 2 }, (_, i) =>
