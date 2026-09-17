@@ -14,6 +14,18 @@ import type { SeedRequestBody } from "./MatchRoom";
 const LOBBY_EXPIRY_MS = 10 * 60 * 1000;
 const TICKET_TTL_SECONDS = 30;
 
+/** Header the Worker (`index.ts`) sets on every internal fetch to this DO,
+ * carrying the ALREADY-VERIFIED identity's player id (finding 1). Never
+ * read from a request body or query string here — `index.ts` verifies the
+ * caller's identity token before this DO ever sees the request, and this
+ * header is the ONLY channel that verified player id travels through.
+ * `Lobby` cannot itself re-verify a token (it has no access to
+ * `Authorization` semantics beyond what the Worker forwards), so it trusts
+ * this header the same way it already trusted `X-GoM-Player-Id` for the
+ * match WebSocket path in `MatchRoom.ts` — both are internal, Worker-to-DO
+ * only traffic, never reachable directly from the internet. */
+const PLAYER_ID_HEADER = "X-GoM-Player-Id";
+
 interface LobbySeatState {
   playerId: PlayerId;
   deck: string[];
@@ -34,12 +46,7 @@ interface LobbyState {
 }
 
 interface JoinRequestBody {
-  playerId: string;
   deck: string[];
-}
-
-interface ReadyRequestBody {
-  playerId: string;
 }
 
 function emptyLobby(roomCode: string): LobbyState {
@@ -53,10 +60,26 @@ function emptyLobby(roomCode: string): LobbyState {
   };
 }
 
-function toLobbySeats(lobby: LobbyState): LobbySeat[] {
-  return lobby.seatOrder.map((playerId) => {
+/**
+ * Finding 1 / finding 15: the wire response never names either seat's real
+ * player id anymore — only its assignment-order LABEL ("p1"/"p2") plus a
+ * `you` marker relative to `requesterPlayerId`. A poller with no seat in
+ * this lobby (shouldn't normally happen once every route requires
+ * identity, but defensively handled) simply gets `you: false` on every
+ * seat.
+ */
+function toLobbySeats(
+  lobby: LobbyState,
+  requesterPlayerId: string,
+): LobbySeat[] {
+  return lobby.seatOrder.map((playerId, index) => {
     const seat = lobby.seats[playerId]!;
-    return { playerId, ready: seat.ready, hasTicket: seat.ticket !== null };
+    return {
+      seat: index === 0 ? "p1" : "p2",
+      ready: seat.ready,
+      hasTicket: seat.ticket !== null,
+      you: playerId === requesterPlayerId,
+    };
   });
 }
 
@@ -68,6 +91,12 @@ function toLobbySeats(lobby: LobbyState): LobbySeat[] {
  * alarm fired before `started`). Reimplemented from scratch per the
  * plan's IDENTITY SEPARATION rule — this file never references, and was
  * never copied from, any other project's room-code lobby.
+ *
+ * Every mutating/reading route below takes its acting player id from
+ * `PLAYER_ID_HEADER`, set by the Worker AFTER it verifies an identity
+ * token (`src/auth/identity.ts`) — never from a request body or query
+ * string (finding 1). This is what makes "join/ready/read as a seat that
+ * isn't yours" structurally impossible rather than merely unvalidated.
  */
 export class Lobby extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
@@ -84,18 +113,22 @@ export class Lobby extends DurableObject<Env> {
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
+    const playerId = request.headers.get(PLAYER_ID_HEADER);
 
     if (url.pathname === "/internal/create" && request.method === "POST") {
       return this.handleCreate(url.searchParams.get("roomCode") ?? "");
     }
     if (url.pathname === "/internal/join" && request.method === "POST") {
-      return this.handleJoin(await request.json());
+      if (!playerId) return new Response("missing player id", { status: 400 });
+      return this.handleJoin(playerId, await request.json());
     }
     if (url.pathname === "/internal/ready" && request.method === "POST") {
-      return this.handleReady(await request.json());
+      if (!playerId) return new Response("missing player id", { status: 400 });
+      return this.handleReady(playerId);
     }
     if (url.pathname === "/internal/state" && request.method === "GET") {
-      return this.handleGetState(url.searchParams.get("playerId"));
+      if (!playerId) return new Response("missing player id", { status: 400 });
+      return this.handleGetState(playerId);
     }
     return new Response("not found", { status: 404 });
   }
@@ -114,14 +147,38 @@ export class Lobby extends DurableObject<Env> {
     return new Response(JSON.stringify({ ok: true }), { status: 201 });
   }
 
-  private async handleJoin(body: unknown): Promise<Response> {
-    const { playerId, deck } = body as JoinRequestBody;
+  private async handleJoin(
+    playerId: PlayerId,
+    body: unknown,
+  ): Promise<Response> {
+    const { deck } = body as JoinRequestBody;
     const lobby = await this.getState();
     if (!lobby) return new Response("not found", { status: 404 });
     if (lobby.status === "expired") {
       return new Response(JSON.stringify({ ok: false, reason: "EXPIRED" }), {
         status: 410,
       });
+    }
+
+    // Finding 7: validate the deck at JOIN time too, not only at `ready` —
+    // an oversized-but-schema-legal (per `JoinLobbyRequestSchema`'s own
+    // `.max()` caps) or otherwise invalid deck is rejected immediately
+    // instead of silently sitting in lobby state until the ready-time
+    // check. Uses the exact same `validateDeck` the ready-time check
+    // already calls — one source of truth, checked twice (early feedback
+    // at join, final gate at ready).
+    const source = getContentSource(this.env);
+    const registry = buildContentRegistry(source);
+    const deckCheck = validateDeck(deck, registry);
+    if (!deckCheck.ok) {
+      return new Response(
+        JSON.stringify({
+          ok: false,
+          reason: "INVALID_DECK",
+          errors: deckCheck.errors,
+        }),
+        { status: 422 },
+      );
     }
 
     if (lobby.seats[playerId]) {
@@ -146,8 +203,7 @@ export class Lobby extends DurableObject<Env> {
     return this.stateResponse(lobby, playerId, 201);
   }
 
-  private async handleReady(body: unknown): Promise<Response> {
-    const { playerId } = body as ReadyRequestBody;
+  private async handleReady(playerId: PlayerId): Promise<Response> {
     const lobby = await this.getState();
     if (!lobby) return new Response("not found", { status: 404 });
     const seat = lobby.seats[playerId];
@@ -208,6 +264,7 @@ export class Lobby extends DurableObject<Env> {
           playerId: id,
           jti: generateJti(),
           exp: now + TICKET_TTL_SECONDS,
+          aud: "gom-match",
         },
         this.env.TICKET_HMAC_SECRET,
       );
@@ -221,7 +278,7 @@ export class Lobby extends DurableObject<Env> {
     return this.stateResponse(lobby, playerId, 200);
   }
 
-  private async handleGetState(playerId: string | null): Promise<Response> {
+  private async handleGetState(playerId: PlayerId): Promise<Response> {
     const lobby = await this.getState();
     if (!lobby) return new Response("not found", { status: 404 });
     return this.stateResponse(lobby, playerId, 200);
@@ -229,18 +286,15 @@ export class Lobby extends DurableObject<Env> {
 
   private stateResponse(
     lobby: LobbyState,
-    forPlayerId: string | null,
+    requesterPlayerId: PlayerId,
     status: number,
   ): Response {
     const body: LobbyStateResponse = {
       roomCode: lobby.roomCode,
       status: lobby.status,
-      seats: toLobbySeats(lobby),
+      seats: toLobbySeats(lobby, requesterPlayerId),
       matchId: lobby.matchId ?? undefined,
-      ticket:
-        forPlayerId && lobby.seats[forPlayerId]?.ticket
-          ? lobby.seats[forPlayerId]!.ticket!
-          : undefined,
+      ticket: lobby.seats[requesterPlayerId]?.ticket ?? undefined,
     };
     return new Response(JSON.stringify(body), {
       status,

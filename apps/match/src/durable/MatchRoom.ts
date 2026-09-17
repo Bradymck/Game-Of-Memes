@@ -19,12 +19,13 @@ import {
   type RejectedCode,
   type ServerMessage,
 } from "@gom/protocol";
-import { generateReconnectToken } from "../auth/ticket";
 import { buildContentRegistry, getContentSource } from "../content/registry";
 import type { Env } from "../env";
+import { TokenBucketLimiter } from "../rateLimit";
 import {
   DISCONNECT_GRACE_MS,
   MAX_CONSECUTIVE_TIMEOUTS,
+  MULLIGAN_TIMEOUT_MS,
   ROOM_EXPIRY_MS,
   TURN_TIMEOUT_MS,
   earliestTimer,
@@ -44,8 +45,11 @@ export interface MatchMeta {
 
 export interface SeatRecord {
   playerId: PlayerId;
+  /** Every ticket `jti` this seat has ever redeemed (finding 3: also
+   * doubles as "has this seat ever connected" — `usedJtis.length === 0`
+   * means a reconnect attempt has nothing to reconnect TO, since there is
+   * no longer a separate reconnect token to check instead). */
   usedJtis: string[];
-  reconnectToken: string | null;
   lastAppliedClientSeq: number;
   connected: boolean;
   consecutiveTimeouts: number;
@@ -61,71 +65,157 @@ export interface SeedRequestBody {
 
 const SEAT_TAG_PREFIX = "seat:";
 
+/** Finding 6: frames larger than this are refused before they're even
+ * JSON-parsed. */
+const MAX_FRAME_BYTES = 16 * 1024;
+/** Finding 6: an oversized frame or a rate-limit violation counts as one
+ * "abuse strike"; a seat's socket is closed (4008) once it accumulates
+ * this many. */
+const MAX_ABUSE_STRIKES = 5;
+/** Finding 6: per-seat message budget — 20 messages / 10s, burst 10. */
+const MESSAGE_RATE_LIMIT = { capacity: 10, refillPerSecond: 2 };
+
 /**
  * The authoritative match server. One `MatchRoom` instance per match
  * (`idFromName(matchId)`, minted by `Lobby` on both-ready — see `Lobby.
  * ts`/`index.ts`). SQLite-backed (`wrangler.toml`'s `new_sqlite_classes`
- * migration): the `events` table is real SQL (`serverSeq INTEGER PRIMARY
- * KEY`, queryable for reconnect tails); `meta`/`matchState`/`seats`/
- * `timers` use the same durable object's ordinary KV-shaped `storage.get/
- * put` — SQLite underneath either way, this split just matches each
- * shape's natural access pattern (point reads/writes vs. an append-only
- * queryable log).
+ * migration). All storage access goes through the synchronous
+ * `ctx.storage.kv`/`ctx.storage.sql` APIs (finding 13) rather than the
+ * async KV-shaped `ctx.storage.get/put` — a SQLite-backed Durable Object
+ * exposes both; the synchronous forms are what `ctx.storage.transactionSync`
+ * (also finding 13) can wrap into one atomic write, and using them
+ * everywhere (not just inside transactions) keeps one storage style
+ * instead of two drifting ones.
+ *
+ * The `events` SQL table is created lazily, inside `handleSeed` (finding
+ * 5) — NOT in the constructor — so merely constructing a `MatchRoom`
+ * instance for an unseeded/bogus matchId (reachable by an authenticated
+ * client hitting `GET /match/<anything>/ws`) creates no storage at all;
+ * `handleWebSocketUpgrade` returns 404 for that case before ever touching
+ * `this.sql`.
  *
  * HARD RULE this file follows throughout: every game-rule decision comes
  * from `@gom/engine`'s `applyCommand`/`createMatch`/`view`/`projectEvents`
  * — this class never re-derives mana costs, legality, damage, or hidden-
- * info redaction. The one narrow, documented exception is the `reason`
- * relabel in `endMatchWithReason()` below (see its own comment).
+ * info redaction. `Timeout`/`Abort` (finding 4) replaced the one narrow
+ * exception that used to exist here (`relabelMatchEndedReason`, which
+ * hand-edited a real `Concede` event's `reason` field after the fact) —
+ * a 3-strike timeout now applies a real `Timeout` command and a room
+ * expiry now applies a real `Abort` command, so every `MatchEnded` event
+ * this class ever broadcasts is first-class engine output.
  */
 export class MatchRoom extends DurableObject<Env> {
   private readonly sql: SqlStorage;
+  private engineContextCache: EngineContext | null = null;
+  private readonly messageLimiter = new TokenBucketLimiter(MESSAGE_RATE_LIMIT);
+  private readonly abuseStrikes = new Map<PlayerId, number>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
-    this.ctx.blockConcurrencyWhile(async () => {
-      this.sql.exec(`
-        CREATE TABLE IF NOT EXISTS events (
-          serverSeq INTEGER PRIMARY KEY,
-          playerVisibility TEXT NOT NULL,
-          json TEXT NOT NULL
-        )
-      `);
-    });
   }
 
-  // --- Storage helpers -----------------------------------------------
+  // --- Storage helpers (synchronous — see class doc comment) -----------
 
-  private async getMeta(): Promise<MatchMeta> {
-    const meta = await this.ctx.storage.get<MatchMeta>("meta");
+  private ensureSchema(): void {
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS events (
+        serverSeq INTEGER PRIMARY KEY,
+        playerVisibility TEXT NOT NULL,
+        json TEXT NOT NULL
+      )
+    `);
+  }
+
+  private tryGetMeta(): MatchMeta | null {
+    return this.ctx.storage.kv.get<MatchMeta>("meta") ?? null;
+  }
+
+  private getMeta(): MatchMeta {
+    const meta = this.tryGetMeta();
     if (!meta) throw new Error("MatchRoom: not seeded yet");
     return meta;
   }
 
-  private async getSeats(): Promise<Seats> {
-    const seats = await this.ctx.storage.get<Seats>("seats");
+  private getSeats(): Seats {
+    const seats = this.ctx.storage.kv.get<Seats>("seats");
     if (!seats) throw new Error("MatchRoom: not seeded yet");
     return seats;
   }
 
-  private async getMatchState(): Promise<MatchState> {
-    const state = await this.ctx.storage.get<MatchState>("matchState");
+  private getMatchState(): MatchState {
+    const state = this.ctx.storage.kv.get<MatchState>("matchState");
     if (!state) throw new Error("MatchRoom: not seeded yet");
     return state;
   }
 
-  private async getTimers(): Promise<MatchTimers> {
-    return (await this.ctx.storage.get<MatchTimers>("timers")) ?? emptyTimers();
+  private getTimers(): MatchTimers {
+    return this.ctx.storage.kv.get<MatchTimers>("timers") ?? emptyTimers();
   }
 
-  private async getNextServerSeq(): Promise<number> {
-    return (await this.ctx.storage.get<number>("nextServerSeq")) ?? 0;
+  /** `-1` means "no events yet" (finding 13's exact `since` semantics —
+   * never clamped to 0, which used to make "no events" and "one event at
+   * serverSeq 0" indistinguishable). Never actually `-1` once seeded,
+   * since `createMatch` always emits at least `MatchStarted` — kept exact
+   * rather than clamped anyway, since clamping is exactly the bug. */
+  private highWaterMark(): number {
+    return (this.ctx.storage.kv.get<number>("nextServerSeq") ?? 0) - 1;
   }
 
   private getEngineContext(): EngineContext {
-    const source = getContentSource(this.env);
-    return { content: buildContentRegistry(source) };
+    if (!this.engineContextCache) {
+      // Finding 6: cache the `ContentRegistry` on the DO instance instead
+      // of rebuilding it from `STARTER_SET` on every single message —
+      // `getContentSource(this.env)` is pure and `this.env` never changes
+      // for the lifetime of this instance, so this is safe for as long as
+      // the instance lives (a fresh instance after eviction rebuilds it
+      // once, which is correct and cheap).
+      const source = getContentSource(this.env);
+      this.engineContextCache = { content: buildContentRegistry(source) };
+    }
+    return this.engineContextCache;
+  }
+
+  /**
+   * Groups a set of related writes (KV-shaped state plus an `events` SQL
+   * insert batch) into one `ctx.storage.transactionSync` (finding 13):
+   * previously `meta`/`seats`/`matchState`/`timers`/the events table were
+   * written via separate `await`ed calls, so a crash mid-sequence (DO
+   * eviction, uncaught exception) could persist a partial, inconsistent
+   * write (e.g. a new `matchState` with no matching event log entry, or
+   * vice versa). Everything passed here commits together or not at all.
+   */
+  private atomicWrite(input: {
+    meta?: MatchMeta;
+    seats?: Seats;
+    timers?: MatchTimers;
+    matchState?: MatchState;
+    events?: MatchEvent[];
+  }): { fromSeq: number; toSeq: number } {
+    return this.ctx.storage.transactionSync(() => {
+      const kv = this.ctx.storage.kv;
+      if (input.meta) kv.put("meta", input.meta);
+      if (input.seats) kv.put("seats", input.seats);
+      if (input.timers) kv.put("timers", input.timers);
+      if (input.matchState) kv.put("matchState", input.matchState);
+
+      const events = input.events ?? [];
+      const start = kv.get<number>("nextServerSeq") ?? 0;
+      let seq = start;
+      for (const event of events) {
+        const playerVisibility =
+          event.type === "CardDrawn" ? event.playerId : "public";
+        this.sql.exec(
+          "INSERT INTO events (serverSeq, playerVisibility, json) VALUES (?, ?, ?)",
+          seq,
+          playerVisibility,
+          JSON.stringify(event),
+        );
+        seq += 1;
+      }
+      if (events.length > 0) kv.put("nextServerSeq", seq);
+      return { fromSeq: start, toSeq: seq - 1 };
+    });
   }
 
   // --- HTTP entry point (seed + WebSocket upgrade) --------------------
@@ -142,12 +232,17 @@ export class MatchRoom extends DurableObject<Env> {
   }
 
   private async handleSeed(request: Request): Promise<Response> {
-    const existing = await this.ctx.storage.get("meta");
-    if (existing) {
+    if (this.tryGetMeta()) {
       return new Response(JSON.stringify({ ok: true, alreadySeeded: true }), {
         status: 200,
       });
     }
+
+    // Finding 5: schema creation happens HERE, on first seed — not in the
+    // constructor — so a `MatchRoom` instance constructed only to check
+    // "does this match exist" (an unseeded/bogus matchId) never creates
+    // this table.
+    this.ensureSchema();
 
     const body = (await request.json()) as SeedRequestBody;
     const source = getContentSource(this.env);
@@ -180,7 +275,6 @@ export class MatchRoom extends DurableObject<Env> {
       seats[p.id] = {
         playerId: p.id,
         usedJtis: [],
-        reconnectToken: null,
         lastAppliedClientSeq: -1,
         connected: false,
         consecutiveTimeouts: 0,
@@ -189,25 +283,33 @@ export class MatchRoom extends DurableObject<Env> {
 
     const timers = emptyTimers();
     timers.roomExpiryAt = Date.now() + ROOM_EXPIRY_MS;
+    // The match starts in the mulligan phase (finding 8) — the deadline is
+    // set here, up front, rather than waiting for a later
+    // `refreshTimersAfterStateChange` call to notice.
+    timers.mulliganDeadlineAt = Date.now() + MULLIGAN_TIMEOUT_MS;
 
-    await this.ctx.storage.put("meta", meta);
-    await this.ctx.storage.put("seats", seats);
-    await this.ctx.storage.put("timers", timers);
-    await this.ctx.storage.put("nextServerSeq", 0);
-    await this.ctx.storage.put("matchState", created.state);
-    await this.appendEvents(created.events);
-    await this.refreshTimersAfterStateChange(created.state);
+    this.atomicWrite({
+      meta,
+      seats,
+      timers,
+      matchState: created.state,
+      events: created.events,
+    });
+    await this.scheduleNextAlarm();
 
     return new Response(JSON.stringify({ ok: true }), { status: 200 });
   }
 
   /**
    * Completes a WebSocket upgrade for one seat. Called by the Worker
-   * router (`index.ts`) only after it has already checked `Origin` and,
-   * for a fresh `ticket` connect, the ticket's HMAC signature + expiry
-   * (`auth/ticket.ts::verifyTicket`) — this method is what enforces the
-   * STATEFUL parts only this DO instance can know: single-use `jti`,
-   * reconnect-token equality, and seat eviction.
+   * router (`index.ts`) only after it has already verified the caller's
+   * IDENTITY token (finding 1 — `X-GoM-Player-Id` below is that verified
+   * identity's player id, never a client-supplied value) and, for a fresh
+   * `ticket` connect, the ticket's HMAC signature/expiry/match-and-seat
+   * match (`auth/ticket.ts::verifyTicket`) — this method enforces the
+   * STATEFUL parts only this DO instance can know: seeded-ness, single-use
+   * `jti`, "has this seat ever connected before" (finding 3's replacement
+   * for a separate reconnect-token check), and seat eviction.
    */
   private async handleWebSocketUpgrade(request: Request): Promise<Response> {
     if (request.headers.get("Upgrade") !== "websocket") {
@@ -220,12 +322,16 @@ export class MatchRoom extends DurableObject<Env> {
       return new Response("missing credential headers", { status: 400 });
     }
 
-    const meta = await this.getMeta();
+    // Finding 5: an unseeded (or entirely bogus) matchId 404s here,
+    // BEFORE any storage write — `tryGetMeta`/`ensureSchema` are never
+    // both reached for a match that was never seeded.
+    const meta = this.tryGetMeta();
+    if (!meta) return new Response("match not found", { status: 404 });
     if (!meta.playerIds.includes(playerId)) {
       return new Response("unknown seat", { status: 404 });
     }
 
-    const seats = await this.getSeats();
+    const seats = this.getSeats();
     const seat = seats[playerId]!;
 
     if (kind === "ticket") {
@@ -236,13 +342,18 @@ export class MatchRoom extends DurableObject<Env> {
       }
       seat.usedJtis.push(jti);
     } else {
-      const presented = request.headers.get("X-GoM-Reconnect-Token");
-      if (
-        !presented ||
-        !seat.reconnectToken ||
-        presented !== seat.reconnectToken
-      ) {
-        return new Response("invalid reconnect token", { status: 401 });
+      // Finding 3: reconnect no longer presents a separate bearer token —
+      // the identity token that authenticated this request IS the
+      // credential, checked (by the Worker, before forwarding) against
+      // the same seat this DO already knows about. The one thing left to
+      // gate here is "has this seat ever actually connected" — a
+      // "reconnect" to a seat that has never redeemed a ticket has
+      // nothing to reconnect to.
+      if (seat.usedJtis.length === 0) {
+        return new Response(
+          "seat has never connected; connect with a ticket first",
+          { status: 401 },
+        );
       }
     }
 
@@ -254,7 +365,11 @@ export class MatchRoom extends DurableObject<Env> {
     // (not before): `acceptWebSocket` registers `server` under the tag
     // immediately, so by the time the old socket's `webSocketClose` fires
     // it already sees a live replacement and skips starting a disconnect
-    // grace timer for a seat that never actually went dark.
+    // grace timer for a seat that never actually went dark. Eviction is
+    // scoped to the SAME identity/seat only — a different identity can
+    // never reach this branch for someone else's seat, because the
+    // Worker's identity check (finding 1) already tied `playerId` to the
+    // verified caller before this method ever ran.
     const previous = this.ctx.getWebSockets(`${SEAT_TAG_PREFIX}${playerId}`);
     this.ctx.acceptWebSocket(server, [`${SEAT_TAG_PREFIX}${playerId}`]);
     for (const old of previous) {
@@ -266,28 +381,31 @@ export class MatchRoom extends DurableObject<Env> {
     }
 
     seat.connected = true;
-    seat.reconnectToken = generateReconnectToken();
     seats[playerId] = seat;
-    await this.ctx.storage.put("seats", seats);
 
-    const timers = await this.getTimers();
+    const timers = this.getTimers();
     delete timers.disconnectGraceAt[playerId];
-    await this.ctx.storage.put("timers", timers);
+    this.atomicWrite({ seats, timers });
     await this.scheduleNextAlarm();
 
-    const state = await this.getMatchState();
+    const state = this.getMatchState();
     const playerView = buildView(state, playerId, this.getEngineContext());
-    const highWaterMark = Math.max(0, (await this.getNextServerSeq()) - 1);
     const welcome: ServerMessage = {
       type: "welcome",
       v: PROTOCOL_VERSION,
-      serverSeq: highWaterMark,
+      serverSeq: Math.max(0, this.highWaterMark()),
       view: playerView,
-      reconnectToken: seat.reconnectToken,
     };
     server.send(JSON.stringify(welcome));
 
-    return new Response(null, { status: 101, webSocket: client });
+    // Finding 2: the 101 response must echo a `Sec-WebSocket-Protocol` —
+    // browsers refuse a WebSocket upgrade whose response doesn't confirm
+    // one of the subprotocols the client offered.
+    return new Response(null, {
+      status: 101,
+      webSocket: client,
+      headers: { "Sec-WebSocket-Protocol": `gom.v${PROTOCOL_VERSION}` },
+    });
   }
 
   // --- WebSocket Hibernation API handlers ------------------------------
@@ -302,6 +420,20 @@ export class MatchRoom extends DurableObject<Env> {
       return;
     }
 
+    // Finding 6: reject oversized frames before they're even decoded.
+    const byteLength =
+      typeof raw === "string"
+        ? new TextEncoder().encode(raw).length
+        : raw.byteLength;
+    if (byteLength > MAX_FRAME_BYTES) {
+      this.sendError(
+        seatPlayerId,
+        `frame exceeds the ${MAX_FRAME_BYTES}-byte limit`,
+      );
+      this.recordAbuse(ws, seatPlayerId);
+      return;
+    }
+
     const text = typeof raw === "string" ? raw : new TextDecoder().decode(raw);
     let json: unknown;
     try {
@@ -313,13 +445,13 @@ export class MatchRoom extends DurableObject<Env> {
 
     const since = SinceRequestSchema.safeParse(json);
     if (since.success) {
-      await this.handleSinceRequest(seatPlayerId, since.data.lastSeenSeq);
+      this.handleSinceRequest(seatPlayerId, since.data.lastSeenSeq);
       return;
     }
 
     const resync = ResyncRequestSchema.safeParse(json);
     if (resync.success) {
-      await this.handleResyncRequest(seatPlayerId);
+      this.handleResyncRequest(seatPlayerId);
       return;
     }
 
@@ -339,9 +471,26 @@ export class MatchRoom extends DurableObject<Env> {
     }
     const clientMessage = parsed.data;
 
-    const meta = await this.getMeta();
+    const meta = this.getMeta();
     if (clientMessage.matchId !== meta.matchId) {
       this.sendError(seatPlayerId, "message addressed to a different match");
+      return;
+    }
+
+    // Finding 4: `Timeout`/`Abort` are server-only — the alarm handlers
+    // below are the ONLY legitimate callers of `applyCommand` with either.
+    // `AbortCommand` has no `playerId` field at all, so this check must
+    // run BEFORE the `command.playerId` access a few lines down.
+    if (
+      clientMessage.command.type === "Timeout" ||
+      clientMessage.command.type === "Abort"
+    ) {
+      this.sendRejected(
+        seatPlayerId,
+        clientMessage.clientSeq,
+        "SERVER_ONLY_COMMAND",
+        `"${clientMessage.command.type}" may only be issued by the server.`,
+      );
       return;
     }
 
@@ -355,7 +504,20 @@ export class MatchRoom extends DurableObject<Env> {
       return;
     }
 
-    await this.applyClientCommand(seatPlayerId, clientMessage);
+    // Finding 6: per-seat message rate limit, checked once we have a real
+    // `clientSeq` to attach the rejection to.
+    if (!this.messageLimiter.tryConsume(seatPlayerId)) {
+      this.sendRejected(
+        seatPlayerId,
+        clientMessage.clientSeq,
+        "RATE_LIMITED",
+        "Too many messages; slow down.",
+      );
+      this.recordAbuse(ws, seatPlayerId);
+      return;
+    }
+
+    this.applyClientCommand(seatPlayerId, clientMessage);
   }
 
   async webSocketClose(ws: WebSocket): Promise<void> {
@@ -372,6 +534,24 @@ export class MatchRoom extends DurableObject<Env> {
     return seatTag ? seatTag.slice(SEAT_TAG_PREFIX.length) : null;
   }
 
+  /** Finding 6: an oversized frame or a rate-limit violation is one
+   * "abuse strike"; the socket is closed (4008) once strikes reach
+   * `MAX_ABUSE_STRIKES`. Strikes are per-seat and reset only by a fresh
+   * connection (a new `MatchRoom` message-handler lifetime for that
+   * socket) — deliberately not persisted to storage, since this is a
+   * liveness/abuse concern, not game state. */
+  private recordAbuse(ws: WebSocket, playerId: PlayerId): void {
+    const count = (this.abuseStrikes.get(playerId) ?? 0) + 1;
+    this.abuseStrikes.set(playerId, count);
+    if (count >= MAX_ABUSE_STRIKES) {
+      try {
+        ws.close(4008, "repeated protocol abuse");
+      } catch {
+        // Already gone — nothing to do.
+      }
+    }
+  }
+
   private async handleSeatSocketGone(ws: WebSocket): Promise<void> {
     const playerId = this.seatFor(ws);
     if (!playerId) return;
@@ -383,43 +563,74 @@ export class MatchRoom extends DurableObject<Env> {
     const remaining = this.ctx.getWebSockets(`${SEAT_TAG_PREFIX}${playerId}`);
     if (remaining.length > 0) return;
 
-    const seats = await this.getSeats();
+    const seats = this.getSeats();
     const seat = seats[playerId];
     if (seat) {
       seat.connected = false;
       seats[playerId] = seat;
-      await this.ctx.storage.put("seats", seats);
+      this.atomicWrite({ seats });
     }
 
-    const state = await this.getMatchState();
+    const state = this.getMatchState();
     if (state.phase === "gameOver") return;
 
-    const timers = await this.getTimers();
+    const timers = this.getTimers();
     timers.disconnectGraceAt[playerId] = Date.now() + DISCONNECT_GRACE_MS;
-    await this.ctx.storage.put("timers", timers);
+    this.atomicWrite({ timers });
     await this.scheduleNextAlarm();
   }
 
   // --- Command application + broadcast --------------------------------
 
-  private async applyClientCommand(
+  private applyClientCommand(
     playerId: PlayerId,
     clientMessage: ClientMessage,
-  ): Promise<void> {
-    const seats = await this.getSeats();
+  ): void {
+    const seats = this.getSeats();
     const seat = seats[playerId]!;
 
-    if (clientMessage.clientSeq <= seat.lastAppliedClientSeq) {
-      // Already applied — ack without re-running `applyCommand` so a
-      // retried/duplicated frame can never double-apply a command.
-      await this.broadcastEvents([], {
-        playerId,
+    // Finding 12: `clientSeq` handling is now exact, not "any value
+    // greater than last applied":
+    //   - exactly `lastAppliedClientSeq`      -> a harmless retry of the
+    //     already-applied command; ack with a distinct `duplicate`
+    //     message (never re-run `applyCommand`), sent ONLY to the sender.
+    //   - less than `lastAppliedClientSeq`    -> `STALE_SEQ`, sender only.
+    //   - more than `lastAppliedClientSeq + 1` -> `FUTURE_SEQ`, sender
+    //     only. Previously ANY larger value was accepted and adopted as
+    //     the new `lastAppliedClientSeq` — a client that jumped its
+    //     counter ahead (bug or malice) permanently locked its own seat,
+    //     since every subsequent, correctly-numbered command would look
+    //     "stale" forever after.
+    //   - exactly `lastAppliedClientSeq + 1`  -> the only value that gets
+    //     applied.
+    if (clientMessage.clientSeq === seat.lastAppliedClientSeq) {
+      this.sendToSeat(playerId, {
+        type: "duplicate",
+        v: PROTOCOL_VERSION,
         clientSeq: clientMessage.clientSeq,
       });
       return;
     }
+    if (clientMessage.clientSeq < seat.lastAppliedClientSeq) {
+      this.sendRejected(
+        playerId,
+        clientMessage.clientSeq,
+        "STALE_SEQ",
+        `clientSeq ${clientMessage.clientSeq} is older than the last applied (${seat.lastAppliedClientSeq}).`,
+      );
+      return;
+    }
+    if (clientMessage.clientSeq > seat.lastAppliedClientSeq + 1) {
+      this.sendRejected(
+        playerId,
+        clientMessage.clientSeq,
+        "FUTURE_SEQ",
+        `clientSeq ${clientMessage.clientSeq} skips ahead of the next expected value (${seat.lastAppliedClientSeq + 1}).`,
+      );
+      return;
+    }
 
-    const state = await this.getMatchState();
+    const state = this.getMatchState();
     const engineCtx = this.getEngineContext();
     const result = applyCommand(state, clientMessage.command, engineCtx);
 
@@ -436,45 +647,37 @@ export class MatchRoom extends DurableObject<Env> {
     seat.consecutiveTimeouts = 0;
     seat.lastAppliedClientSeq = clientMessage.clientSeq;
     seats[playerId] = seat;
-    await this.ctx.storage.put("seats", seats);
-    await this.ctx.storage.put("matchState", result.state);
 
-    await this.broadcastEvents(result.events, {
+    this.broadcastEvents(result.events, seats, result.state, {
       playerId,
       clientSeq: clientMessage.clientSeq,
     });
-    await this.refreshTimersAfterStateChange(result.state);
+    this.refreshTimersAfterStateChange(result.state);
   }
 
-  private async appendEvents(
-    events: MatchEvent[],
-  ): Promise<{ fromSeq: number; toSeq: number }> {
-    const start = await this.getNextServerSeq();
-    let seq = start;
-    for (const event of events) {
-      const playerVisibility =
-        event.type === "CardDrawn" ? event.playerId : "public";
-      this.sql.exec(
-        "INSERT INTO events (serverSeq, playerVisibility, json) VALUES (?, ?, ?)",
-        seq,
-        playerVisibility,
-        JSON.stringify(event),
-      );
-      seq += 1;
-    }
-    if (events.length > 0) {
-      await this.ctx.storage.put("nextServerSeq", seq);
-    }
-    return { fromSeq: start, toSeq: seq - 1 };
-  }
-
-  private async broadcastEvents(
+  /**
+   * Persists `matchState`/`seats` and the new `events` in ONE
+   * `atomicWrite` (finding 13), then broadcasts the per-seat-projected
+   * events. `ackFor` (finding 12) is used ONLY to decide which recipient's
+   * copy of THIS SAME broadcast carries `ackClientSeq` — every seat still
+   * receives the real game events (an opponent needs to know a turn
+   * ended), just never a spurious empty "events" message the way the old
+   * duplicate-ack path used to send (see `applyClientCommand`'s
+   * `duplicate` branch, which now never calls this function at all).
+   */
+  private broadcastEvents(
     rawEvents: MatchEvent[],
+    seats: Seats,
+    matchState: MatchState,
     ackFor?: { playerId: PlayerId; clientSeq: number },
-  ): Promise<void> {
-    const { toSeq } = await this.appendEvents(rawEvents);
+  ): void {
+    const { toSeq } = this.atomicWrite({
+      seats,
+      matchState,
+      events: rawEvents,
+    });
     const serverSeq = Math.max(0, toSeq);
-    const meta = await this.getMeta();
+    const meta = this.getMeta();
 
     for (const playerId of meta.playerIds) {
       const projected = projectEvents(rawEvents, playerId);
@@ -522,10 +725,7 @@ export class MatchRoom extends DurableObject<Env> {
     this.sendToSeat(playerId, { type: "error", v: PROTOCOL_VERSION, message });
   }
 
-  private async handleSinceRequest(
-    playerId: PlayerId,
-    lastSeenSeq: number,
-  ): Promise<void> {
+  private handleSinceRequest(playerId: PlayerId, lastSeenSeq: number): void {
     const cursor = this.sql.exec<{ serverSeq: number; json: string }>(
       "SELECT serverSeq, json FROM events WHERE serverSeq > ? ORDER BY serverSeq ASC",
       lastSeenSeq,
@@ -533,11 +733,10 @@ export class MatchRoom extends DurableObject<Env> {
     const rows = cursor.toArray();
 
     if (rows.length === 0) {
-      const highWaterMark = Math.max(0, (await this.getNextServerSeq()) - 1);
       this.sendToSeat(playerId, {
         type: "events",
         v: PROTOCOL_VERSION,
-        serverSeq: highWaterMark,
+        serverSeq: Math.max(0, this.highWaterMark()),
         events: [],
       });
       return;
@@ -554,41 +753,46 @@ export class MatchRoom extends DurableObject<Env> {
     });
   }
 
-  private async handleResyncRequest(playerId: PlayerId): Promise<void> {
-    const state = await this.getMatchState();
+  private handleResyncRequest(playerId: PlayerId): void {
+    const state = this.getMatchState();
     const playerView = buildView(state, playerId, this.getEngineContext());
-    const highWaterMark = Math.max(0, (await this.getNextServerSeq()) - 1);
     this.sendToSeat(playerId, {
       type: "resync",
       v: PROTOCOL_VERSION,
-      serverSeq: highWaterMark,
+      serverSeq: Math.max(0, this.highWaterMark()),
       view: playerView,
     });
   }
 
   // --- Timers (one alarm, earliest-deadline record) --------------------
 
-  private async refreshTimersAfterStateChange(
-    state: MatchState,
-  ): Promise<void> {
-    const timers = await this.getTimers();
+  private refreshTimersAfterStateChange(state: MatchState): void {
+    const timers = this.getTimers();
     if (state.phase === "gameOver") {
       timers.turnTimeoutAt = null;
       timers.disconnectGraceAt = {};
+      timers.mulliganDeadlineAt = null;
     } else if (state.phase === "main") {
       timers.turnTimeoutAt = Date.now() + TURN_TIMEOUT_MS;
+      timers.mulliganDeadlineAt = null;
     } else {
-      // Mulligan phase: no per-turn timer yet (per the plan, the turn
-      // timer is a `main`-phase concept — `EndTurn` isn't even legal
-      // during mulligan).
+      // Mulligan phase: no per-turn timer (per the plan, the turn timer
+      // is a `main`-phase concept — `EndTurn` isn't even legal during
+      // mulligan). Finding 8: set the ONE mulligan-phase deadline the
+      // first time this is observed (never reset it on a second call
+      // while still in mulligan — e.g. after only one of the two seats
+      // has mulliganed so far).
       timers.turnTimeoutAt = null;
+      if (timers.mulliganDeadlineAt === null) {
+        timers.mulliganDeadlineAt = Date.now() + MULLIGAN_TIMEOUT_MS;
+      }
     }
-    await this.ctx.storage.put("timers", timers);
-    await this.scheduleNextAlarm();
+    this.atomicWrite({ timers });
+    void this.scheduleNextAlarm();
   }
 
   private async scheduleNextAlarm(): Promise<void> {
-    const timers = await this.getTimers();
+    const timers = this.getTimers();
     const deadline = nextDeadline(timers);
     if (deadline === null) {
       await this.ctx.storage.deleteAlarm();
@@ -597,32 +801,8 @@ export class MatchRoom extends DurableObject<Env> {
     }
   }
 
-  /**
-   * The one narrow exception to "the DO never re-implements rules": WHO
-   * wins and WHETHER the match may legally end here is decided entirely
-   * by `applyCommand`'s `Concede` branch (identical state transition to a
-   * voluntary concede — same `winnerId`/`phase` derivation). `reason` is
-   * not part of `MatchState` at all (see `@gom/engine`'s `types/state.ts`)
-   * — it's narrative metadata the engine's `Concede` handler happens to
-   * hard-code as `"concede"` regardless of WHY the command was issued.
-   * Relabeling it to `"timeout"` here, for a server-synthesized auto-loss
-   * the engine has no dedicated command for (the engine is deliberately
-   * wall-clock-free — "the DO owns time" — so it can't know "this is the
-   * third consecutive timeout" on its own), changes no game-state fact:
-   * fold(commands) == state still holds because `state` never stores
-   * `reason` anywhere for a replay to reproduce.
-   */
-  private static relabelMatchEndedReason(
-    events: MatchEvent[],
-    reason: "timeout",
-  ): MatchEvent[] {
-    return events.map((event) =>
-      event.type === "MatchEnded" ? { ...event, reason } : event,
-    );
-  }
-
   async alarm(): Promise<void> {
-    const timers = await this.getTimers();
+    const timers = this.getTimers();
     const next = earliestTimer(timers);
     if (!next) return;
 
@@ -630,19 +810,21 @@ export class MatchRoom extends DurableObject<Env> {
       await this.handleTurnTimeout();
     } else if (next.kind === "disconnectGrace") {
       await this.handleDisconnectGrace(next.playerId);
+    } else if (next.kind === "mulliganTimeout") {
+      await this.handleMulliganTimeout();
     } else {
       await this.handleRoomExpiry();
     }
   }
 
   private async handleTurnTimeout(): Promise<void> {
-    const state = await this.getMatchState();
+    const state = this.getMatchState();
     if (state.phase !== "main") {
       // Stale timer (e.g. the match ended by other means already) —
       // clear it and move on to whatever's next.
-      const timers = await this.getTimers();
+      const timers = this.getTimers();
       timers.turnTimeoutAt = null;
-      await this.ctx.storage.put("timers", timers);
+      this.atomicWrite({ timers });
       await this.scheduleNextAlarm();
       return;
     }
@@ -655,51 +837,54 @@ export class MatchRoom extends DurableObject<Env> {
       engineCtx,
     );
     if (!result.ok) {
-      const timers = await this.getTimers();
+      const timers = this.getTimers();
       timers.turnTimeoutAt = null;
-      await this.ctx.storage.put("timers", timers);
+      this.atomicWrite({ timers });
       await this.scheduleNextAlarm();
       return;
     }
 
-    await this.ctx.storage.put("matchState", result.state);
-    await this.broadcastEvents(result.events);
-
-    const seats = await this.getSeats();
+    const seats = this.getSeats();
     const seat = seats[timedOutPlayerId]!;
     seat.consecutiveTimeouts += 1;
+    seats[timedOutPlayerId] = seat;
+
+    this.broadcastEvents(result.events, seats, result.state);
 
     let finalState = result.state;
     if (
       seat.consecutiveTimeouts >= MAX_CONSECUTIVE_TIMEOUTS &&
       result.state.phase !== "gameOver"
     ) {
-      const concede = applyCommand(
+      // Finding 4: a real `Timeout` command, not a `Concede` whose
+      // `reason` gets hand-relabeled afterward.
+      const timeoutResult = applyCommand(
         result.state,
-        { type: "Concede", playerId: timedOutPlayerId },
+        { type: "Timeout", playerId: timedOutPlayerId },
         engineCtx,
       );
-      if (concede.ok) {
-        finalState = concede.state;
-        await this.ctx.storage.put("matchState", concede.state);
-        await this.broadcastEvents(
-          MatchRoom.relabelMatchEndedReason(concede.events, "timeout"),
-        );
+      if (timeoutResult.ok) {
+        finalState = timeoutResult.state;
         seat.consecutiveTimeouts = 0;
+        const seatsAfterTimeout = this.getSeats();
+        seatsAfterTimeout[timedOutPlayerId] = seat;
+        this.broadcastEvents(
+          timeoutResult.events,
+          seatsAfterTimeout,
+          timeoutResult.state,
+        );
       }
     }
-    seats[timedOutPlayerId] = seat;
-    await this.ctx.storage.put("seats", seats);
 
-    await this.refreshTimersAfterStateChange(finalState);
+    this.refreshTimersAfterStateChange(finalState);
   }
 
   private async handleDisconnectGrace(playerId: PlayerId): Promise<void> {
-    const timers = await this.getTimers();
+    const timers = this.getTimers();
     delete timers.disconnectGraceAt[playerId];
-    await this.ctx.storage.put("timers", timers);
+    this.atomicWrite({ timers });
 
-    const state = await this.getMatchState();
+    const state = this.getMatchState();
     if (state.phase === "gameOver") {
       await this.scheduleNextAlarm();
       return;
@@ -714,30 +899,74 @@ export class MatchRoom extends DurableObject<Env> {
     let finalState = state;
     if (result.ok) {
       finalState = result.state;
-      await this.ctx.storage.put("matchState", result.state);
-      await this.broadcastEvents(result.events);
+      const seats = this.getSeats();
+      this.broadcastEvents(result.events, seats, result.state);
     }
-    await this.refreshTimersAfterStateChange(finalState);
+    this.refreshTimersAfterStateChange(finalState);
   }
 
-  private async handleRoomExpiry(): Promise<void> {
-    const timers = await this.getTimers();
-    timers.roomExpiryAt = null;
-    await this.ctx.storage.put("timers", timers);
+  /**
+   * Finding 8: the mulligan phase previously had no timer at all. On
+   * fire, synthesizes `Mulligan{keepInstanceIds: <that player's whole
+   * current hand>}` (i.e. "keep everything") through `applyCommand` for
+   * every player who still hasn't mulliganed — never both players'
+   * commands squashed into one `applyCommand` call, since each is its own
+   * legal transition applied in sequence, same as any other multi-command
+   * broadcast in this file.
+   */
+  private async handleMulliganTimeout(): Promise<void> {
+    const timers = this.getTimers();
+    timers.mulliganDeadlineAt = null;
+    this.atomicWrite({ timers });
 
-    const state = await this.getMatchState();
-    if (state.phase !== "gameOver") {
-      const engineCtx = this.getEngineContext();
+    const state = this.getMatchState();
+    if (state.phase !== "mulligan") {
+      await this.scheduleNextAlarm();
+      return;
+    }
+
+    const engineCtx = this.getEngineContext();
+    let currentState = state;
+    const allEvents: MatchEvent[] = [];
+    for (const playerId of Object.keys(currentState.players)) {
+      const player = currentState.players[playerId]!;
+      if (player.hasMulliganed) continue;
+      const keepInstanceIds = player.zones.hand.map((c) => c.instanceId);
       const result = applyCommand(
-        state,
-        { type: "Concede", playerId: state.activePlayerId },
+        currentState,
+        { type: "Mulligan", playerId, keepInstanceIds },
         engineCtx,
       );
       if (result.ok) {
-        await this.ctx.storage.put("matchState", result.state);
-        await this.broadcastEvents(
-          MatchRoom.relabelMatchEndedReason(result.events, "timeout"),
-        );
+        currentState = result.state;
+        allEvents.push(...result.events);
+      }
+    }
+
+    if (allEvents.length > 0) {
+      const seats = this.getSeats();
+      this.broadcastEvents(allEvents, seats, currentState);
+    }
+    this.refreshTimersAfterStateChange(currentState);
+  }
+
+  private async handleRoomExpiry(): Promise<void> {
+    const timers = this.getTimers();
+    timers.roomExpiryAt = null;
+    this.atomicWrite({ timers });
+
+    const state = this.getMatchState();
+    if (state.phase !== "gameOver") {
+      // Finding 10: a room that expires with no one at fault ends in a
+      // no-fault DRAW (`Abort`), never a `Concede` blaming whoever
+      // happened to be active — the previous behavior arbitrarily
+      // penalized "whoever's turn it is" for a room simply timing out,
+      // which has nothing to do with either player's actual conduct.
+      const engineCtx = this.getEngineContext();
+      const result = applyCommand(state, { type: "Abort" }, engineCtx);
+      if (result.ok) {
+        const seats = this.getSeats();
+        this.broadcastEvents(result.events, seats, result.state);
       }
     }
     await this.scheduleNextAlarm();
