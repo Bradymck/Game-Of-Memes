@@ -8,5 +8,5 @@
   "traitMappingRules": [],
   "reviewedBy": "content-team",
   "reviewedAt": "2026-09-17",
-  "notes": "Sparse: this build's real content:ingest run sampled 25 live opened on-chain tokens — every one carries only the six standard trait_types, zero custom attributes. BoosterDropV2 confirmed live. Classifies via the sparse Spell/Artifact roll + generic effect bank."
+  "notes": "Sparse: verified against the live Wield all-metadata endpoint (all 10 real designs, not a sample) -- zero carry any custom trait. BoosterDropV2 confirmed live. Classifies via the sparse Spell/Artifact roll + generic effect bank."
 }

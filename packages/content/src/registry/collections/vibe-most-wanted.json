@@ -3,10 +3,10 @@
   "contractAddress": "0xF14C1dC8Ce5fE65413379F76c43fA1460C31E728",
   "chainId": 8453,
   "displayName": "Vibe Most Wanted",
-  "policy": "generic",
-  "richTraitKeys": [],
+  "policy": "allowlisted",
+  "richTraitKeys": ["name", "crime"],
   "traitMappingRules": [],
   "reviewedBy": "content-team",
   "reviewedAt": "2026-09-17",
-  "notes": "Sparse: this build's real content:ingest run sampled 25 live opened on-chain tokens — every one carries only the six standard trait_types, zero custom attributes. BoosterDropV2 confirmed live. No curated lexicon coverage exists for this collection even though it was flagged as a candidate 'rich' collection in earlier repo notes (STATE.md) — until a live design is observed carrying a reviewable custom trait, it stays generic/sparse rather than guessing at richTraitKeys with no lexicon behind them."
+  "notes": "CORRECTED (finding #2/#3): a prior review classified this collection as generic/sparse ('no curated lexicon coverage and no live evidence of a custom trait'). An independent reviewer verified the live Wield all-metadata endpoint directly: all 54 designs carry a custom `name` trait (the design's real character name -- the top-level `name` field is a generic, non-unique 'Vibe Most Wanted #<n>' label, NOT the character's identity) and 51 of 54 carry a `crime` trait that is FREE-FORM PROSE (51 distinct sentences, e.g. \"He's a fake communist, loves money\") -- not a small closed vocabulary, so no `traitMappingRules` entry can cover it (a `traitValue`-keyed exact-match/wildcard rule only works for a small known set of values). `richTraitKeys` is `[\"name\",\"crime\"]` so a design is rich the moment it carries either (in practice always `name`, since every real design has one); the design's own picked NAME (via `classifier/designKey.ts`'s `pickDesignName`, which already prefers a `name`-shaped custom trait over anything else) is the sole identity component -- verified against the real ingested data that all 54 custom `name` values are pairwise distinct once slugified. Curated per-design mechanics for specific characters live in `registry/designs/vibe-most-wanted.json` (finding #3's optional per-design table), currently EMPTY -- reviewing and assigning a specific keyword/effect to each of the 54 characters' free-form `crime` flavor text is a follow-up human-curation task tracked in STATE.md, not guessed at here. Every design still gets a fully valid, playable Creature via the rarity keyword pool alone until that curation lands. One design (`jc`, real tokenURI id) carries a stray malformed key `jcdenton` instead of `crime` -- ignored, since it matches no `richTraitKeys`/`traitMappingRules` entry, exactly the intended 'unmapped custom trait -> nothing' behavior."
 }

@@ -3,6 +3,7 @@ import {
   CardEffectBindingSchema,
   KeywordSchema,
   CardTypeSchema,
+  RaritySchema,
 } from "../schema";
 
 /**
@@ -106,6 +107,30 @@ export const CollectionRegistryEntrySchema = z.object({
   richTraitKeys: z.array(z.string().min(1)),
   traitMappingRules: z.array(TraitMappingRuleSchema),
   costCurveOverride: CostCurveOverrideSchema.optional(),
+  /**
+   * Finding #2's reviewed rotten-riches case: designs carrying a non-empty
+   * `traitKey` custom trait (rotten-riches' real data: 5 designs carry a
+   * custom `Edition` trait like `"1 of 1"`) are treated as one-of-a-kind
+   * Creatures forced to `forcedRarity`, regardless of the collection's
+   * `richTraitKeys` (which stays empty for a collection like rotten-riches
+   * that is otherwise entirely sparse) and regardless of the design's own
+   * on-chain `odds.rarity`. `classifier/designKey.ts`'s `isRichDesign`
+   * treats a matching design as rich independently of `richTraitKeys`;
+   * `classifier/classify.ts` substitutes `forcedRarity` for every stat/
+   * keyword-pool/definition-rarity computation that would otherwise read
+   * `normalized.rarity`. Deliberately never add `traitKey` to this same
+   * collection's `richTraitKeys` too — `designKey.ts`'s `pickDesignName`
+   * must fall through to the design's own `displayName` (there is no
+   * meaningful character/item name on these rows, only a scarcity label),
+   * and keeping the two mechanisms independent is what makes that happen
+   * without a special case in `pickDesignName` itself.
+   */
+  editionOverride: z
+    .object({
+      traitKey: z.string().min(1),
+      forcedRarity: RaritySchema,
+    })
+    .optional(),
   /** Per the plan's "Foil: cosmetic; `Prize` foil bonus only via explicit
    * reviewed registry override" — absent means no collection-specific
    * foil bonus exists (the v1 default: every foil tier is purely

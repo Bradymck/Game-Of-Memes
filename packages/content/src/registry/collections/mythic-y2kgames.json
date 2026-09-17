@@ -8,12 +8,37 @@
   "traitMappingRules": [
     {
       "traitKey": "game",
-      "traitValue": "*",
+      "traitValue": "final fantasy",
+      "keyword": "Charge"
+    },
+    {
+      "traitKey": "game",
+      "traitValue": "mgs",
+      "keyword": "Charge"
+    },
+    {
+      "traitKey": "game",
+      "traitValue": "mortal kombat",
+      "keyword": "Charge"
+    },
+    {
+      "traitKey": "game",
+      "traitValue": "street fighter",
+      "keyword": "Charge"
+    },
+    {
+      "traitKey": "game",
+      "traitValue": "tloz",
       "keyword": "Charge",
-      "notes": "Plan's known rich-collection mapping: a 'game' custom trait (which retro/videogame the character art is from) -> Charge, regardless of which game it names. '*' is the lexicon's documented wildcard traitValue — see classifier/lexicon.ts."
+      "notes": "Observed on-chain exactly as 'TLOZ' (The Legend of Zelda), normalized lowercase."
+    },
+    {
+      "traitKey": "game",
+      "traitValue": "tekken",
+      "keyword": "Charge"
     }
   ],
   "reviewedBy": "content-team",
   "reviewedAt": "2026-09-17",
-  "notes": "Rich per the plan's known-collections list (a 'Game' custom trait). This build's real content:ingest run sampled 25 live opened tokens (tokenIds 1-90ish, on-chain via Alchemy Base RPC) -- ZERO carried a populated 'game' attribute; every sample showed only the six standard trait_types. Generated content for this collection is therefore 100% sparse-generic today (see generated/mythic-y2kgames.json). richTraitKeys/traitMappingRules are still seeded per the plan's documented fact (this is one of the two curated rich collections named in the spec) so the classifier's rich path activates the moment a design actually carrying 'game' is ingested, with zero code change; classify()'s rich behavior itself is independently verified by this package's fixture-based unit tests regardless of live data. Re-review (and consider downgrading richTraitKeys) if further ingest runs keep confirming the trait is absent site-wide."
+  "notes": "CORRECTED (finding #3): a prior review used a single wildcard rule (`traitValue: \"*\"`) mapping every `game` value to Charge, justified as 'the plan's own example applies regardless of which game it names'. An independent reviewer verified the live Wield all-metadata endpoint directly: all 40 designs carry a `game` trait, and the FULL set of distinct values is exactly 6 (Final Fantasy, MGS, Mortal Kombat, Street Fighter, TLOZ, Tekken) -- small enough to enumerate as a real closed dictionary per finding #3's preference ('a closed dictionary of the actual values seen in the data ... or, if too many, to a single default keyword'), rather than a wildcard that would just as happily match a typo or an unexpected future value with no review. All 6 map to Charge, the same reviewed choice as before (a retro-game character rushing into play), now backed by the real enumerated vocabulary instead of an open wildcard. If a 7th distinct `game` value is ever ingested, it maps to nothing (no keyword) until reviewed and added here -- an intentional 'unmapped -> no effect' gap, not a silent wildcard catch-all."
 }

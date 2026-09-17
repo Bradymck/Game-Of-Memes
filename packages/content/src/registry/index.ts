@@ -121,3 +121,10 @@ export type {
 export { resolveEffectivePolicy, isClassifiable } from "./policy";
 export type { InterfaceDetection } from "./policy";
 export { SYNTHETIC_TOKENS, syntheticTokenIds } from "./tokens";
+export {
+  getDesignOverride,
+  DesignOverrideEntrySchema,
+  DesignOverrideTableSchema,
+  parseDesignOverrideTable,
+} from "./designs/index";
+export type { DesignOverrideEntry, DesignOverrideTable } from "./designs/index";
