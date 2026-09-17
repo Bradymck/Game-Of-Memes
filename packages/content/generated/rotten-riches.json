@@ -107,8 +107,8 @@
     }
   },
   {
-    "id": "rotten-riches/rotten-riches",
-    "name": "Rotten Riches #1",
+    "id": "rotten-riches/rotten-riches-1-of-1",
+    "name": "Rotten Riches (1 of 1)",
     "type": "Creature",
     "manaCost": 7,
     "attack": 6,
@@ -124,8 +124,25 @@
     }
   },
   {
-    "id": "rotten-riches/rotten-riches-692ec2f3e7e9a371de2a8c3a",
-    "name": "Rotten Riches #2",
+    "id": "rotten-riches/rotten-riches-1-of-4",
+    "name": "Rotten Riches (1 of 4)",
+    "type": "Creature",
+    "manaCost": 7,
+    "attack": 6,
+    "health": 7,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Legendary",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0c0e2942-7332-41ee-be6c-3cf9fa456c00%2Fpublic",
+      "ticker": "$ROTTENRICH"
+    }
+  },
+  {
+    "id": "rotten-riches/rotten-riches-2-of-4",
+    "name": "Rotten Riches (2 of 4)",
     "type": "Creature",
     "manaCost": 7,
     "attack": 6,
@@ -136,13 +153,13 @@
     "effects": [],
     "rarity": "Legendary",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fcb625d51-c112-4b10-0bc9-a16340fb2800%2Fpublic",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa859d66f-b4f6-4ba6-10cd-006e5f103700%2Fpublic",
       "ticker": "$ROTTENRICH"
     }
   },
   {
-    "id": "rotten-riches/rotten-riches-692ec2f3e7e9a371de2a8c3c",
-    "name": "Rotten Riches #3",
+    "id": "rotten-riches/rotten-riches-3-of-4",
+    "name": "Rotten Riches (3 of 4)",
     "type": "Creature",
     "manaCost": 7,
     "attack": 6,
@@ -158,36 +175,19 @@
     }
   },
   {
-    "id": "rotten-riches/rotten-riches-692ec2f3e7e9a371de2a8c3e",
-    "name": "Rotten Riches #4",
+    "id": "rotten-riches/rotten-riches-4-of-4",
+    "name": "Rotten Riches (4 of 4)",
     "type": "Creature",
     "manaCost": 7,
     "attack": 6,
     "health": 7,
     "keywords": [
-      "DivineShield"
+      "Taunt"
     ],
     "effects": [],
     "rarity": "Legendary",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa859d66f-b4f6-4ba6-10cd-006e5f103700%2Fpublic",
-      "ticker": "$ROTTENRICH"
-    }
-  },
-  {
-    "id": "rotten-riches/rotten-riches-692ec2f3e7e9a371de2a8c40",
-    "name": "Rotten Riches #5",
-    "type": "Creature",
-    "manaCost": 7,
-    "attack": 6,
-    "health": 7,
-    "keywords": [
-      "DivineShield"
-    ],
-    "effects": [],
-    "rarity": "Legendary",
-    "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0c0e2942-7332-41ee-be6c-3cf9fa456c00%2Fpublic",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fcb625d51-c112-4b10-0bc9-a16340fb2800%2Fpublic",
       "ticker": "$ROTTENRICH"
     }
   }

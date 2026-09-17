@@ -25,7 +25,7 @@ import {
   type RawSnapshot,
 } from "../src/pipeline/rawSnapshot";
 
-const CONTENT_VERSION = process.env.GOM_CONTENT_VERSION ?? "0.2.0";
+const CONTENT_VERSION = process.env.GOM_CONTENT_VERSION ?? "0.3.0";
 
 function loadRawSnapshots(rawDir: string): Record<string, RawSnapshot> {
   const snapshots: Record<string, RawSnapshot> = {};
