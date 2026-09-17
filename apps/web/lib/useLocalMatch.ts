@@ -36,6 +36,23 @@ export interface LocalMatchOptions {
   contentVersion?: string;
 }
 
+/** Error codes that `submit()` can return WITHOUT ever forwarding the
+ * command to `LocalMatch.submit` — i.e. not one of `@gom/engine`'s own
+ * `EngineErrorCode`s, because the engine never saw the command at all. */
+export type ClientRejectionCode = "ANIMATING";
+
+export interface ClientRejection {
+  code: ClientRejectionCode;
+  message: string;
+  commandType: Command["type"];
+}
+
+/** Same shape as `LocalMatch`'s own `SubmitResult`, widened to also allow
+ * a client-only rejection (see `ClientRejection` above) that never reached
+ * the authoritative match at all. */
+export type UseLocalMatchSubmitResult =
+  SubmitResult | { ok: false; error: ClientRejection };
+
 interface MatchInstance {
   match: LocalMatch;
   queue: AnimationQueue;
@@ -63,7 +80,18 @@ export interface UseLocalMatchResult {
    * in `animation.matchStats` instead, not here). */
   events: MatchEvent[];
   animation: AnimationSnapshot | undefined;
-  submit: (command: Command) => SubmitResult;
+  /** Refuses client-side (see `ClientRejection`/`ANIMATING` above) WITHOUT
+   * ever calling `LocalMatch.submit` while `animation.resolving` is true —
+   * i.e. while the displayed `view` above is still lagging the
+   * authoritative state a prior command already advanced. Without this, a
+   * command built from the still-displayed (stale) board could be
+   * evaluated against a board the player hasn't seen yet, or — since
+   * `LocalMatch.submit` itself runs an entire AI turn synchronously to
+   * completion — silently fast-forward through an additional full AI turn
+   * the player never got to watch. See `game-board.tsx`'s own input-
+   * blocking for the matching UI-level defense; this is the one that
+   * actually can't be bypassed by any click racing an animation. */
+  submit: (command: Command) => UseLocalMatchSubmitResult;
   /** Computed against the AUTHORITATIVE state every render — matches what
    * `submit()` will actually accept even if the displayed view is still
    * mid-animation a step or two behind. */
@@ -107,11 +135,20 @@ export function useLocalMatch(
   const [instance, setInstance] = useState<MatchInstance | null>(null);
   const [latestEvents, setLatestEvents] = useState<MatchEvent[]>([]);
   const initialOptionsRef = useRef(initialOptions);
+  /** Mirrors `instance` outside React state so `restart()` can dispose the
+   * PREVIOUS instance without reading it out of a `setState` updater — see
+   * `restart`'s own comment for why building/disposing inside an updater
+   * is the bug this exists to avoid. */
+  const instanceRef = useRef<MatchInstance | null>(null);
 
   useEffect(() => {
     const created = buildInstance(initialOptionsRef.current);
+    instanceRef.current = created;
     setInstance(created);
-    return () => created.queue.dispose();
+    return () => {
+      created.queue.dispose();
+      if (instanceRef.current === created) instanceRef.current = null;
+    };
     // Deliberately runs once on mount only, from the ref captured at first
     // render — `restart()` below is the only supported way to build a new
     // match after that; this does not react to `initialOptions` identity
@@ -136,7 +173,7 @@ export function useLocalMatch(
   const animation = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 
   const submit = useCallback(
-    (command: Command): SubmitResult => {
+    (command: Command): UseLocalMatchSubmitResult => {
       if (!instance) {
         return {
           ok: false,
@@ -147,18 +184,43 @@ export function useLocalMatch(
           },
         };
       }
+      if (instance.queue.getSnapshot().resolving) {
+        // Refused HERE, client-side — `instance.match.submit` (the
+        // authoritative `LocalMatch`) is never called. See this field's
+        // doc comment on `UseLocalMatchResult.submit` above.
+        return {
+          ok: false,
+          error: {
+            code: "ANIMATING",
+            message:
+              "Still animating the previous turn: wait for it to finish before acting again.",
+            commandType: command.type,
+          },
+        };
+      }
       return instance.match.submit(command);
     },
     [instance],
   );
 
   const restart = useCallback((options?: LocalMatchOptions) => {
+    // Built OUTSIDE setState deliberately: `buildInstance` has real side
+    // effects (draws a random seed when none is given, subscribes and
+    // synchronously drives an opening AI turn, starts real animation-queue
+    // timers) — running it inside a `setInstance(prev => ...)` updater
+    // used to mean React StrictMode's dev-mode double-invoke of that
+    // updater built TWO live match+queue instances from one restart()
+    // call, silently leaking the discarded one's timers/subscriptions
+    // since only the second call's return value ever became state (and
+    // only ITS queue ever got disposed later). Building here and disposing
+    // the previous instance via a plain ref — never read out of an
+    // updater — makes `restart()` itself the only place side effects run,
+    // exactly once per call, regardless of StrictMode.
+    const next = buildInstance(options ?? initialOptionsRef.current);
+    instanceRef.current?.queue.dispose();
+    instanceRef.current = next;
     setLatestEvents([]);
-    setInstance((prev) => {
-      prev?.queue.dispose();
-      const next = buildInstance(options ?? initialOptionsRef.current);
-      return next;
-    });
+    setInstance(next);
   }, []);
 
   return {

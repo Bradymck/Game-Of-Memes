@@ -3,6 +3,7 @@ import type { MatchEvent, PlayerView } from "@gom/engine";
 import {
   ANIMATION_DURATIONS_MS,
   createAnimationQueue,
+  createCancellableDelay,
 } from "../animationQueue";
 
 function makeView(overrides: Partial<PlayerView> = {}): PlayerView {
@@ -199,6 +200,49 @@ describe("createAnimationQueue", () => {
     expect(queue.getSnapshot().view.turnNumber).toBe(1);
   });
 
+  it("resolving flips true synchronously on push, before any timer advances", () => {
+    const queue = createAnimationQueue(makeView());
+    expect(queue.getSnapshot().resolving).toBe(false);
+
+    queue.push({
+      view: makeView({ turnNumber: 2 }),
+      events: [{ type: "TurnStarted", playerId: "human", turnNumber: 2 }],
+    });
+
+    // No timers advanced — a caller re-rendering right after submit()
+    // (which calls push() synchronously) must already see this.
+    expect(queue.getSnapshot().resolving).toBe(true);
+  });
+
+  it("resolving flips back to false once every queued step has fully played", async () => {
+    const queue = createAnimationQueue(makeView());
+    queue.push({
+      view: makeView({ turnNumber: 2 }),
+      events: [{ type: "TurnStarted", playerId: "human", turnNumber: 2 }],
+    });
+    expect(queue.getSnapshot().resolving).toBe(true);
+
+    await vi.runAllTimersAsync();
+
+    expect(queue.getSnapshot().resolving).toBe(false);
+    expect(queue.getSnapshot().view.turnNumber).toBe(2);
+  });
+
+  it("resolving stays true across multiple queued steps until the last one drains", async () => {
+    const queue = createAnimationQueue(makeView({ turnNumber: 1 }));
+    queue.push({ view: makeView({ turnNumber: 2 }), events: [] });
+    queue.push({
+      view: makeView({ turnNumber: 3 }),
+      events: [{ type: "TurnStarted", playerId: "ai", turnNumber: 3 }],
+    });
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(queue.getSnapshot().resolving).toBe(true);
+
+    await vi.runAllTimersAsync();
+    expect(queue.getSnapshot().resolving).toBe(false);
+  });
+
   it("notifies subscribers on every patch", () => {
     const initial = makeView();
     const queue = createAnimationQueue(initial);
@@ -221,5 +265,48 @@ describe("createAnimationQueue", () => {
 
     expect(calls).toBeGreaterThan(0);
     unsubscribe();
+  });
+});
+
+/**
+ * `AnimationQueue.dispose()` uses `createCancellableDelay` internally for
+ * every `wait()` — these tests cover the exact fix for a real bug: the old
+ * inline `wait()` only ever resolved via its `setTimeout` callback, so
+ * `dispose()`'s `clearTimeout` (which must stop the timer from firing)
+ * left that promise — and the `playEvent`/`drain` async function suspended
+ * on it — permanently unsettled instead of ever completing. `cancel()`
+ * resolves the promise itself rather than relying solely on the timer.
+ */
+describe("createCancellableDelay", () => {
+  it("resolves immediately when cancelled, instead of leaving the promise pending on a cleared timer", async () => {
+    vi.useRealTimers();
+    const { promise, cancel } = createCancellableDelay(10_000);
+    let settled = false;
+    void promise.then(() => {
+      settled = true;
+    });
+
+    expect(settled).toBe(false);
+    cancel();
+    // Flush the microtask the resolved promise's `.then` runs on.
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(settled).toBe(true);
+    vi.useFakeTimers();
+  });
+
+  it("resolves on its own after ms elapses when never cancelled", async () => {
+    const { promise } = createCancellableDelay(500);
+    let settled = false;
+    void promise.then(() => {
+      settled = true;
+    });
+
+    await vi.advanceTimersByTimeAsync(499);
+    expect(settled).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(2);
+    expect(settled).toBe(true);
   });
 });

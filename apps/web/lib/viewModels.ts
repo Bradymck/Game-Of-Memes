@@ -108,6 +108,13 @@ function lookupOrFallback(
 export function toHandCardViewModel(
   card: CardInstanceView,
   registry: ContentRegistry,
+  /** When given, overrides `card.canPlay` — pass the AUTHORITATIVE
+   * `canPlayInstance(legalCommands, card.instanceId)` (see
+   * `lib/targeting.ts`) whenever `card` might have come from an animation-
+   * lagged `PlayerView` (i.e. always, in `game-board.tsx`). Omitted by
+   * callers (mulligan screen, tests) that don't need a play affordance at
+   * all, or that already hold an authoritative view directly. */
+  canPlayOverride?: boolean,
 ): HandCardViewModel {
   const { name, image, ticker, rarity } = lookupOrFallback(
     registry,
@@ -125,7 +132,7 @@ export function toHandCardViewModel(
     attack: def?.attack,
     health: def?.health,
     rarity,
-    canPlay: card.canPlay,
+    canPlay: canPlayOverride ?? card.canPlay,
     requiresTarget: card.requiresTarget,
   };
 }
@@ -133,6 +140,11 @@ export function toHandCardViewModel(
 export function toMinionViewModel(
   minion: MinionView,
   registry: ContentRegistry,
+  /** When given, overrides `minion.canAttack` — pass the AUTHORITATIVE
+   * `canAttackInstance(legalCommands, minion.instanceId)` (see
+   * `lib/targeting.ts`), for the same lagged-view reason as
+   * `toHandCardViewModel`'s `canPlayOverride`. */
+  canAttackOverride?: boolean,
 ): MinionViewModel {
   const { name, image, rarity } = lookupOrFallback(
     registry,
@@ -149,7 +161,7 @@ export function toMinionViewModel(
     health: minion.health,
     maxHealth: minion.maxHealth,
     keywords: minion.keywords,
-    canAttack: minion.canAttack,
+    canAttack: canAttackOverride ?? minion.canAttack,
     attacksRemaining: minion.attacksRemaining,
     divineShieldActive: minion.divineShieldActive,
     frozen: minion.frozen,

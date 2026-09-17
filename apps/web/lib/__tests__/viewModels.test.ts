@@ -71,6 +71,24 @@ describe("toHandCardViewModel", () => {
     });
   });
 
+  it("prefers canPlayOverride over the view's own canPlay flag when given", () => {
+    const card: CardInstanceView = {
+      instanceId: "i1",
+      definitionId: "test/creature",
+      canPlay: true,
+      requiresTarget: false,
+      manaCost: 3,
+      type: "Creature",
+    };
+    // The view says playable, but the caller supplies an authoritative
+    // override saying it isn't (e.g. computed from legalCommands against
+    // a board the animation-lagged view doesn't reflect yet) — the
+    // override must win.
+    expect(toHandCardViewModel(card, registry, false).canPlay).toBe(false);
+    expect(toHandCardViewModel(card, registry, true).canPlay).toBe(true);
+    expect(toHandCardViewModel(card, registry).canPlay).toBe(true);
+  });
+
   it("falls back to an honest placeholder for an unknown definitionId instead of throwing", () => {
     const card: CardInstanceView = {
       instanceId: "i2",
@@ -112,6 +130,25 @@ describe("toMinionViewModel", () => {
       canAttack: true,
       frozen: true,
     });
+  });
+
+  it("prefers canAttackOverride over the view's own canAttack flag when given", () => {
+    const minion: MinionView = {
+      instanceId: "m1",
+      definitionId: "test/creature",
+      ownerId: "human",
+      attack: 6,
+      health: 5,
+      maxHealth: 5,
+      keywords: [],
+      canAttack: true,
+      attacksRemaining: 1,
+      divineShieldActive: false,
+      frozen: false,
+      silenced: false,
+    };
+    expect(toMinionViewModel(minion, registry, false).canAttack).toBe(false);
+    expect(toMinionViewModel(minion, registry).canAttack).toBe(true);
   });
 });
 

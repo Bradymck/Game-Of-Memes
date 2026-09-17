@@ -112,14 +112,54 @@ test.describe("Solo match on the engine", () => {
     await expect(endTurnButton).toContainText(/End Turn/i);
 
     await endTurnButton.click();
-    // Immediately after clicking, it's no longer the human's turn.
+    // Immediately after clicking, it's no longer the human's turn. The
+    // AI's ENTIRE turn is driven synchronously the moment this click's
+    // command is applied (see localMatch.ts), so from here until that
+    // whole turn finishes ANIMATING, the board shows "Resolving..." —
+    // never "Enemy Turn...", which would require a moment where it's the
+    // AI's turn but nothing is left mid-animation, and this solo match
+    // never actually has one (see game-board.tsx's own comment on this).
     await expect(endTurnButton).toBeDisabled();
-    await expect(endTurnButton).toContainText(/Enemy Turn/i);
+    await expect(endTurnButton).toContainText(/Resolving/i);
 
     // The AI's whole turn plays out through the animation queue, then
     // control returns to the human — proving the full round trip.
     await expect(endTurnButton).toBeEnabled({ timeout: 20000 });
     await expect(endTurnButton).toContainText(/End Turn/i);
+  });
+
+  test("End Turn is disabled immediately on click, not just once the AI's turn becomes visible", async ({
+    page,
+  }) => {
+    // Regression test for finding 1: clicking End Turn used to leave the
+    // button enabled (and the whole board clickable) for as long as the
+    // DISPLAYED view hadn't yet caught up to the authoritative "it's the
+    // AI's turn now" state — up to a full animation step's duration (the
+    // turn-banner alone holds 1000ms) — even though the authoritative
+    // match had already fully resolved the human's command (and, since
+    // LocalMatch.submit drives the AI's entire turn synchronously, quite
+    // possibly the AI's whole turn too). A second click in that window
+    // could submit a command against a board state the player was never
+    // shown. The fix gates on `animation.resolving`, which flips
+    // SYNCHRONOUSLY in the same tick as the click — a tight (250ms, well
+    // under one animation step) timeout here would catch a regression
+    // back to the old behavior, where the button stayed responsive for
+    // ~1000ms+ after the click.
+    await startMatchWithStarterDeck(page);
+    await confirmMulligan(page);
+    await waitForHumanTurn(page);
+
+    const endTurnButton = page.getByTestId("end-turn-button");
+    const board = page.getByTestId("game-board");
+
+    await endTurnButton.click();
+    await expect(endTurnButton).toBeDisabled({ timeout: 250 });
+    await expect(board).toHaveAttribute("data-resolving", "true", {
+      timeout: 250,
+    });
+    await expect(page.getByTestId("board-resolving-indicator")).toBeVisible({
+      timeout: 250,
+    });
   });
 
   test("a playable card can be played by click", async ({ page }) => {
@@ -182,9 +222,18 @@ test.describe("Solo match on the engine", () => {
       .getByTestId("player-field")
       .locator("[data-testid='minion']")
       .count();
-    const handCountBefore = await page
-      .locator('[data-testid="hand-card"]')
-      .count();
+    // The SPECIFIC card's own instanceId, not just a hand-size count: a
+    // 1-mana starter spell that draws a card (e.g. "Quickdraw") leaves the
+    // hand exactly the same SIZE (one card played out, one drawn in) while
+    // still very much having been played — a plain before/after count
+    // comparison can't tell those two situations apart and would falsely
+    // report no effect. Tracking this exact card's id sidesteps that
+    // entirely: it must be gone from the hand once played, regardless of
+    // anything else the play drew or summoned.
+    const playedInstanceId = await playableCardLocator
+      .last()
+      .getAttribute("data-instance-id");
+    expect(playedInstanceId).not.toBeNull();
 
     // The fanned hand (draggable-hand.tsx) overlaps cards by plain DOM
     // order (no z-index at rest; each card is individually rotated around
@@ -204,9 +253,13 @@ test.describe("Solo match on the engine", () => {
     // drag-vs-click guard never sees `isDragging: true`).
     await playableCardLocator.last().evaluate((el: HTMLElement) => el.click());
 
-    // Either the board grew (a Creature was summoned) or the card left the
-    // hand (a Spell/Artifact resolved) — either way, the click had an
-    // observable effect on the authoritative match.
+    // Either the board grew (a Creature was summoned) or THIS SPECIFIC
+    // card left the hand (a Spell/Artifact resolved) — either way, the
+    // click had an observable effect on the authoritative match. Checking
+    // the specific instanceId (not just the hand's overall size) is
+    // deliberate: a card whose own effect draws a replacement (e.g. the
+    // starter set's "Quickdraw") leaves the hand exactly the same SIZE
+    // even though it was genuinely played.
     await expect
       .poll(
         async () => {
@@ -214,10 +267,12 @@ test.describe("Solo match on the engine", () => {
             .getByTestId("player-field")
             .locator("[data-testid='minion']")
             .count();
-          const handCountAfter = await page
-            .locator('[data-testid="hand-card"]')
+          const stillInHand = await page
+            .locator(
+              `[data-testid="hand-card"][data-instance-id="${playedInstanceId}"]`,
+            )
             .count();
-          return fieldAfter > fieldBefore || handCountAfter < handCountBefore;
+          return fieldAfter > fieldBefore || stillInHand === 0;
         },
         { timeout: 10000 },
       )

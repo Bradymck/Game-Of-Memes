@@ -80,6 +80,18 @@ export interface AnimationSnapshot {
   turnBanner: TurnBanner | null;
   matchStats: MatchStats;
   matchEndReason: MatchEndReason | null;
+  /** True from the moment a step is `push()`-ed until every step queued so
+   * far has fully finished playing (`view` has caught up to the
+   * authoritative state that produced it). A consumer (`game-board.tsx`)
+   * uses this to block gameplay input while `view` is still lagging the
+   * authoritative state — see that file's own doc comment and
+   * `useLocalMatch.ts`'s `submit` wrapper, which refuses a command
+   * client-side while this is true rather than ever forwarding it to
+   * `LocalMatch.submit`. Flips true SYNCHRONOUSLY inside `push()` (the
+   * same tick a `submit()` call produces a step), so a re-render right
+   * after a click already reflects it — never lags a full animation step
+   * behind the way `view` deliberately does. */
+  resolving: boolean;
 }
 
 export interface AnimationStep {
@@ -103,6 +115,48 @@ function damageKey(
   return null;
 }
 
+/**
+ * A `setTimeout`-backed delay whose promise ALWAYS settles — including on
+ * `cancel()` — never left dangling. Extracted as its own tiny unit (rather
+ * than inlined as a bare `wait()` closure returning a `new Promise` with no
+ * way to resolve it early) specifically because the inline version was the
+ * root cause of a real bug: `AnimationQueue.dispose()` called mid-wait used
+ * to only `clearTimeout` the pending timer, which prevents the timer's own
+ * callback from ever running — but that callback was ALSO the only thing
+ * that ever resolved the promise a `playEvent`/`drain` call was `await`ing,
+ * so disposing mid-wait left that specific promise (and the `async`
+ * function suspended on it) permanently unsettled. `cancel()` below
+ * resolves it immediately instead, exactly like a real timer firing early.
+ */
+export function createCancellableDelay(ms: number): {
+  promise: Promise<void>;
+  cancel: () => void;
+} {
+  let resolveFn!: () => void;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const promise = new Promise<void>((resolve) => {
+    resolveFn = resolve;
+    if (ms <= 0) {
+      resolve();
+      return;
+    }
+    timer = setTimeout(() => {
+      timer = null;
+      resolve();
+    }, ms);
+  });
+  return {
+    promise,
+    cancel(): void {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      resolveFn();
+    },
+  };
+}
+
 export function createAnimationQueue(initialView: PlayerView): AnimationQueue {
   let snapshot: AnimationSnapshot = {
     view: initialView,
@@ -113,32 +167,35 @@ export function createAnimationQueue(initialView: PlayerView): AnimationQueue {
     turnBanner: null,
     matchStats: { cardsPlayedByYou: 0, damageDealtToOpponentHero: 0 },
     matchEndReason: null,
+    resolving: false,
   };
   const listeners = new Set<() => void>();
   const pending: AnimationStep[] = [];
   let processing = false;
   let disposed = false;
-  let timer: ReturnType<typeof setTimeout> | null = null;
+  let currentDelay: ReturnType<typeof createCancellableDelay> | null = null;
 
   function notify(): void {
     for (const listener of listeners) listener();
   }
 
   function patch(partial: Partial<AnimationSnapshot>): void {
+    // Once disposed, this queue has no more listeners (cleared below) and
+    // nothing should observe further snapshot mutations — a `wait()`
+    // continuation that resumes because `dispose()` cancelled it (see
+    // `createCancellableDelay` above) would otherwise still write into a
+    // torn-down queue's snapshot.
+    if (disposed) return;
     snapshot = { ...snapshot, ...partial };
     notify();
   }
 
   function wait(ms: number): Promise<void> {
-    return new Promise((resolve) => {
-      if (ms <= 0 || disposed) {
-        resolve();
-        return;
-      }
-      timer = setTimeout(() => {
-        timer = null;
-        resolve();
-      }, ms);
+    if (disposed || ms <= 0) return Promise.resolve();
+    const delay = createCancellableDelay(ms);
+    currentDelay = delay;
+    return delay.promise.then(() => {
+      if (currentDelay === delay) currentDelay = null;
     });
   }
 
@@ -253,6 +310,10 @@ export function createAnimationQueue(initialView: PlayerView): AnimationQueue {
       patch({ view: step.view, dyingInstanceIds: new Set() });
     }
     processing = false;
+    // Every queued step has now fully played (view has caught up) — or
+    // this queue was disposed, in which case `patch` is already a no-op
+    // and nothing should observe `resolving` flipping anyway.
+    patch({ resolving: pending.length > 0 });
   }
 
   return {
@@ -277,17 +338,16 @@ export function createAnimationQueue(initialView: PlayerView): AnimationQueue {
           matchEndReason = event.reason;
         }
       }
-      if (
-        cardsPlayedByYou !== snapshot.matchStats.cardsPlayedByYou ||
-        damageDealtToOpponentHero !==
-          snapshot.matchStats.damageDealtToOpponentHero ||
-        matchEndReason !== snapshot.matchEndReason
-      ) {
-        patch({
-          matchStats: { cardsPlayedByYou, damageDealtToOpponentHero },
-          matchEndReason,
-        });
-      }
+      // `resolving` always flips to `true` here (even if it already was),
+      // in the same patch as any changed stats — see the module doc
+      // comment: this must happen SYNCHRONOUSLY within `push()`, not once
+      // `drain()` gets around to this step, so a caller re-rendering right
+      // after `submit()` already sees it.
+      patch({
+        matchStats: { cardsPlayedByYou, damageDealtToOpponentHero },
+        matchEndReason,
+        resolving: true,
+      });
 
       pending.push(step);
       void drain();
@@ -302,7 +362,10 @@ export function createAnimationQueue(initialView: PlayerView): AnimationQueue {
     dispose(): void {
       disposed = true;
       pending.length = 0;
-      if (timer) clearTimeout(timer);
+      // Resolves (rather than just clearing) any in-flight `wait()` —
+      // see `createCancellableDelay`'s doc comment for the bug this fixes.
+      currentDelay?.cancel();
+      currentDelay = null;
       listeners.clear();
     },
   };
