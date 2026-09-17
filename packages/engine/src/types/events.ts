@@ -2,7 +2,7 @@ import type { Keyword } from "./cards";
 import type { PlayerId } from "./state";
 import type { TargetRef } from "./commands";
 
-export type MatchEndReason = "hero_death" | "concede" | "timeout";
+export type MatchEndReason = "hero_death" | "concede" | "timeout" | "aborted";
 
 export interface MatchStartedEvent {
   type: "MatchStarted";
