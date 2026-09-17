@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  IDENTITY_MAX_TTL_SECONDS,
   extractBearerToken,
   mintIdentity,
   verifyIdentity,
@@ -10,10 +11,14 @@ import {
 const SECRET = "test-secret-do-not-use-in-prod";
 const AUD = "gom-lobby" as const;
 
+// Residual 3: `exp - iat` must fit under `IDENTITY_MAX_TTL_SECONDS`
+// (600s) — the default fixture below (`iat: 500, exp: 1100`, a 600s TTL)
+// sits exactly at that ceiling, checked at `nowSeconds: 1000` (between
+// `iat` and `exp`) throughout this file's existing tests.
 function identityPayload(
   overrides: Partial<IdentityPayload> = {},
 ): IdentityPayload {
-  return { sub: "0xabc", iat: 500, exp: 2_000, aud: AUD, ...overrides };
+  return { sub: "0xabc", iat: 500, exp: 1_100, aud: AUD, ...overrides };
 }
 
 describe("mintIdentity / verifyIdentity", () => {
@@ -79,6 +84,58 @@ describe("mintIdentity / verifyIdentity", () => {
     expect(await verifyIdentity(token, SECRET, 1_000)).toEqual({
       ok: false,
       reason: "MALFORMED",
+    });
+  });
+
+  // Residual 3: `exp` alone was never a real ceiling — `verifyIdentity`
+  // now also rejects an `iat` claimed too far in the future and a token
+  // whose lifetime exceeds `IDENTITY_MAX_TTL_SECONDS`, EVEN THOUGH `exp`
+  // itself hasn't arrived yet (these all currently pass on unpatched
+  // `verifyIdentity`, which only ever checked `exp <= nowSeconds`).
+  describe("residual 3: iat/TTL discipline", () => {
+    it("rejects an iat claimed far in the future", async () => {
+      // now=1000; iat=10000 is nowhere near "clock skew", it's a bogus claim.
+      const payload = identityPayload({ iat: 10_000, exp: 10_100 });
+      const token = await mintIdentity(payload, SECRET);
+      expect(await verifyIdentity(token, SECRET, 1_000)).toEqual({
+        ok: false,
+        reason: "IAT_INVALID",
+      });
+    });
+
+    it("rejects a token whose exp - iat exceeds the max TTL", async () => {
+      const payload = identityPayload({
+        iat: 500,
+        exp: 500 + IDENTITY_MAX_TTL_SECONDS + 1,
+      });
+      const token = await mintIdentity(payload, SECRET);
+      expect(await verifyIdentity(token, SECRET, 500)).toEqual({
+        ok: false,
+        reason: "TTL_EXCEEDED",
+      });
+    });
+
+    it("accepts a token exactly at the max TTL boundary", async () => {
+      const payload = identityPayload({
+        iat: 500,
+        exp: 500 + IDENTITY_MAX_TTL_SECONDS,
+      });
+      const token = await mintIdentity(payload, SECRET);
+      expect(await verifyIdentity(token, SECRET, 500)).toEqual({
+        ok: true,
+        payload,
+      });
+    });
+
+    it("respects a caller-supplied maxTtlSeconds override", async () => {
+      const payload = identityPayload({ iat: 500, exp: 500 + 120 });
+      const token = await mintIdentity(payload, SECRET);
+      // 120s TTL is well under the default 600s ceiling, but exceeds a
+      // caller-supplied 60s override.
+      expect(await verifyIdentity(token, SECRET, 500, 60)).toEqual({
+        ok: false,
+        reason: "TTL_EXCEEDED",
+      });
     });
   });
 });

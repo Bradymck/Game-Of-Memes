@@ -47,11 +47,33 @@ export interface IdentityPayload {
 
 export const IDENTITY_AUD = "gom-lobby" as const;
 
+/** Residual 3: the maximum lifetime (`exp - iat`) a minted identity token
+ * may claim, and the ceiling `verifyIdentity` also applies to how far
+ * `exp` may sit beyond `nowSeconds`. `exp` alone was never a real limit —
+ * a misconfigured or compromised stage-4b minter could hand out a token
+ * with `exp` days out and this verifier had no way to notice. Stage 4b's
+ * Next.js route must mint well under this (see `apps/match/README.md`'s
+ * "Identity token contract for stage 4b"). */
+export const IDENTITY_MAX_TTL_SECONDS = 600; // 10 minutes
+
+/** A small, deliberate allowance for real clock drift between whatever
+ * minted the token (stage 4b's Next.js route, a different process/host)
+ * and this verifier — not a loophole: it only ever makes the "too far in
+ * the future" checks below SLIGHTLY more lenient, never the expiry check
+ * itself (`exp <= nowSeconds` is unaffected). */
+const CLOCK_SKEW_SECONDS = 30;
+
 export type VerifyIdentityResult =
   | { ok: true; payload: IdentityPayload }
   | {
       ok: false;
-      reason: "MISSING" | "MALFORMED" | "BAD_SIGNATURE" | "EXPIRED";
+      reason:
+        | "MISSING"
+        | "MALFORMED"
+        | "BAD_SIGNATURE"
+        | "EXPIRED"
+        | "IAT_INVALID"
+        | "TTL_EXCEEDED";
     };
 
 function isIdentityPayload(value: unknown): value is IdentityPayload {
@@ -79,6 +101,7 @@ export async function verifyIdentity(
   token: string,
   secret: string,
   nowSeconds: number = Math.floor(Date.now() / 1000),
+  maxTtlSeconds: number = IDENTITY_MAX_TTL_SECONDS,
 ): Promise<VerifyIdentityResult> {
   const verified = await verifySignedPayload(token, secret);
   if (!verified.ok) return { ok: false, reason: verified.reason };
@@ -91,6 +114,26 @@ export async function verifyIdentity(
   }
   if (!isIdentityPayload(payload)) return { ok: false, reason: "MALFORMED" };
   if (payload.exp <= nowSeconds) return { ok: false, reason: "EXPIRED" };
+
+  // Residual 3: `iat` claimed further in the future than a real clock
+  // could explain is never legitimate — either the minter is broken or
+  // the token was crafted by hand (still can't forge the signature, but a
+  // buggy minter is exactly what this guards against).
+  if (payload.iat > nowSeconds + CLOCK_SKEW_SECONDS) {
+    return { ok: false, reason: "IAT_INVALID" };
+  }
+  // The token's own claimed lifetime must not exceed the ceiling...
+  if (payload.exp - payload.iat > maxTtlSeconds) {
+    return { ok: false, reason: "TTL_EXCEEDED" };
+  }
+  // ...and independently, `exp` itself must not sit further out than the
+  // ceiling allows from THIS verifier's own clock — defense in depth
+  // alongside the `iat`-relative check above, so a verifier with a
+  // slow/behind clock can't be tricked into treating "in the future" as
+  // "recently issued".
+  if (payload.exp > nowSeconds + maxTtlSeconds + CLOCK_SKEW_SECONDS) {
+    return { ok: false, reason: "TTL_EXCEEDED" };
+  }
 
   return { ok: true, payload };
 }

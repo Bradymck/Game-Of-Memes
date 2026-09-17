@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  TICKET_MAX_TTL_SECONDS,
   mintTicket,
   verifyTicket,
   type TicketPayload,
@@ -22,12 +23,19 @@ function base64UrlEncode(text: string): string {
     .replace(/=+$/, "");
 }
 
+// Residual 3: `exp - iat` must fit under `TICKET_MAX_TTL_SECONDS` (120s)
+// — the default fixture (`iat: 900, exp: 1020`, a 120s TTL) sits exactly
+// at that ceiling, checked at `nowSeconds: 1000` (between `iat` and
+// `exp`) throughout this file's existing tests (which previously used
+// `exp: 2_000` with no `iat` at all — both updated now that `iat` is a
+// required field).
 function ticketPayload(overrides: Partial<TicketPayload> = {}): TicketPayload {
   return {
     matchId: "m1",
     playerId: "p1",
     jti: "jti-1",
-    exp: 2_000,
+    iat: 900,
+    exp: 1_020,
     aud: AUD,
     ...overrides,
   };
@@ -134,6 +142,55 @@ describe("mintTicket / verifyTicket", () => {
     expect(await verifyTicket(token, SECRET, 1_000)).toEqual({
       ok: false,
       reason: "MALFORMED",
+    });
+  });
+
+  // Residual 3: same TTL discipline as `identity.ts::verifyIdentity` — see
+  // that file's matching tests. All of these currently pass on unpatched
+  // `verifyTicket`, which only ever checked `exp <= nowSeconds`.
+  describe("residual 3: iat/TTL discipline", () => {
+    it("rejects an iat claimed far in the future", async () => {
+      const payload = ticketPayload({ iat: 100_000, exp: 100_050 });
+      const token = await mintTicket(payload, SECRET);
+      expect(await verifyTicket(token, SECRET, 1_000)).toEqual({
+        ok: false,
+        reason: "IAT_INVALID",
+      });
+    });
+
+    it("rejects a ticket whose exp - iat exceeds the max TTL", async () => {
+      const payload = ticketPayload({
+        iat: 900,
+        exp: 900 + TICKET_MAX_TTL_SECONDS + 1,
+      });
+      const token = await mintTicket(payload, SECRET);
+      expect(await verifyTicket(token, SECRET, 900)).toEqual({
+        ok: false,
+        reason: "TTL_EXCEEDED",
+      });
+    });
+
+    it("accepts a ticket exactly at the max TTL boundary", async () => {
+      const payload = ticketPayload({
+        iat: 900,
+        exp: 900 + TICKET_MAX_TTL_SECONDS,
+      });
+      const token = await mintTicket(payload, SECRET);
+      expect(await verifyTicket(token, SECRET, 900)).toEqual({
+        ok: true,
+        payload,
+      });
+    });
+
+    it("respects a caller-supplied maxTtlSeconds override", async () => {
+      const payload = ticketPayload({ iat: 900, exp: 900 + 60 });
+      const token = await mintTicket(payload, SECRET);
+      // 60s TTL is under the default 120s ceiling, but exceeds a
+      // caller-supplied 30s override.
+      expect(await verifyTicket(token, SECRET, 900, 30)).toEqual({
+        ok: false,
+        reason: "TTL_EXCEEDED",
+      });
     });
   });
 });
