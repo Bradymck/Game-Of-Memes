@@ -1,5 +1,5 @@
 # Game of Memes - State & Revival Plan
-_Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial review findings fixed, then a second pass' 5 residuals fixed. Phase 4 stage 4a done — protocol + match server, local-only. Phase 4 stage 4b1 done — apps/web identity route, GameClient, useOnlineMatch; no UI yet. Phase 4 stage 4b2 done — dev-flagged online lobby + match screen; Milestone B reached LOCALLY, proven by a two-browser-context Playwright e2e including a mid-match reconnect)_
+_Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial review findings fixed, then a second pass' 5 residuals fixed. Phase 4 stage 4a done — protocol + match server, local-only. Phase 4 stage 4b1 done — apps/web identity route, GameClient, useOnlineMatch; no UI yet. Phase 4 stage 4b2 done — dev-flagged online lobby + match screen; Milestone B reached LOCALLY, proven by a two-browser-context Playwright e2e including a mid-match reconnect. Phase 4 stage 4c done — the whole dev-flagged PVP flow verified live in a real browser pair (one real Chrome tab + one isolated headless Playwright context), 2 client bugs found and fixed, 1 reported)_
 
 ## Phase status
 
@@ -9,7 +9,7 @@ _Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial rev
 | 1 | Pure engine + AI + headless sim | **Done** |
 | 2 | Content layer + classifier + one read path | Pending |
 | 3 | Single-player on the engine, in-browser (Milestone A) | **Done** (stage 3a: content minimal slice + local match runtime; stage 3b: UI rewire + `lib/game-context.tsx` deletion; stage 3c: verified in a real browser; stage 3d: 15 adversarial review findings fixed; stage 3e: 5 residual findings from a second pass fixed, see below) |
-| 4 | Protocol + match server + lobby + ticket auth (Milestone B) | **Done, locally** (stage 4a: `packages/protocol` + `apps/match` Durable Objects, fully tested, local-only; stage 4b1: `apps/web`'s identity route, `GameClient`, `useOnlineMatch`; stage 4b2: dev-flagged lobby UI + online match screen, proven end-to-end by a two-browser-context Playwright suite — see "What Phase 4 changed (stage 4b2..." below. Still no Cloudflare deployment/account) |
+| 4 | Protocol + match server + lobby + ticket auth (Milestone B) | **Done, locally, verified in a real browser** (stage 4a: `packages/protocol` + `apps/match` Durable Objects, fully tested, local-only; stage 4b1: `apps/web`'s identity route, `GameClient`, `useOnlineMatch`; stage 4b2: dev-flagged lobby UI + online match screen, proven end-to-end by a two-browser-context Playwright suite; stage 4c: the same flow driven by hand in a real Chrome tab + an isolated headless Playwright context, 2 client bugs found and fixed — see "What Phase 4 changed (stage 4c..." below. Still no Cloudflare deployment/account) |
 | 5 | Public PVP client (Milestone C) | Pending |
 | 6 | Persistence + leaderboard (Milestone D) | Pending |
 | 7 | Docs honest pass, responsive pass, backlog filed | Pending |
@@ -1536,6 +1536,123 @@ room-expiry safety net are all real server-side (stage 4a) but this
 stage's e2e suite doesn't specifically exercise waiting one out (75s/10min
 would make the suite far slower for a property already covered by
 `apps/match`'s own `vitest-pool-workers` tests).
+
+## What Phase 4 changed (stage 4c — real-browser PVP verification)
+
+Stage 4b2 proved Milestone B via Playwright driving two headless
+contexts. Stage 4c re-verified the same dev-flagged flow by hand: Player
+A in a real Chrome tab (the same debug browser a person actually uses),
+Player B in a separate isolated headless Playwright context (its own
+cookies, its own dev guest identity) — a persistent Node driver process
+controlled over a local HTTP command channel so it could be interleaved
+step-by-step with Player A's tab rather than scripted end-to-end. Setup:
+`pnpm --filter @gom/web build` + `next start -p 3111` with
+`NEXT_PUBLIC_PVP_DEV=true`/`NEXT_PUBLIC_MATCH_SERVER_URL=http://127.0.0.1:8799`,
+and `apps/match` via `wrangler dev --local --port 8799` with test-only
+`IDENTITY_HMAC_SECRET`/`TICKET_HMAC_SECRET`/`ALLOWED_ORIGINS` passed as
+`--var` flags — no `.dev.vars` file created or touched.
+
+**Observed live, step by step (screenshots under
+`.worktrees/logs/phase4c/screenshots/`):** the "Play online (dev)"
+section renders and Create Room works; a joiner lands seated as p2 within
+one poll tick (~2s) of the creator seeing them; both reach the board
+after mulligan with a live turn countdown (`mm:ss`), a connection pill,
+and a "waiting for opponent" banner on the seat whose turn it isn't; the
+opponent's hand renders as face-down card backs only — no name, mana
+cost, or any other identifying attribute reaches the DOM for the
+opponent's hand, confirmed by inspecting the live `opponent-hand` markup;
+4+ alternating turns each played a real card and updated both seats'
+boards; a card click on the seat whose turn it isn't is refused
+client-side (the card itself renders `data-playable="false"`, `onClick`
+never fires `onActivate` — no wire message sent, confirmed via A's
+console); a full page reload on A's turn resumed the same board/turn via
+`GameClient`'s real ticket-fails-then-identity-only-reconnect path (one
+observed `WebSocket ... HTTP Authentication failed` followed by a clean
+resync, exactly the self-healing path stage 4b2's e2e test exercises) —
+B saw no disruption; closing B's whole context and reopening the share
+link with the same cookies (Playwright `storageState`) resumed B's seat
+identically; a real 75-second turn-deadline expiry (one wait, not the
+three-strike concede) produced a server-synthesized turn pass to the
+other seat with no client crash, though the client shows this only via
+the existing banner/countdown transition — there is no distinct "you
+ran out of time" toast (`Timeout` is a real, separate wire command
+server-side, but `apps/web` never branches on it — see Known gaps
+below); Concede reached a real end screen on both seats (A: "DEFEAT /
+Conceded", B: "VICTORY! / Conceded") and "Back to lobby" returned to the
+pre-match screen; spamming `POST /api/lobby/identity` 25x hit its per-IP
+limit (10 requests) and returned honest 429s with no crash.
+
+**2 client bugs found and fixed** (both by the rate-limit-spam check
+above — a rate-limited identity mint is the one failure mode stage 4b2's
+happy-path e2e suite never exercises):
+
+1. `apps/web/lib/onlineLobby.ts`'s `describeLobbyFailure` only recognized
+   `LobbyApiError` (thrown by `@gom/match`'s `/lobby*` routes), not
+   `IdentityMintError` (thrown by `mintIdentityToken()` for the identity
+   route) — so a 429 (or any) identity-mint failure on
+   `app/play/online/page.tsx` fell through to a hardcoded "Could not
+   reach the match server. Check your connection and try again.", which
+   is dishonest: the request reached the server fine and was deliberately
+   rate-limited. Fixed with a new `identityMintErrorMessage` (401/429,
+   same tone as the existing `lobbyErrorMessage`) and
+   `describeLobbyFailure` now checks both error types.
+2. `apps/web/app/page.tsx`'s `handleCreateRoom` had a bare `catch {}`
+   that discarded the real error and always showed "Could not create a
+   room. Is the match server running?" regardless of cause. Now reuses
+   the same `describeLobbyFailure`.
+
+Both fixed in `72dffc2`, rebuilt, and re-verified live (the "Create Room"
+button now shows "Too many attempts. Wait a moment and try again." under
+the same rate-limited repro). 5 new unit tests in `onlineLobby.test.ts`.
+
+**1 defect reported, not fixed** (a design-level gap, not a small
+client-side bug — reported per this stage's own rule rather than built
+silently):
+
+- **End-of-match stats undercount after any mid-match reconnect.**
+  `apps/web/lib/animationQueue.ts`'s `MatchStats` (`cardsPlayedByYou`,
+  `damageDealtToOpponentHero`) lives ONLY in the browser tab's JS memory,
+  seeded at 0 by `createAnimationQueue()` and incremented as `CardPlayed`/
+  `DamageDealt` events stream in for THIS page load. `useOnlineMatch.ts`
+  creates a brand-new `AnimationQueue` on every mount — including a page
+  reload — and the wire protocol has no "resend full match history" or
+  "cumulative stats so far" field for it to reseed from (`MatchRoom.ts`
+  does keep a full `events` log in its own SQLite storage, but never
+  sends it back to a reconnecting client — only forward-looking `events`
+  messages). Repro: play cards, reload the tab mid-match (exactly stage
+  4c's own step 6), then end the match — the game-over screen's "Cards
+  Played" and "Damage to Opponent Hero" only count actions taken AFTER
+  the reload, and this same wrong number is POSTed to `/api/matches`
+  (Supabase match history). Not caught by stage 4b2's e2e suite because
+  neither reconnect test asserts on these stats. Fix requires an
+  additive protocol/match change (e.g. `MatchRoom` including cumulative
+  stats-to-date, or the full event log, in `welcome`) — out of scope for
+  a client-only stage per this stage's own rule that engine/server
+  behavior changes need their own justification and tests, not a silent
+  client patch.
+
+**Known gaps (not bugs, just unfinished/by-design):**
+
+- No client-visible message distinguishes a server-synthesized
+  `Timeout` turn-pass from a normal `EndTurn` — only the existing
+  banner/countdown UI reflects it. `apps/web` never references the
+  `Timeout` command type at all today.
+- `opponentConnected` is still reserved-but-unpopulated, unchanged from
+  stage 4b2 (see that section above for why).
+- The three-strike timeout-to-concede path exists server-side
+  (`apps/match/src/durable/MatchRoom.ts`) but was deliberately NOT
+  exercised here (one timeout wait only, per this stage's own scope) —
+  still only covered by `apps/match`'s own unit tests.
+
+**Gates (stage 4c):** `pnpm -r typecheck` clean (6 packages); `pnpm -r
+lint` clean (0 errors, the same 16 pre-existing warnings as stage 4b2,
+none new); `pnpm -r test` — 644 passed, 0 failed (`packages/engine` 209,
+`packages/protocol` 125, `packages/content` 47, `packages/ai` 20,
+`apps/match` 68, `apps/web` 175 — was 170, +5 from this stage's fix);
+isolated `env -i PATH="$PATH" HOME="$HOME"
+NEXT_PUBLIC_PRIVY_APP_ID=clxxx... pnpm --filter @gom/web build` succeeds;
+`pnpm --filter @gom/web test:e2e` — 11/11 passed (both online-match
+tests included), confirming the fixes didn't regress stage 4b2's proof.
 
 ## Current State (what apps/web does today)
 
