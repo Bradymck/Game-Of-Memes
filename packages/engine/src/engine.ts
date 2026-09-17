@@ -437,32 +437,40 @@ export function applyCommand(
             ? playSpell(state, ctx, command.playerId, card, command.target)
             : playArtifact(state, ctx, command.playerId, card, command.target);
 
-      // Unconditional death sweep + deathrattle resolution + hero-death
-      // check, exactly like Attack/EndTurn already do below. Necessary
-      // even when the played card has no battlecry (an empty battlecry
-      // queue makes `playCreature`/`playSpell`/`playArtifact` skip
-      // `resolveEffects` entirely, which is the only other place a sweep
-      // would otherwise happen) — playing an Artifact that displaces an
-      // aura source, or a Creature that occupies the last board slot,
-      // can drop some OTHER minion's effective health to or below its
-      // damage taken with no battlecry involved at all.
+      // Death sweep + deathrattle resolution + hero-death check, guarded
+      // by the same `phase !== "gameOver"` check Attack/EndTurn already
+      // use below — necessary even when the played card has no battlecry
+      // (an empty battlecry queue makes `playCreature`/`playSpell`/
+      // `playArtifact` skip `resolveEffects` entirely, which is the only
+      // other place a sweep would otherwise happen) — playing an Artifact
+      // that displaces an aura source, or a Creature that occupies the
+      // last board slot, can drop some OTHER minion's effective health to
+      // or below its damage taken with no battlecry involved at all. The
+      // outer guard means none of this runs at all once the card's OWN
+      // battlecry has already ended the match (`resolveEffects` runs this
+      // exact sweep/hero-death sequence after every primitive it
+      // processes, so nothing here has anything left to find once
+      // `nextState.phase` is already "gameOver" — but the guard is what
+      // makes that a structural guarantee instead of an incidental one).
       let nextState = result.state;
       const events = [...result.events];
 
-      const sweep = sweepDeaths(nextState, ctx);
-      nextState = sweep.state;
-      events.push(...sweep.events);
-
-      if (sweep.triggered.length > 0) {
-        const resolved = resolveEffects(nextState, sweep.triggered, ctx);
-        nextState = resolved.state;
-        events.push(...resolved.events);
-      }
-
       if (nextState.phase !== "gameOver") {
-        const heroCheck = checkHeroDeaths(nextState);
-        nextState = heroCheck.state;
-        events.push(...heroCheck.events);
+        const sweep = sweepDeaths(nextState, ctx);
+        nextState = sweep.state;
+        events.push(...sweep.events);
+
+        if (sweep.triggered.length > 0) {
+          const resolved = resolveEffects(nextState, sweep.triggered, ctx);
+          nextState = resolved.state;
+          events.push(...resolved.events);
+        }
+
+        if (nextState.phase !== "gameOver") {
+          const heroCheck = checkHeroDeaths(nextState);
+          nextState = heroCheck.state;
+          events.push(...heroCheck.events);
+        }
       }
 
       return { ok: true, state: nextState, events };

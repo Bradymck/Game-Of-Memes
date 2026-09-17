@@ -11,6 +11,7 @@ import {
   P1,
   P2,
   freshMainPhaseMatch,
+  handInstanceIdFor,
   playCardByDefinition,
 } from "./fixtures/harness";
 
@@ -336,6 +337,249 @@ describe("artifact slot", () => {
       definitionId: "vanilla-1-1",
     });
   });
+
+  it("PlayCard(Creature) sweeps a minion whose battlecry kills the aura source it depends on", () => {
+    // Same repro shape as the Artifact case above, for a Creature battlecry
+    // instead: play the aura source, damage an ally to where it only
+    // survives because of the aura, then play a second Creature whose
+    // battlecry deals lethal-to-the-aura-source damage at it directly.
+    // `engine.ts`'s PlayCard case's post-play sweep has to run even though
+    // THIS card's own battlecry resolution already ran `resolveEffects`
+    // (which sweeps after every primitive) — the ally's death here is
+    // caused by the aura source dying, a side effect `resolveEffects`'s own
+    // sweep already catches; this test pins that down for the Creature
+    // code path specifically, not just Artifact.
+    const { ctx, state: mainState } = freshMainPhaseMatch({
+      ruleset: BIG_MANA_RULESET,
+      deckP1: cycledDeck([
+        "aura-plus0-plus2-self",
+        "m-a1-h3",
+        "battlecry-deal-2-chosen",
+      ]),
+    });
+
+    // Guarantee all three needed cards are in P1's hand regardless of
+    // shuffle outcome — same technique as the Artifact case above.
+    const state = guaranteeInHand(mainState, P1, [
+      "aura-plus0-plus2-self",
+      "m-a1-h3",
+      "battlecry-deal-2-chosen",
+    ]);
+
+    const source = playCardByDefinition(
+      ctx,
+      state,
+      P1,
+      "aura-plus0-plus2-self",
+    );
+    const ally = playCardByDefinition(ctx, source.state, P1, "m-a1-h3");
+
+    // Base 1/3 + the +0/+2 aura = effective max health 5; 4 damage leaves
+    // it at effective health 1 while the aura holds — alive. The aura is
+    // "allMinions side:self", so it also buffs the SOURCE's own effective
+    // health (base 1/1 -> effective 1/3); pre-damage it for 1 here so the
+    // only Creature battlecry damage this content set has
+    // ("battlecry-deal-2-chosen", 2 damage) is exactly lethal to it below.
+    const damaged = resolveEffects(
+      ally.state,
+      [
+        {
+          effect: {
+            kind: "dealDamage",
+            selector: { kind: "chosen" },
+            amount: 4,
+          },
+          sourceInstanceId: "n/a",
+          controllerId: P2,
+          chosenTarget: { kind: "minion", instanceId: ally.instanceId },
+        },
+        {
+          effect: {
+            kind: "dealDamage",
+            selector: { kind: "chosen" },
+            amount: 1,
+          },
+          sourceInstanceId: "n/a",
+          controllerId: P2,
+          chosenTarget: { kind: "minion", instanceId: source.instanceId },
+        },
+      ],
+      ctx,
+    ).state;
+    expect(getEffectiveHealth(damaged, ally.instanceId, ctx)).toBe(1);
+    expect(getEffectiveHealth(damaged, source.instanceId, ctx)).toBe(2);
+    expect(
+      damaged.players[P1]!.zones.board.some(
+        (c) => c.instanceId === ally.instanceId,
+      ),
+    ).toBe(true);
+
+    // "battlecry-deal-2-chosen" (2/2, 2 mana) deals 2 damage to a chosen
+    // target on battlecry — exactly enough to finish off the aura source
+    // (effective health 2 after the pre-damage above). Played via a real
+    // PlayCard command, the exact code path (`engine.ts`'s "PlayCard" case
+    // -> `playCreature`) under test.
+    const killer = playCardByDefinition(
+      ctx,
+      damaged,
+      P1,
+      "battlecry-deal-2-chosen",
+      { target: { kind: "minion", instanceId: source.instanceId } },
+    );
+
+    expect(
+      killer.state.players[P1]!.zones.board.some(
+        (c) => c.instanceId === source.instanceId,
+      ),
+    ).toBe(false); // aura source is dead
+    expect(
+      killer.state.players[P1]!.zones.board.some(
+        (c) => c.instanceId === ally.instanceId,
+      ),
+    ).toBe(false); // ally, now back to base stats, must be swept too
+    expect(
+      killer.state.players[P1]!.zones.graveyard.some(
+        (c) => c.instanceId === ally.instanceId,
+      ),
+    ).toBe(true);
+    expect(killer.events).toContainEqual({
+      type: "MinionDied",
+      playerId: P1,
+      instanceId: ally.instanceId,
+      definitionId: "m-a1-h3",
+    });
+  });
+
+  it("PlayCard(Spell) sweeps a minion that only survives because of the aura source the spell destroys", () => {
+    // Same repro shape again, for a Spell whose battlecry removes the aura
+    // source via the "destroy" primitive (bypasses combat/Divine Shield
+    // entirely — see `effects/resolveQueue.ts`'s "destroy" case).
+    const { ctx, state: mainState } = freshMainPhaseMatch({
+      ruleset: BIG_MANA_RULESET,
+      deckP1: cycledDeck([
+        "aura-plus0-plus2-self",
+        "m-a1-h3",
+        "spell-deal-3-chosen",
+      ]),
+    });
+
+    // Guarantee all three needed cards are in P1's hand regardless of
+    // shuffle outcome — same technique as the Artifact case above.
+    const state = guaranteeInHand(mainState, P1, [
+      "aura-plus0-plus2-self",
+      "m-a1-h3",
+      "spell-deal-3-chosen",
+    ]);
+
+    const source = playCardByDefinition(
+      ctx,
+      state,
+      P1,
+      "aura-plus0-plus2-self",
+    );
+    const ally = playCardByDefinition(ctx, source.state, P1, "m-a1-h3");
+
+    const damaged = resolveEffects(
+      ally.state,
+      [
+        {
+          effect: {
+            kind: "dealDamage",
+            selector: { kind: "chosen" },
+            amount: 4,
+          },
+          sourceInstanceId: "n/a",
+          controllerId: P2,
+          chosenTarget: { kind: "minion", instanceId: ally.instanceId },
+        },
+      ],
+      ctx,
+    ).state;
+    expect(getEffectiveHealth(damaged, ally.instanceId, ctx)).toBe(1);
+
+    // "spell-deal-3-chosen" deals 3 damage to a chosen target on
+    // battlecry — the aura source is base 1/1, so 3 damage kills it (a
+    // Spell, not "destroy", but the same outcome: the source leaves the
+    // board via a real PlayCard command).
+    const killed = playCardByDefinition(
+      ctx,
+      damaged,
+      P1,
+      "spell-deal-3-chosen",
+      { target: { kind: "minion", instanceId: source.instanceId } },
+    );
+
+    expect(
+      killed.state.players[P1]!.zones.board.some(
+        (c) => c.instanceId === source.instanceId,
+      ),
+    ).toBe(false); // aura source is dead
+    expect(
+      killed.state.players[P1]!.zones.board.some(
+        (c) => c.instanceId === ally.instanceId,
+      ),
+    ).toBe(false); // ally, now back to base stats, must be swept too
+    expect(
+      killed.state.players[P1]!.zones.graveyard.some(
+        (c) => c.instanceId === ally.instanceId,
+      ),
+    ).toBe(true);
+    expect(killed.events).toContainEqual({
+      type: "MinionDied",
+      playerId: P1,
+      instanceId: ally.instanceId,
+      definitionId: "m-a1-h3",
+    });
+  });
+});
+
+describe("PlayCard: post-play sweep is guarded by the same gameOver check Attack/EndTurn use", () => {
+  it("a battlecry that kills the opposing hero ends the match with exactly one MatchEnded event and nothing after it", () => {
+    // Reviewer's repro: the post-play sweep/deathrattle/hero-death
+    // sequence in `engine.ts`'s "PlayCard" case ran unconditionally, with
+    // no `nextState.phase !== "gameOver"` guard around it, unlike
+    // Attack/EndTurn which both already have one. This pins the resulting
+    // invariant down directly: once a battlecry has ended the match,
+    // nothing else may run or emit another event afterward.
+    const { ctx, state: mainState } = freshMainPhaseMatch({
+      ruleset: BIG_MANA_RULESET,
+      deckP1: repeatedDeck("spell-deal-3-chosen"),
+    });
+    // Test-only tampering (same pattern used throughout this file): drop
+    // P2's hero to exactly lethal range for a 3-damage spell.
+    const lowHealth = {
+      ...mainState,
+      players: {
+        ...mainState.players,
+        [P2]: { ...mainState.players[P2]!, heroHealth: 3 },
+      },
+    };
+
+    const spellInstanceId = handInstanceIdFor(
+      lowHealth,
+      P1,
+      "spell-deal-3-chosen",
+    );
+    const result = applyCommand(
+      lowHealth,
+      {
+        type: "PlayCard",
+        playerId: P1,
+        instanceId: spellInstanceId,
+        target: { kind: "hero", playerId: P2 },
+      },
+      ctx,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    expect(result.state.phase).toBe("gameOver");
+    const matchEndedEvents = result.events.filter(
+      (e) => e.type === "MatchEnded",
+    );
+    expect(matchEndedEvents).toHaveLength(1);
+    expect(result.events[result.events.length - 1]!.type).toBe("MatchEnded");
+  });
 });
 
 // Small local helper: run EndTurn and unwrap, throwing (a test-setup bug,
@@ -354,4 +598,35 @@ function requireEndTurn(
   if (!result.ok)
     throw new Error(`EndTurn(${playerId}) failed: ${result.error.message}`);
   return result;
+}
+
+/** Guarantees each of `definitionIds` is in `playerId`'s hand regardless of
+ * shuffle outcome, by pulling one instance of each straight out of the
+ * deck — test setup, not the mechanic under test. Same technique as the
+ * "PlayCard(Artifact) sweeps a minion..." test above, extracted so the
+ * Creature/Spell counterparts don't each repeat it inline. */
+function guaranteeInHand(
+  state: MatchState,
+  playerId: PlayerId,
+  definitionIds: string[],
+): MatchState {
+  const deckBefore = state.players[playerId]!.zones.deck;
+  const needed = definitionIds.map((definitionId) =>
+    deckBefore.find((c) => c.definitionId === definitionId)!,
+  );
+  const neededIds = new Set(needed.map((c) => c.instanceId));
+  return {
+    ...state,
+    players: {
+      ...state.players,
+      [playerId]: {
+        ...state.players[playerId]!,
+        zones: {
+          ...state.players[playerId]!.zones,
+          hand: [...state.players[playerId]!.zones.hand, ...needed],
+          deck: deckBefore.filter((c) => !neededIds.has(c.instanceId)),
+        },
+      },
+    },
+  };
 }
