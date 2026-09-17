@@ -103,6 +103,77 @@ export type EffectPrimitive =
 /** Derived, not hand-written, so it can never drift from the union above. */
 export type EffectPrimitiveKind = EffectPrimitive["kind"];
 
+/**
+ * Runtime vocabulary arrays — additive exports so a consumer outside this
+ * package (`packages/content`'s `pipeline/verifyContent.ts`) can validate
+ * generated data against the SAME kind/selector/trigger vocabulary this
+ * package's own types define, instead of hand-copying a parallel literal
+ * list that can silently drift the moment a variant is added here (this
+ * is exactly what happened before this export existed:
+ * `verifyContent.ts` maintained its own `KNOWN_EFFECT_KINDS` array by
+ * hand, and only ever checked effect kinds — never trigger or selector
+ * kinds at all).
+ *
+ * `AssertExactMembers<Union, Arr>` is a compile-time-only check (never
+ * imported, never runs) that fails `tsc` the moment one of the arrays
+ * below stops covering every member of its corresponding union type — the
+ * one-tuple wrapper (`[Union] extends [...]`) prevents TypeScript from
+ * distributing the `extends` check over each union member individually,
+ * the same technique `packages/content/src/schema.ts`'s `MutuallyExtends`
+ * uses for its own bidirectional schema/type checks. This only checks
+ * "does the array cover every union member" (not "does the array contain
+ * anything extra") because each array's own element type is already
+ * pinned to the union via `satisfies readonly Union[]` below, which
+ * separately rules out an extra/misspelled literal.
+ */
+type AssertExactMembers<Union extends string, Arr extends readonly Union[]> = [
+  Union,
+] extends [Arr[number]]
+  ? true
+  : false;
+
+export const EFFECT_KINDS = [
+  "dealDamage",
+  "heal",
+  "buff",
+  "draw",
+  "summon",
+  "destroy",
+  "silence",
+  "freeze",
+  "grantKeyword",
+  "sequence",
+] as const satisfies readonly EffectPrimitiveKind[];
+const _effectKindsComplete: AssertExactMembers<
+  EffectPrimitiveKind,
+  typeof EFFECT_KINDS
+> = true;
+
+export const TRIGGER_KINDS = [
+  "battlecry",
+  "deathrattle",
+  "turnStart",
+  "turnEnd",
+  "aura",
+] as const satisfies readonly Trigger["kind"][];
+const _triggerKindsComplete: AssertExactMembers<
+  Trigger["kind"],
+  typeof TRIGGER_KINDS
+> = true;
+
+export const SELECTOR_KINDS = [
+  "self",
+  "chosen",
+  "allMinions",
+  "randomEnemyMinion",
+  "heroSelf",
+  "heroOpponent",
+] as const satisfies readonly TargetSelector["kind"][];
+const _selectorKindsComplete: AssertExactMembers<
+  TargetSelector["kind"],
+  typeof SELECTOR_KINDS
+> = true;
+
 export interface CardEffectBinding {
   trigger: Trigger;
   effect: EffectPrimitive;
