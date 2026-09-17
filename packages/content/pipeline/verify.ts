@@ -29,14 +29,20 @@ import { fileURLToPath } from "node:url";
 import { COLLECTION_REGISTRY } from "../src/registry/index";
 import { buildContent } from "../src/pipeline/buildContent";
 import { verifyContent } from "../src/pipeline/verifyContent";
+import { verifyRoundTrip } from "../src/pipeline/roundTrip";
+import { KNOWN_ABSENT_TOKEN_SAMPLES } from "../src/pipeline/knownAbsentSamples";
 import { stableStringify } from "../src/pipeline/stableStringify";
 import {
   RawSnapshotSchema,
   type RawSnapshot,
 } from "../src/pipeline/rawSnapshot";
-import { ContentManifestSchema } from "../src/manifest";
+import {
+  TokenSampleFileSchema,
+  type TokenSampleFile,
+} from "../src/pipeline/tokenSample";
+import { ContentManifestSchema, type ContentManifest } from "../src/manifest";
 
-const CONTENT_VERSION = process.env.GOM_CONTENT_VERSION ?? "0.2.0";
+const CONTENT_VERSION = process.env.GOM_CONTENT_VERSION ?? "0.3.0";
 
 function loadRawSnapshots(rawDir: string): Record<string, RawSnapshot> {
   const snapshots: Record<string, RawSnapshot> = {};
@@ -49,6 +55,17 @@ function loadRawSnapshots(rawDir: string): Record<string, RawSnapshot> {
     snapshots[parsed.collectionSlug] = parsed;
   }
   return snapshots;
+}
+
+function loadTokenSampleFiles(dir: string): TokenSampleFile[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((f) => f.endsWith(".json"))
+    .map((f) =>
+      TokenSampleFileSchema.parse(
+        JSON.parse(readFileSync(join(dir, f), "utf8")),
+      ),
+    );
 }
 
 function loadGeneratedFiles(dir: string): Record<string, string> {
@@ -65,6 +82,7 @@ function main(): void {
   const packageRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
   const rawDir = join(packageRoot, "raw");
   const generatedDir = join(packageRoot, "generated");
+  const tokensDir = join(rawDir, "tokens");
 
   const rawSnapshots = loadRawSnapshots(rawDir);
   const generatedBySlug: Record<
@@ -80,8 +98,11 @@ function main(): void {
     );
   }
   const manifestPath = join(generatedDir, "manifest.json");
+  let manifest: ContentManifest | undefined;
   if (existsSync(manifestPath)) {
-    ContentManifestSchema.parse(JSON.parse(readFileSync(manifestPath, "utf8")));
+    manifest = ContentManifestSchema.parse(
+      JSON.parse(readFileSync(manifestPath, "utf8")),
+    );
   }
 
   const result = verifyContent({
@@ -98,6 +119,48 @@ function main(): void {
       console.error(
         `  [${issue.scope}]${issue.id ? ` ${issue.id}:` : ""} ${issue.message}`,
       );
+    }
+  }
+
+  // ROUND-TRIP GATE (mandatory, permanent — see `pipeline/roundTrip.ts`):
+  // wired into `content:verify` itself, not just a standalone test, so a
+  // future content change that breaks the image/Randomness join fails
+  // THIS build, per the finding's own "fails the build, not a review"
+  // requirement.
+  if (!manifest) {
+    console.error(
+      "round-trip: no generated/manifest.json — run content:build first",
+    );
+    ok = false;
+  } else {
+    const tokenSampleFiles = loadTokenSampleFiles(tokensDir);
+    if (tokenSampleFiles.length === 0) {
+      console.error(
+        `round-trip: no committed samples under ${tokensDir} — run content:sample-tokens first`,
+      );
+      ok = false;
+    } else {
+      const roundTrip = verifyRoundTrip({
+        tokenSampleFiles,
+        registry: COLLECTION_REGISTRY,
+        manifest,
+        generatedBySlug,
+        rawSnapshots,
+        contentVersion: CONTENT_VERSION,
+        knownAbsent: KNOWN_ABSENT_TOKEN_SAMPLES,
+      });
+      console.log(
+        `round-trip: checked ${roundTrip.checked} real token sample(s) across ${tokenSampleFiles.length} collection(s)`,
+      );
+      if (!roundTrip.ok) {
+        ok = false;
+        console.error("round-trip issues:");
+        for (const issue of roundTrip.issues) {
+          console.error(
+            `  [${issue.collectionSlug}#${issue.tokenId}] ${issue.message}`,
+          );
+        }
+      }
     }
   }
 

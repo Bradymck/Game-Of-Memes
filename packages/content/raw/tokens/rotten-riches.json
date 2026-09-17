@@ -1,0 +1,212 @@
+{
+  "collectionSlug": "rotten-riches",
+  "contractAddress": "0xfF18ff973337BCc07d4B5a8Fa741b904014a1172",
+  "chainId": 8453,
+  "samples": [
+    {
+      "tokenId": "171",
+      "metadata": {
+        "name": "Rotten Riches #171",
+        "description": "Buy Rotten Riches Booster Packs on vibe.market",
+        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5123317c-c3c0-46ea-9cdd-a1d978853700%2Fpublic",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5123317c-c3c0-46ea-9cdd-a1d978853700%2Fpublic",
+        "external_url": "https://vibechain.com/market/0xff18ff973337bcc07d4b5a8fa741b904014a1172",
+        "attributes": [
+          {
+            "trait_type": "Rarity",
+            "value": "Common",
+            "display_type": "string"
+          },
+          {
+            "trait_type": "Randomness",
+            "value": 617891,
+            "display_type": "number"
+          },
+          {
+            "trait_type": "Status",
+            "value": "Burned"
+          },
+          {
+            "trait_type": "Wear",
+            "value": "Heavily Played"
+          },
+          {
+            "trait_type": "Wear Value",
+            "value": 0.829811383,
+            "display_type": "number",
+            "max_value": 1
+          },
+          {
+            "trait_type": "Foil",
+            "value": "None"
+          }
+        ],
+        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5123317c-c3c0-46ea-9cdd-a1d978853700%2Fpublic&wear=0.8298113830&foil=Normal"
+      }
+    },
+    {
+      "tokenId": "341",
+      "metadata": {
+        "name": "Rotten Riches #341",
+        "description": "Buy Rotten Riches Booster Packs on vibe.market",
+        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F79639f44-61be-4322-f0e9-939f88eea700%2Fpublic",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F79639f44-61be-4322-f0e9-939f88eea700%2Fpublic",
+        "external_url": "https://vibechain.com/market/0xff18ff973337bcc07d4b5a8fa741b904014a1172",
+        "attributes": [
+          {
+            "trait_type": "Rarity",
+            "value": "Rare",
+            "display_type": "string"
+          },
+          {
+            "trait_type": "Randomness",
+            "value": 283789,
+            "display_type": "number"
+          },
+          {
+            "trait_type": "Status",
+            "value": "Burned"
+          },
+          {
+            "trait_type": "Wear",
+            "value": "Mint"
+          },
+          {
+            "trait_type": "Wear Value",
+            "value": 0.1319870896,
+            "display_type": "number",
+            "max_value": 1
+          },
+          {
+            "trait_type": "Foil",
+            "value": "None"
+          }
+        ],
+        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F79639f44-61be-4322-f0e9-939f88eea700%2Fpublic&wear=0.1319870896&foil=Normal"
+      }
+    },
+    {
+      "tokenId": "512",
+      "metadata": {
+        "name": "Rotten Riches #512",
+        "description": "Buy Rotten Riches Booster Packs on vibe.market",
+        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0aba1792-554a-4f9a-f0bc-e5bd24857900%2Fpublic",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0aba1792-554a-4f9a-f0bc-e5bd24857900%2Fpublic",
+        "external_url": "https://vibechain.com/market/0xff18ff973337bcc07d4b5a8fa741b904014a1172",
+        "attributes": [
+          {
+            "trait_type": "Rarity",
+            "value": "Common",
+            "display_type": "string"
+          },
+          {
+            "trait_type": "Randomness",
+            "value": 402867,
+            "display_type": "number"
+          },
+          {
+            "trait_type": "Status",
+            "value": "Burned"
+          },
+          {
+            "trait_type": "Wear",
+            "value": "Moderately Played"
+          },
+          {
+            "trait_type": "Wear Value",
+            "value": 0.4870117768,
+            "display_type": "number",
+            "max_value": 1
+          },
+          {
+            "trait_type": "Foil",
+            "value": "None"
+          }
+        ],
+        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0aba1792-554a-4f9a-f0bc-e5bd24857900%2Fpublic&wear=0.4870117768&foil=Normal"
+      }
+    },
+    {
+      "tokenId": "683",
+      "metadata": {
+        "name": "Rotten Riches #683",
+        "description": "Buy Rotten Riches Booster Packs on vibe.market",
+        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F3ec49633-f99a-4d74-3322-4d5fb8ea4a00%2Fpublic",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F3ec49633-f99a-4d74-3322-4d5fb8ea4a00%2Fpublic",
+        "external_url": "https://vibechain.com/market/0xff18ff973337bcc07d4b5a8fa741b904014a1172",
+        "attributes": [
+          {
+            "trait_type": "Rarity",
+            "value": "Common",
+            "display_type": "string"
+          },
+          {
+            "trait_type": "Randomness",
+            "value": 389822,
+            "display_type": "number"
+          },
+          {
+            "trait_type": "Status",
+            "value": "Rarity Assigned"
+          },
+          {
+            "trait_type": "Wear",
+            "value": "Heavily Played"
+          },
+          {
+            "trait_type": "Wear Value",
+            "value": 0.9733031068,
+            "display_type": "number",
+            "max_value": 1
+          },
+          {
+            "trait_type": "Foil",
+            "value": "None"
+          }
+        ],
+        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F3ec49633-f99a-4d74-3322-4d5fb8ea4a00%2Fpublic&wear=0.9733031068&foil=Normal"
+      }
+    },
+    {
+      "tokenId": "853",
+      "metadata": {
+        "name": "Rotten Riches #853",
+        "description": "Buy Rotten Riches Booster Packs on vibe.market",
+        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff306fb55-22bd-4d6d-aba1-156cc3b48b00%2Fpublic",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff306fb55-22bd-4d6d-aba1-156cc3b48b00%2Fpublic",
+        "external_url": "https://vibechain.com/market/0xff18ff973337bcc07d4b5a8fa741b904014a1172",
+        "attributes": [
+          {
+            "trait_type": "Rarity",
+            "value": "Common",
+            "display_type": "string"
+          },
+          {
+            "trait_type": "Randomness",
+            "value": 585020,
+            "display_type": "number"
+          },
+          {
+            "trait_type": "Status",
+            "value": "Burned"
+          },
+          {
+            "trait_type": "Wear",
+            "value": "Heavily Played"
+          },
+          {
+            "trait_type": "Wear Value",
+            "value": 0.7843629874,
+            "display_type": "number",
+            "max_value": 1
+          },
+          {
+            "trait_type": "Foil",
+            "value": "None"
+          }
+        ],
+        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff306fb55-22bd-4d6d-aba1-156cc3b48b00%2Fpublic&wear=0.7843629874&foil=Normal"
+      }
+    }
+  ]
+}

@@ -1,0 +1,224 @@
+{
+  "collectionSlug": "vibe-most-wanted",
+  "contractAddress": "0xF14C1dC8Ce5fE65413379F76c43fA1460C31E728",
+  "chainId": 8453,
+  "samples": [
+    {
+      "tokenId": "2979",
+      "metadata": {
+        "name": "Vibe Most Wanted #2979",
+        "description": "Buy Vibe Most Wanted Booster Packs on vibe.market",
+        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb9f70c04-8c0b-414f-6a42-814657ef2a00%2Fpublic",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb9f70c04-8c0b-414f-6a42-814657ef2a00%2Fpublic",
+        "external_url": "https://vibechain.com/market/0xf14c1dc8ce5fe65413379f76c43fa1460c31e728",
+        "attributes": [
+          {
+            "trait_type": "Rarity",
+            "value": "Rare",
+            "display_type": "string"
+          },
+          {
+            "trait_type": "Randomness",
+            "value": 129862,
+            "display_type": "number"
+          },
+          {
+            "trait_type": "Status",
+            "value": "Burned"
+          },
+          {
+            "trait_type": "Wear",
+            "value": "Heavily Played"
+          },
+          {
+            "trait_type": "Wear Value",
+            "value": 0.7722126513,
+            "display_type": "number",
+            "max_value": 1
+          },
+          {
+            "trait_type": "Foil",
+            "value": "None"
+          }
+        ],
+        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb9f70c04-8c0b-414f-6a42-814657ef2a00%2Fpublic&wear=0.7722126513&foil=Normal"
+      }
+    },
+    {
+      "tokenId": "5958",
+      "metadata": {
+        "name": "Vibe Most Wanted #5958",
+        "description": "Buy Vibe Most Wanted Booster Packs on vibe.market",
+        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc0e67dfa-3b4a-4c14-7460-783866f87900%2Fpublic",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc0e67dfa-3b4a-4c14-7460-783866f87900%2Fpublic",
+        "external_url": "https://vibechain.com/market/0xf14c1dc8ce5fe65413379f76c43fa1460c31e728",
+        "attributes": [
+          {
+            "trait_type": "Rarity",
+            "value": "Rare",
+            "display_type": "string"
+          },
+          {
+            "trait_type": "Randomness",
+            "value": 315085,
+            "display_type": "number"
+          },
+          {
+            "trait_type": "Status",
+            "value": "Burned"
+          },
+          {
+            "trait_type": "Wear",
+            "value": "Lightly Played"
+          },
+          {
+            "trait_type": "Wear Value",
+            "value": 0.2989612227,
+            "display_type": "number",
+            "max_value": 1
+          },
+          {
+            "trait_type": "Foil",
+            "value": "None"
+          }
+        ],
+        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc0e67dfa-3b4a-4c14-7460-783866f87900%2Fpublic&wear=0.2989612227&foil=Normal"
+      }
+    },
+    {
+      "tokenId": "8192",
+      "metadata": {
+        "name": "Vibe Most Wanted #8192",
+        "description": "Buy Vibe Most Wanted Booster Packs on vibe.market",
+        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F972c7568-7f9e-428b-b1a1-28a840847d00%2Fpublic",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F972c7568-7f9e-428b-b1a1-28a840847d00%2Fpublic",
+        "external_url": "https://vibechain.com/market/0xf14c1dc8ce5fe65413379f76c43fa1460c31e728",
+        "attributes": [
+          {
+            "trait_type": "Rarity",
+            "value": "Common",
+            "display_type": "string"
+          },
+          {
+            "trait_type": "Randomness",
+            "value": 640031,
+            "display_type": "number"
+          },
+          {
+            "trait_type": "Status",
+            "value": "Burned"
+          },
+          {
+            "trait_type": "Wear",
+            "value": "Lightly Played"
+          },
+          {
+            "trait_type": "Wear Value",
+            "value": 0.2952083957,
+            "display_type": "number",
+            "max_value": 1
+          },
+          {
+            "trait_type": "Foil",
+            "value": "None"
+          }
+        ],
+        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F972c7568-7f9e-428b-b1a1-28a840847d00%2Fpublic&wear=0.2952083957&foil=Normal"
+      }
+    },
+    {
+      "tokenId": "10923",
+      "metadata": {
+        "name": "Vibe Most Wanted #10923",
+        "description": "Buy Vibe Most Wanted Booster Packs on vibe.market",
+        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ffac5e69c-fc96-4311-eeb4-334cb3b6f800%2Fpublic",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ffac5e69c-fc96-4311-eeb4-334cb3b6f800%2Fpublic",
+        "external_url": "https://vibechain.com/market/0xf14c1dc8ce5fe65413379f76c43fa1460c31e728",
+        "attributes": [
+          {
+            "trait_type": "Rarity",
+            "value": "Common",
+            "display_type": "string"
+          },
+          {
+            "trait_type": "Randomness",
+            "value": 345945,
+            "display_type": "number"
+          },
+          {
+            "trait_type": "Status",
+            "value": "Burned"
+          },
+          {
+            "trait_type": "Wear",
+            "value": "Lightly Played"
+          },
+          {
+            "trait_type": "Wear Value",
+            "value": 0.3258170074,
+            "display_type": "number",
+            "max_value": 1
+          },
+          {
+            "trait_type": "Foil",
+            "value": "None"
+          },
+          {
+            "trait_type": "name",
+            "value": "landmine"
+          }
+        ],
+        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ffac5e69c-fc96-4311-eeb4-334cb3b6f800%2Fpublic&wear=0.3258170074&foil=Normal"
+      }
+    },
+    {
+      "tokenId": "13653",
+      "metadata": {
+        "name": "Vibe Most Wanted #13653",
+        "description": "Buy Vibe Most Wanted Booster Packs on vibe.market",
+        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc11c7ef2-d2c3-4af6-09d9-3e8093a88200%2Fpublic",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc11c7ef2-d2c3-4af6-09d9-3e8093a88200%2Fpublic",
+        "external_url": "https://vibechain.com/market/0xf14c1dc8ce5fe65413379f76c43fa1460c31e728",
+        "attributes": [
+          {
+            "trait_type": "Rarity",
+            "value": "Common",
+            "display_type": "string"
+          },
+          {
+            "trait_type": "Randomness",
+            "value": 875659,
+            "display_type": "number"
+          },
+          {
+            "trait_type": "Status",
+            "value": "Burned"
+          },
+          {
+            "trait_type": "Wear",
+            "value": "Heavily Played"
+          },
+          {
+            "trait_type": "Wear Value",
+            "value": 0.7736804339,
+            "display_type": "number",
+            "max_value": 1
+          },
+          {
+            "trait_type": "Foil",
+            "value": "None"
+          },
+          {
+            "trait_type": "name",
+            "value": "thosmur"
+          },
+          {
+            "trait_type": "crime",
+            "value": "Too cute to do anything bad"
+          }
+        ],
+        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc11c7ef2-d2c3-4af6-09d9-3e8093a88200%2Fpublic&wear=0.7736804339&foil=Normal"
+      }
+    }
+  ]
+}
