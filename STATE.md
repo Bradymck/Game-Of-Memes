@@ -767,10 +767,11 @@ not a runtime test. `PROTOCOL_VERSION = 1`. `ClientMessageSchema`
 `since`/`resync` *requests* sent over the same socket (not `Command`s).
 Lobby REST shapes (`CreateLobbyResponse`, `JoinLobbyRequest`,
 `LobbyStateResponse` — now carries an optional per-caller `ticket` field
-for polling, `ReadyRequest`, `MatchTicketPayload`) and
-`formatWsSubprotocol`/`parseWsSubprotocol` for the `gom.v<N>,
-<ticket|reconnect>.<token>` `Sec-WebSocket-Protocol` contract. 71 tests,
-all round-trip fixtures plus one asserting a stale/future `v` is rejected.
+for polling, `ReadyRequest`, `MatchTicketPayload`, `IdentityPayload`) and
+`formatWsSubprotocol`/`parseWsSubprotocol` for the `Sec-WebSocket-
+Protocol` contract. Originally 71 tests; see "Phase 4a hardening pass"
+below for the identity/ticket/strictness additions that brought this to
+92.
 
 **`apps/match` (real code, was a Phase 0 scaffold):** a Cloudflare Worker
 (`src/index.ts`) fronting two SQLite-backed Durable Object classes
@@ -792,61 +793,256 @@ all round-trip fixtures plus one asserting a stale/future `v` is rejected.
   (`acceptWebSocket`/`getWebSockets`/tags), storage split between plain
   KV-shaped `meta`/`matchState`/`seats`/`timers` and a real SQL `events`
   table (`serverSeq INTEGER PRIMARY KEY`) for queryable reconnect tails.
-  Ticket auth: the Worker verifies HMAC-SHA256 signature/expiry/Origin
-  statelessly (`src/auth/ticket.ts`, Web Crypto, no JWT library); the DO
-  itself enforces single-use `jti` and evicts any prior socket for the
-  same seat (accept-then-close ordering so the outgoing socket's
-  `webSocketClose` never mistakes the handoff for a real disconnect).
-  Reconnect uses a separate rotating per-seat token (opaque, DO-issued,
-  replaced on every successful reconnect) via `gom.v1, reconnect.<token>`.
-  One alarm, earliest-deadline record across three timer categories
+  Ticket auth (as originally shipped in stage 4a — see "Phase 4a hardening
+  pass" below for what changed): the Worker verified HMAC-SHA256 signature/
+  expiry, and checked `Origin` only when the header was present at all
+  (a stateless request with no `Origin` header sailed through unchecked —
+  an overstatement in this section's original wording, corrected here
+  rather than left standing); the DO enforced single-use `jti` and evicted
+  any prior socket for the same seat. Reconnect used a separate rotating
+  per-seat bearer token (opaque, DO-issued, replaced on every successful
+  reconnect) via `gom.v1, reconnect.<token>` — a leaked one was a
+  permanent, unrecoverable seat takeover, since presenting it was the ONLY
+  check. One alarm, earliest-deadline record across timer categories
   (`src/durable/timers.ts`): 75s turn timeout (synthesizes `EndTurn`
   through `applyCommand`; 3 consecutive timeouts for the same player force
-  a `Concede`), 60s disconnect grace per seat (`Concede` on expiry), and a
+  an auto-loss), 60s disconnect grace per seat (`Concede` on expiry), and a
   2-hour room-expiry safety net (this repo's own addition beyond the
   plan's explicit spec — a ceiling against a fully-abandoned match holding
-  the DO open forever; documented in the code, not silently invented).
-  **One narrow, documented exception to "the DO never re-implements
-  rules"**: a 3-strike or room-expiry auto-loss calls `applyCommand`'s real
-  `Concede` branch (so `winnerId`/`phase` are 100% engine-derived) and then
-  relabels that event's `reason` field from `"concede"` to `"timeout"` —
-  safe because `reason` isn't part of `MatchState` at all, so
-  `fold(commands) == state` is untouched by the relabel.
+  the DO open forever; documented in the code, not silently invented, but
+  see the hardening pass for its original Concede-based bug). Originally
+  described here as "one narrow, documented exception to 'the DO never
+  re-implements rules'": a 3-strike or room-expiry auto-loss called
+  `applyCommand`'s real `Concede` branch and then RELABELED that event's
+  `reason` field from `"concede"` to `"timeout"` after the fact — an event
+  shape (`reason: "timeout"` with no command that actually produces it)
+  the engine's own invariants would have rejected had they ever run
+  against real wire output. That relabel is gone; see below for the
+  replacement (`Timeout`/`Abort` commands).
 - Per-IP token-bucket rate limiting on lobby create/join/ready and the WS
   upgrade path, in-memory per Worker isolate — documented as a v0
-  limitation (not global, resets on isolate eviction), not fixed here.
+  limitation (not global, resets on isolate eviction). `GET /lobby/:code`
+  had no rate limit of any kind. See the hardening pass below for the
+  authoritative Durable-Object-backed replacement.
 
-**Tests (`apps/match/__tests__`, 20 tests, all against the real Miniflare
-runtime, none mocked):** `ticket.test.ts` (mint/verify, tampering, wrong
-secret, expiry, malformed tokens); `lobby.test.ts` (full create -> join ->
-join -> both-ready -> tickets flow, full-room 409, idempotent re-join,
-unknown room 404); `match.scripted.test.ts` (two real WebSocket clients,
-mulligan through several turns via commands picked off each seat's own
-`PlayerView` flags, asserting per-seat projection never leaks the other
-seat's hidden instance ids and `serverSeq` is monotonic); `reconnect.
-test.ts` (disconnect mid-match, reconnect with the rotated token, `since`
-tail is exactly the missed events with no dupes on a repeat request, then
-a `resync` view compared byte-for-byte against the engine's own `view()`
-call via `runInDurableObject`); `security.test.ts` (ticket replay
-rejected, second connection evicts the first with close code `4001`,
-wrong-seat command rejected, a retried `clientSeq` is acked without
-re-applying); `alarms.test.ts` (`runDurableObjectAlarm` forces the turn
-timeout to fire and synthesize `EndTurn`; three consecutive timeouts end
-the match with `reason: "timeout"`; a disconnected seat's grace alarm
-concedes it with `reason: "concede"`).
+**Tests (`apps/match/__tests__`, originally 20 tests, all against the real
+Miniflare runtime, none mocked):** `ticket.test.ts` (mint/verify,
+tampering, wrong secret, expiry, malformed tokens); `lobby.test.ts` (full
+create -> join -> join -> both-ready -> tickets flow, full-room 409,
+idempotent re-join, unknown room 404); `match.scripted.test.ts` (two real
+WebSocket clients, mulligan through several turns via commands picked off
+each seat's own `PlayerView` flags, asserting per-seat projection never
+leaks the other seat's hidden instance ids and `serverSeq` is monotonic);
+`reconnect.test.ts` (disconnect mid-match, reconnect with the rotated
+token, `since` tail is exactly the missed events with no dupes on a
+repeat request, then a `resync` view compared byte-for-byte against the
+engine's own `view()` call via `runInDurableObject`); `security.test.ts`
+(ticket replay rejected, second connection evicts the first with close
+code `4001`, wrong-seat command rejected, a retried `clientSeq` is acked
+without re-applying); `alarms.test.ts` (`runDurableObjectAlarm` forces the
+turn timeout to fire and synthesize `EndTurn`; three consecutive timeouts
+end the match with `reason: "timeout"`; a disconnected seat's grace alarm
+concedes it with `reason: "concede"`). See "Phase 4a hardening pass"
+below for the rewritten/added tests (68 total in `apps/match` now).
 
 **What stage 4b (not built here) must implement against this API:**
-`apps/web`'s `/api/match/ticket` route (today nothing calls `POST /lobby*`
-— that's stage 4b's job), a `GameClient` opening `wss://.../match/:id/ws`
-with the `Sec-WebSocket-Protocol` contract above, lobby UI (share link +
-`?room=` auto-join) behind a `NEXT_PUBLIC_PVP_DEV` flag, and turn-timer/
-reconnect/mulligan UX consuming the `welcome`/`events`/`resync`/`rejected`
-messages this stage already defines and tests.
+`apps/web`'s `/api/identity/token` route (mints identity tokens after
+verifying a wallet login — see "Phase 4a hardening pass" below and
+`apps/match/README.md`'s "Identity token contract for stage 4b" for the
+exact payload/minting rules) and `/api/match/ticket` route (today nothing
+calls `POST /lobby*` — that's stage 4b's job), a `GameClient` opening
+`wss://.../match/:id/ws` with the `Sec-WebSocket-Protocol` contract above,
+lobby UI (share link + `?room=` auto-join) behind a `NEXT_PUBLIC_PVP_DEV`
+flag, and turn-timer/reconnect/mulligan UX consuming the `welcome`/
+`events`/`resync`/`rejected`/`duplicate` messages this stage already
+defines and tests.
 
 Verification gates for this stage: `pnpm -r typecheck`, `pnpm -r lint` (0
-errors), `pnpm -r test` (404 tests across all packages), `pnpm --filter
-@gom/web build`, `pnpm --filter @gom/match build` (`wrangler deploy
---dry-run`, local bundling only).
+errors), `pnpm -r test`, `pnpm --filter @gom/web build`, `pnpm --filter
+@gom/match build` (`wrangler deploy --dry-run`, local bundling only). As
+of the hardening pass: `packages/engine` 209 tests, `packages/protocol` 92
+tests, `apps/match` 68 tests, `packages/content` 31 tests (unchanged),
+`packages/ai` 20 tests (unchanged) — all green. `apps/web` is NOT included
+in this pass's verification: it's explicitly out of scope (another agent's
+concurrent work) and `tsc` there now fails for one reason CAUSED by this
+pass's additive `MatchEndReason` change — see "Phase 4a hardening pass" ->
+"Known gap" below for exactly what and why it wasn't fixed here.
+
+## Phase 4a hardening pass (15 independently-reviewed findings, all fixed)
+
+Built on `phase4/match-server` in the same isolated worktree, after an
+independent adversarial review of stage 4a found 15 confirmed
+blocker/major/minor issues in `packages/protocol` and `apps/match`.
+Touched only `apps/match`, `packages/protocol`, `packages/engine`
+(additive only), one line in `packages/ai` (an exhaustiveness fix forced
+by the engine's additive `Command` union — see "Known gap" below), and
+this file. No deployment, no Cloudflare account, no network — same
+local-only Miniflare test posture as stage 4a.
+
+**Identity tokens (findings 1, 2, 3, 5, 11) — the headline fix.** Every
+lobby HTTP route and the match WebSocket now require a verified identity
+token (`src/auth/identity.ts`, HMAC-SHA256, Web Crypto, domain-separated
+from match tickets via `aud: "gom-lobby"` vs `aud: "gom-match"`):
+- `POST /lobby`, `POST /lobby/:code/join`, `POST /lobby/:code/ready`,
+  `GET /lobby/:code`: `Authorization: Bearer <identity token>`, verified
+  BEFORE any other work; the verified `sub` replaces any `playerId` a
+  body/query used to carry (those fields no longer exist on the wire
+  schemas at all — `JoinLobbyRequest` is now `{deck}`, `ReadyRequest` is
+  `{}`; `.strict()` schemas reject a stray `playerId` outright). This is
+  what closes the actual blocker: a room code alone used to be enough to
+  read both seats' player ids, join/ready as the other seat, and harvest
+  their ticket via `?playerId=<victim>`.
+- `LobbyStateResponse.seats` never names a raw player id anymore: each
+  entry is `{seat: "p1"|"p2", ready, hasTicket, you}`.
+- WebSocket upgrade (fresh connect AND reconnect): `Sec-WebSocket-
+  Protocol: gom.v1, identity.<token>[, ticket.<token>]`; the 101 response
+  now echoes `Sec-WebSocket-Protocol: gom.v1` (finding 2 — browsers refuse
+  an upgrade whose response doesn't confirm a subprotocol); `OPTIONS`
+  preflight + `Access-Control-Allow-Origin`/`-Methods`/`-Headers` now
+  answer every `/lobby*` request (finding 2).
+- `Origin` is now REQUIRED, not merely checked-if-present, once
+  `ALLOWED_ORIGINS` is configured (finding 11) — a request with no
+  `Origin` at all used to sail through; `ALLOW_NO_ORIGIN=true` is the
+  explicit, documented opt-out for non-browser local tooling.
+- `MatchRoom` returns 404 for an unseeded/bogus `matchId` WITHOUT creating
+  any storage (finding 5): the `events` SQL table is now created lazily
+  inside `handleSeed`, not the constructor, so merely instantiating a DO
+  for a bad id (reachable via a `reconnect`-shaped upgrade with no ticket
+  to fail first) creates nothing.
+- Stage 4b's Next.js route is the ONLY thing allowed to mint an identity
+  token, after verifying a wallet login (dev guest ids behind their own
+  flag) — full contract in `apps/match/README.md`.
+
+**Reconnect takeover (finding 3).** The rotating, bearer-only reconnect
+token is gone entirely — a leaked one used to be a PERMANENT seat
+takeover (rotate-to-presenter, evict the incumbent, no recovery for the
+real owner). Reconnect now re-presents the same identity token; `MatchRoom`
+requires the seat to have redeemed at least one ticket before ("has this
+seat ever connected") and the identity to name that seat. `welcome` no
+longer carries a `reconnectToken` field at all.
+
+**`Timeout`/`Abort` commands replace a wire-level hack (finding 4).**
+`@gom/engine` gained two additive, server-only commands
+(`packages/engine/src/types/commands.ts`): `Timeout{playerId}` (concede-
+by-timeout, `MatchEnded{winnerId: opponent, reason: "timeout"}`) and
+`Abort{}` (`MatchEnded{winnerId: null, reason: "aborted"}`, a genuine
+no-fault draw). `legalCommands` never generates either; `isLegalFromView`
+unconditionally rejects both; `MatchRoom.webSocketMessage` rejects a
+client-sent one with `SERVER_ONLY_COMMAND` before it ever reaches
+`applyCommand` — only the alarm handlers may apply them. This replaces
+`MatchRoom`'s old `relabelMatchEndedReason` (a real `Concede` event's
+`reason` field hand-edited from `"concede"` to `"timeout"` after the
+fact — an event shape the engine's own invariants would have rejected had
+they ever run against real wire output). `sim/invariants.ts`'s
+`MATCH_ENDED_WITHOUT_VALID_REASON` check now validates each reason's
+`winnerId` shape (`hero_death` needs a dead hero; `concede`/`timeout` need
+a winner; `aborted` needs none) instead of blanket-trusting anything
+labeled `"concede"`.
+
+**Room expiry is a draw, not a Concede (finding 10).** A room that expires
+now applies `Abort` (no winner) instead of `Concede` against
+`state.activePlayerId` — the old behavior arbitrarily penalized whoever's
+turn it happened to be for a timeout that was nobody's fault.
+
+**Mulligan timer (finding 8).** A 45s deadline (`MULLIGAN_TIMEOUT_MS`,
+`durable/timers.ts`) is now part of the same earliest-deadline alarm
+record. On fire, `MatchRoom.handleMulliganTimeout` synthesizes
+`Mulligan{keepInstanceIds: <that player's whole current hand>}` through
+`applyCommand` for every seat that hasn't mulliganed yet — a player who
+never mulligans can no longer stall a match forever.
+
+**Per-seat message limits + cached registry (finding 6).** `MatchRoom` now
+rejects frames over 16 KB and enforces a per-seat token bucket (10 burst /
+2 per second) BEFORE a command ever reaches `applyCommand`; five
+oversized-frame or rate-limit strikes close the socket (`4008`). The
+`ContentRegistry` built from `getContentSource(env)` is cached on the DO
+instance instead of rebuilt every message.
+
+**Authoritative rate limiting (finding 9).** A new `RateLimiter` Durable
+Object (`durable/RateLimiter.ts`, one instance per `idFromName(key)`) now
+backs every lobby HTTP route AND the WS upgrade, replacing the old per-
+Worker-isolate in-memory buckets (which weren't a global limit and reset
+on isolate eviction) — `GET /lobby/:code`, which had NO limit before, now
+has one too. Residual limits, documented honestly: each distinct key gets
+its own DO instance and its own SQLite-backed counter; this is authoritative
+per key but still bounded by whatever key is chosen (IP today) — a caller
+behind carrier-grade NAT shares a bucket with others on the same IP, and
+nothing here defends against an attacker who can mint many distinct
+identities faster than the per-IP lobby-route limits allow (that's a
+job for stage 4b's account-level rate limiting, per the plan's "rate-
+limited per account and IP" wording).
+
+**Deck bounds + earlier validation (finding 7).** `JoinLobbyRequestSchema`
+now caps `deck` at `DEFAULT_RULESET.deckSize` entries, each `.max(64)`
+characters; `Lobby.handleJoin` also runs the real `validateDeck` at JOIN
+time (previously only checked at `ready`), rejecting an invalid deck (422)
+before it ever sits in lobby state.
+
+**`clientSeq` sequencing (finding 12).** `MatchRoom` now accepts EXACTLY
+`lastAppliedClientSeq + 1`; anything less is `STALE_SEQ`, anything more is
+`FUTURE_SEQ` (previously any larger value was accepted and adopted,
+meaning a client that jumped its counter ahead permanently locked its own
+seat). An exact repeat of the last-applied value gets a distinct
+`duplicate` message — sent ONLY to the retrying sender, never a spurious
+empty `events` broadcast to the opponent (the old behavior).
+
+**Atomicity + exact `since` semantics (finding 13).** `MatchRoom`'s
+storage access moved from the async KV-shaped `ctx.storage.get/put` to the
+synchronous `ctx.storage.kv`/`ctx.storage.sql` APIs (both operate on the
+SAME underlying SQLite-backed storage for a `new_sqlite_classes` Durable
+Object), so a command's `matchState`/`seats`/`events` write is now one
+`ctx.storage.transactionSync` instead of several separate `await`ed
+`put`s. `lastSeenSeq: -1` is now the explicit, schema-legal ("seen
+nothing yet") sentinel — previously restricted to non-negative, so a
+fresh client had no legal way to ask for the tail starting at `serverSeq
+0` without skipping it.
+
+**Schema strictness + protocol hygiene (finding 14).** Every inbound zod
+schema (`ClientMessageSchema`, every `Command` variant, `TargetRefSchema`,
+`JoinLobbyRequestSchema`, `ReadyRequestSchema`, `SinceRequestSchema`,
+`ResyncRequestSchema`) is now `.strict()`. `RejectedCode` parity is now
+bidirectional (`RejectedCode` must equal exactly `EngineErrorCode |` the
+named protocol-only codes, checked both directions, not just "every
+engine code is a valid RejectedCode"). `parseWsSubprotocol` now matches
+the version segment against `^gom\.v(\d+)$` exactly — it used to accept
+`"gom.v1junk"` because `Number.parseInt` ignores trailing garbage.
+
+**Hygiene (finding 15).** `apps/match/README.md` no longer names a local
+absolute machine path (it named this repo owner's specific home directory
+in a `pnpm` install path); this section's own overstated claims about the
+Origin check and the relabel's "safety" are corrected above rather than
+left standing. Negative regression tests for findings 1, 2, 5, 11, and a
+wrong-matchId ticket all live in `apps/match/__tests__/security.test.ts`.
+
+**Identity + ticket + WS handshake contract stage 4b must implement**
+(also documented in full, with the exact minting rules, in
+`apps/match/README.md`):
+- Identity payload: `{sub, iat, exp, aud: "gom-lobby"}`, HMAC-SHA256,
+  `<base64url(payload)>.<base64url(signature)>`. Minted ONLY by stage 4b's
+  Next.js route after verifying a wallet login (or a dev-only guest flow).
+  Sent as `Authorization: Bearer <token>` on every lobby HTTP call, and as
+  `identity.<token>` in `Sec-WebSocket-Protocol` for both a fresh WS
+  connect and a reconnect.
+- Ticket payload: `{matchId, playerId, jti, exp, aud: "gom-match"}`,
+  minted by `Lobby` on both-ready, single-use, 30s TTL — presented ONLY on
+  a fresh WS connect, as `ticket.<token>` appended to the same
+  subprotocol list.
+- WS subprotocol: `gom.v1, identity.<token>` (reconnect) or `gom.v1,
+  identity.<token>, ticket.<token>` (fresh connect). No `?playerId=` query
+  param on the WS URL at all.
+- Server messages: `welcome` (no `reconnectToken` anymore), `events`,
+  `resync`, `rejected` (now includes `STALE_SEQ`/`FUTURE_SEQ`/
+  `RATE_LIMITED`/`FRAME_TOO_LARGE`/`SERVER_ONLY_COMMAND`), `duplicate`
+  (new), `error`.
+
+**Known gap:** `apps/web/components/game-over-screen.tsx` fails `tsc`
+after this pass, because `@gom/engine`'s `MatchEndReason` union gained
+`"aborted"` (finding 4) and that file's `Record<MatchEndReason, string>`
+copy map doesn't have an `aborted` entry. `apps/web` is explicitly out of
+scope for this pass (another agent's concurrent work) per this task's own
+hard rules, so it was deliberately left unfixed rather than edited — the
+fix, whenever `apps/web` is next touched, is a one-line addition of an
+`aborted` key to that map.
 
 ## Current State (what apps/web does today)
 
