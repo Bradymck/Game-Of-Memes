@@ -81,6 +81,24 @@ export interface GraveyardCardViewModel {
   image: string;
 }
 
+/**
+ * Stage 2b: every published (non-starter) definition's art renders
+ * through the same-origin `/api/card-image` proxy, allowlisted by
+ * definition id server-side — never a third-party URL embedded directly
+ * in a page an opponent's browser loads (per the plan's "Art" rule). A
+ * starter-set id (no `"/"` — see `deck/facets.ts`'s own convention for
+ * this exact check) already points at a local static asset
+ * (`starter.ts`'s `PLACEHOLDER_CARD_IMAGE`, `/placeholder.svg`) with
+ * nothing to proxy.
+ */
+export function cardImageSrc(
+  definitionId: string,
+  fallbackImage: string,
+): string {
+  if (!definitionId.includes("/")) return fallbackImage || PLACEHOLDER_IMAGE;
+  return `/api/card-image?id=${encodeURIComponent(definitionId)}`;
+}
+
 function lookupOrFallback(
   registry: ContentRegistry,
   definitionId: string,
@@ -99,7 +117,7 @@ function lookupOrFallback(
   }
   return {
     name: def.name,
-    image: def.metadata.image || PLACEHOLDER_IMAGE,
+    image: cardImageSrc(def.id, def.metadata.image),
     ticker: def.metadata.ticker,
     rarity: toRarityKey(def.rarity),
   };

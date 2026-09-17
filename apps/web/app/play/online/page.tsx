@@ -2,10 +2,12 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { validateDeckAgainstFormat, type DeckFormat } from "@gom/content";
 import type { ContentRegistry } from "@gom/engine";
 import type { LobbyStateResponse, ReadyResponse } from "@gom/protocol";
 import { GameBoard } from "@/components/game-board";
-import { getStarterDeck } from "@/lib/decks";
+import { buildCollectionDeck, getStarterDeck } from "@/lib/decks";
+import { getBuiltDeck } from "@/lib/deckStore";
 import { mintIdentityToken, type MintedIdentity } from "@/lib/identityClient";
 import { LobbyApiError, getLobby, joinLobby, readyLobby } from "@/lib/lobbyApi";
 import {
@@ -16,8 +18,24 @@ import {
   extractTicketJti,
   mySeat,
 } from "@/lib/onlineLobby";
+import { useCollection, type UseCollectionResult } from "@/lib/useCollection";
 import { useOnlineMatch } from "@/lib/useOnlineMatch";
 import { cn } from "@/lib/utils";
+
+/**
+ * Stage 2b: mirrors `apps/match`'s own `Lobby.ts` `ONLINE_FORMAT` exactly
+ * (`allowPending: false` — a match pins one published `contentVersion`,
+ * so a card only locally visible because it isn't published yet can't
+ * ride along). This is a CLIENT-SIDE PREVIEW only, so a player sees a
+ * clean deck get submitted instead of a surprise 422 — the match server's
+ * own copy of this same format is still the actual authority; nothing
+ * here weakens that.
+ */
+const ONLINE_FORMAT: DeckFormat = Object.freeze({
+  name: "online",
+  policy: "unrestricted",
+  allowPending: false,
+});
 
 /**
  * Stage 4b2: the online lobby + match screen — `?room=<code>` auto-joins
@@ -96,6 +114,17 @@ function OnlineMatchContent() {
   const [state, setState] = useState<PageState>({ kind: "loading" });
   const [readying, setReadying] = useState(false);
 
+  /** The connected wallet's real collection, if any — used to offer this
+   * seat's built/collection deck instead of a plain starter sample (stage
+   * 2b). Note: THIS seat's identity (`identityRef` below) is a dev-guest
+   * session unrelated to this wallet — see the UI note rendered in the
+   * lobby screen further down. */
+  const collection = useCollection();
+  const collectionRef = useRef<UseCollectionResult>(collection);
+  useEffect(() => {
+    collectionRef.current = collection;
+  }, [collection]);
+
   /** The most recently minted identity — refreshed on a timer and on
    * every `useOnlineMatch` reconnect (via `getIdentityToken` below).
    * `.current.token` is always the freshest value available; polling and
@@ -118,6 +147,46 @@ function OnlineMatchContent() {
     identityRef.current = identity;
     return identity.token;
   }, []);
+
+  /**
+   * Stage 2b: offers, in order — a saved built deck (`lib/deckStore.ts`,
+   * from `app/deck/page.tsx`) if it's still legal against the wallet's
+   * current collection; otherwise a fresh `buildCollectionDeck` sample of
+   * the wallet's own collection; otherwise the starter-set default this
+   * page always used before. Both wallet-backed options are validated
+   * against `ONLINE_FORMAT` (`allowPending: false`) — a pending card
+   * never reaches the match server's own join check having looked legal
+   * here first. Reads whatever `collectionRef` already has AT THIS
+   * MOMENT rather than awaiting `useCollection`'s fetch — this mount
+   * effect joins the room immediately (unchanged timing from before this
+   * stage); a collection that hasn't finished loading yet simply falls
+   * back to the starter deck, same as a wallet with no collection at all.
+   */
+  function chooseOnlineDeck(): { registry: ContentRegistry; deck: string[] } {
+    const current = collectionRef.current;
+    if (current.instances.length > 0) {
+      const built = getBuiltDeck();
+      if (built) {
+        const validation = validateDeckAgainstFormat(
+          built.definitionIds,
+          current.registry,
+          ONLINE_FORMAT,
+        );
+        if (validation.ok) {
+          return { registry: current.registry, deck: built.definitionIds };
+        }
+      }
+      const sampled = buildCollectionDeck(
+        { instances: current.instances, definitions: current.definitions },
+        randomSeed(),
+        { format: ONLINE_FORMAT },
+      );
+      if (sampled.info.validation.ok) {
+        return { registry: sampled.registry, deck: sampled.deck };
+      }
+    }
+    return getStarterDeck(randomSeed());
+  }
 
   const stopPolling = useCallback(() => {
     if (pollTimerRef.current) {
@@ -228,7 +297,7 @@ function OnlineMatchContent() {
     async function start() {
       try {
         const token = await getIdentityToken();
-        const seeded = getStarterDeck(randomSeed());
+        const seeded = chooseOnlineDeck();
         deckRef.current = seeded;
         const lobby = await joinLobby(token, roomCode, seeded.deck);
         if (cancelled) return;
@@ -386,6 +455,14 @@ function OnlineMatchContent() {
         </h1>
         <p className="text-amber-100/60 text-sm">
           Share the link to invite an opponent.
+        </p>
+        <p
+          className="text-amber-100/40 text-xs mt-2 max-w-sm mx-auto"
+          data-testid="dev-identity-note"
+        >
+          Dev mode: this seat is a guest session, unrelated to any wallet you
+          connected — your deck below uses your wallet&apos;s collection when
+          one is loaded, but does not authenticate as it.
         </p>
       </div>
 

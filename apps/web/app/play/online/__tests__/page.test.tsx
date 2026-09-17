@@ -78,6 +78,18 @@ vi.mock("@/components/game-board", () => ({
   GameBoard: () => <div data-testid="game-board-stub" />,
 }));
 
+// Stage 2b: `OnlinePlayPage` now calls `useCollection()` (to offer a
+// wallet-backed deck for this seat), which itself calls `usePrivy()` —
+// same "throws outside a real PrivyProvider" problem as `game-board.tsx`
+// above. Unauthenticated/no-wallet by default: these tests care about
+// the lobby state machine, not deck selection, so `useCollection()`
+// resolving to "no collection" (falling back to the pre-existing
+// starter-deck behavior every assertion here already expects) is exactly
+// the right default.
+vi.mock("@privy-io/react-auth", () => ({
+  usePrivy: () => ({ authenticated: false, user: null }),
+}));
+
 vi.mock("@/lib/useOnlineMatch", () => ({
   useOnlineMatch: useOnlineMatchMock,
 }));
