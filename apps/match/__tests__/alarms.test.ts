@@ -1,9 +1,9 @@
-import { runDurableObjectAlarm } from "cloudflare:test";
+import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import type { ServerMessage } from "@gom/protocol";
 import { describe, expect, it } from "vitest";
 import {
   nextMessage,
-  openMatchSocket,
+  openMatchSocketOrThrow,
   setUpReadyMatch,
   testEnv,
 } from "./helpers";
@@ -27,20 +27,19 @@ async function setUpMainPhaseMatch(): Promise<{
   secondPlayerId: "p1" | "p2";
   stub: DurableObjectStub;
 }> {
-  const { matchId, ticketP1, ticketP2 } = await setUpReadyMatch();
+  const { matchId, ticketP1, ticketP2, identityTokenP1, identityTokenP2 } =
+    await setUpReadyMatch();
 
-  const { ws: wsP1 } = await openMatchSocket({
+  const { ws: wsP1 } = await openMatchSocketOrThrow({
     matchId,
-    playerId: "p1",
-    kind: "ticket",
-    token: ticketP1,
+    identityToken: identityTokenP1,
+    ticketToken: ticketP1,
   });
   const welcomeP1 = await nextMessage<WelcomeMsg>(wsP1);
-  const { ws: wsP2 } = await openMatchSocket({
+  const { ws: wsP2 } = await openMatchSocketOrThrow({
     matchId,
-    playerId: "p2",
-    kind: "ticket",
-    token: ticketP2,
+    identityToken: identityTokenP2,
+    ticketToken: ticketP2,
   });
   const welcomeP2 = await nextMessage<WelcomeMsg>(wsP2);
 
@@ -205,5 +204,78 @@ describe("disconnect grace alarm", () => {
       reason: "concede",
       winnerId: firstPlayerId,
     });
+  });
+});
+
+// Finding 10: a room that expires ends in a no-fault DRAW (`Abort`,
+// `winnerId: null`), never a `Concede` blaming whoever happened to be
+// active. `ROOM_EXPIRY_MS` is 2 hours — far too long to wait for real —
+// so this test reaches directly into the DO's own storage (via
+// `runInDurableObject`) to make the room-expiry deadline the SOONEST
+// pending one before forcing the alarm, exactly the kind of white-box
+// setup `runInDurableObject` exists for.
+describe("room expiry alarm (finding 10)", () => {
+  it('ends the match with reason "aborted" and no winner, regardless of whose turn it is', async () => {
+    const { sockets, firstPlayerId, secondPlayerId, stub } =
+      await setUpMainPhaseMatch();
+    void secondPlayerId;
+
+    await runInDurableObject(stub, async (_instance, state) => {
+      const timers = state.storage.kv.get<Record<string, unknown>>("timers")!;
+      state.storage.kv.put("timers", {
+        ...timers,
+        turnTimeoutAt: null,
+        disconnectGraceAt: {},
+        mulliganDeadlineAt: null,
+        roomExpiryAt: Date.now(),
+      });
+    });
+
+    const ran = await runDurableObjectAlarm(stub);
+    expect(ran).toBe(true);
+
+    const msg = await nextMessage<EventsMsg>(sockets[firstPlayerId]);
+    const endedEvent = msg.events.find((e) => e.type === "MatchEnded");
+    expect(endedEvent).toMatchObject({
+      type: "MatchEnded",
+      reason: "aborted",
+      winnerId: null,
+    });
+  });
+});
+
+// Finding 8: the mulligan phase previously had no timer at all.
+describe("mulligan timeout alarm (finding 8)", () => {
+  it("auto-mulligans (keep everything) for every seat that hasn't mulliganed yet, advancing straight to the main phase", async () => {
+    const { matchId, ticketP1, ticketP2, identityTokenP1, identityTokenP2 } =
+      await setUpReadyMatch();
+
+    const { ws: wsP1 } = await openMatchSocketOrThrow({
+      matchId,
+      identityToken: identityTokenP1,
+      ticketToken: ticketP1,
+    });
+    await nextMessage<WelcomeMsg>(wsP1);
+    const { ws: wsP2 } = await openMatchSocketOrThrow({
+      matchId,
+      identityToken: identityTokenP2,
+      ticketToken: ticketP2,
+    });
+    await nextMessage<WelcomeMsg>(wsP2);
+
+    const stub = testEnv.MATCH_ROOM.get(testEnv.MATCH_ROOM.idFromName(matchId));
+
+    // Neither seat has mulliganed. The deadline was already scheduled at
+    // seed time (`handleSeed`) — force it to fire now rather than waiting
+    // the real 45s.
+    const ran = await runDurableObjectAlarm(stub);
+    expect(ran).toBe(true);
+
+    const msgOnP1 = await nextMessage<EventsMsg>(wsP1);
+    const msgOnP2 = await nextMessage<EventsMsg>(wsP2);
+    expect(msgOnP1.serverSeq).toBe(msgOnP2.serverSeq);
+    // Both players' auto-mulligans resolved in one pass, landing the
+    // match straight in the main phase.
+    expect(msgOnP1.events.some((e) => e.type === "TurnStarted")).toBe(true);
   });
 });

@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { PlayerView } from "@gom/engine";
 import type { ServerMessage } from "@gom/protocol";
-import { nextMessage, openMatchSocket, setUpReadyMatch } from "./helpers";
+import {
+  nextMessage,
+  openMatchSocketOrThrow,
+  setUpReadyMatch,
+} from "./helpers";
 
 type EventsMsg = Extract<ServerMessage, { type: "events" }>;
 type WelcomeMsg = Extract<ServerMessage, { type: "welcome" }>;
@@ -37,13 +41,13 @@ function assertNoLeak(
 
 describe("scripted two-client match", () => {
   it("plays mulligan + several turns with correct per-seat projection and sequencing", async () => {
-    const { matchId, ticketP1, ticketP2 } = await setUpReadyMatch();
+    const { matchId, ticketP1, ticketP2, identityTokenP1, identityTokenP2 } =
+      await setUpReadyMatch();
 
-    const { ws: wsP1 } = await openMatchSocket({
+    const { ws: wsP1 } = await openMatchSocketOrThrow({
       matchId,
-      playerId: "p1",
-      kind: "ticket",
-      token: ticketP1,
+      identityToken: identityTokenP1,
+      ticketToken: ticketP1,
     });
     const welcomeP1 = await nextMessage<WelcomeMsg>(wsP1);
     expect(welcomeP1.type).toBe("welcome");
@@ -52,11 +56,10 @@ describe("scripted two-client match", () => {
     expect(welcomeP1.view.opponent).not.toHaveProperty("hand");
     expect(welcomeP1.view.opponent).not.toHaveProperty("deck");
 
-    const { ws: wsP2 } = await openMatchSocket({
+    const { ws: wsP2 } = await openMatchSocketOrThrow({
       matchId,
-      playerId: "p2",
-      kind: "ticket",
-      token: ticketP2,
+      identityToken: identityTokenP2,
+      ticketToken: ticketP2,
     });
     const welcomeP2 = await nextMessage<WelcomeMsg>(wsP2);
     expect(welcomeP2.type).toBe("welcome");

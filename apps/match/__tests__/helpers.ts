@@ -1,28 +1,94 @@
 import { env, exports } from "cloudflare:workers";
 import { STARTER_SET } from "@gom/content";
-import type { CreateLobbyResponse, LobbyStateResponse } from "@gom/protocol";
+import {
+  formatWsSubprotocol,
+  type CreateLobbyResponse,
+  type LobbyStateResponse,
+} from "@gom/protocol";
+import { mintIdentity } from "../src/auth/identity";
 import type { Env } from "../src/env";
 
 /** The real Worker bindings, as configured by `wrangler.toml` and run by
  * `@cloudflare/vitest-pool-workers`'s Miniflare instance — not a mock. */
 export const testEnv = env as unknown as Env;
 
-/** Calls this Worker's own `fetch` handler via the runtime's loopback
+/** Matches `vitest.config.ts`'s `TEST_BINDINGS.ALLOWED_ORIGINS` — the one
+ * Origin every test in this suite is implicitly "browsing from" unless it
+ * explicitly asks for something else (finding 11's own tests do). */
+export const DEFAULT_TEST_ORIGIN = "http://localhost:3000";
+
+/**
+ * Calls this Worker's own `fetch` handler via the runtime's loopback
  * export binding (`exports.default`, from `import { exports } from
  * "cloudflare:workers"`) — the modern replacement for the deprecated
  * `SELF.fetch()` pattern. Exercises the real router in `src/index.ts`
  * exactly as an external HTTP client would, including a real WebSocket
  * upgrade (the returned `Response.webSocket` is a live client-side
- * WebSocket end for tests to `.accept()`/`.send()`/listen on). */
+ * WebSocket end for tests to `.accept()`/`.send()`/listen on).
+ *
+ * Always attaches `DEFAULT_TEST_ORIGIN` as the `Origin` header unless the
+ * caller already set one (via `init.headers`) or explicitly passes
+ * `originOverride: null` to test finding 11's "Origin required" behavior
+ * with no Origin at all. This exists so finding 11's fix (Origin is now
+ * REQUIRED once `ALLOWED_ORIGINS` is configured, which the test bindings
+ * always do) doesn't force every pre-existing lobby/ws test call in this
+ * suite to start passing an Origin header by hand.
+ */
 export async function callWorker(
   path: string,
-  init?: RequestInit,
+  init: RequestInit = {},
+  options: { originOverride?: string | null; ip?: string } = {},
 ): Promise<Response> {
-  return exports.default.fetch(new Request(`http://test${path}`, init));
+  const headers = new Headers(init.headers);
+  const origin =
+    options.originOverride !== undefined
+      ? options.originOverride
+      : (headers.get("Origin") ?? DEFAULT_TEST_ORIGIN);
+  if (origin === null) headers.delete("Origin");
+  else headers.set("Origin", origin);
+  // Finding 9's `RateLimiter` Durable Object is keyed by `CF-Connecting-
+  // IP` and PERSISTS across every `it()` in this test file (real DO
+  // storage, not reset between test cases the way the old in-memory
+  // buckets incidentally were between test FILES). Defaulting to a fresh
+  // random "IP" per call — unless the caller already set one or a shared
+  // one was explicitly passed via `options.ip` — means unrelated test
+  // cases never contend for the same bucket, matching reality (distinct
+  // test runs represent distinct real clients, not one client hammering
+  // the same route thousands of times a second).
+  if (!headers.has("CF-Connecting-IP")) {
+    headers.set("CF-Connecting-IP", options.ip ?? crypto.randomUUID());
+  }
+  return exports.default.fetch(
+    new Request(`http://test${path}`, { ...init, headers }),
+  );
 }
 
 export async function jsonBody<T>(res: Response): Promise<T> {
   return (await res.json()) as T;
+}
+
+/** Mints a real identity token (finding 1) for `playerId`, signed with the
+ * same `IDENTITY_HMAC_SECRET` the running Worker verifies against
+ * (`vitest.config.ts`'s `TEST_BINDINGS`) — stands in for stage 4b's
+ * Next.js route, which would mint this after verifying a wallet login. */
+export async function mintIdentityToken(
+  playerId: string,
+  opts: { expiresInSeconds?: number } = {},
+): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  return mintIdentity(
+    {
+      sub: playerId,
+      iat: now,
+      exp: now + (opts.expiresInSeconds ?? 300),
+      aud: "gom-lobby",
+    },
+    testEnv.IDENTITY_HMAC_SECRET,
+  );
+}
+
+export function authHeader(identityToken: string): Record<string, string> {
+  return { Authorization: `Bearer ${identityToken}` };
 }
 
 /**
@@ -125,57 +191,81 @@ export function nextMessage<T = unknown>(
 
 export interface OpenSocketResult {
   response: Response;
-  ws: WebSocket;
+  ws: WebSocket | null;
 }
 
 /**
- * Opens (and `.accept()`s) a match WebSocket for one seat, exactly the way
- * a browser client would per `packages/protocol`'s `formatWsSubprotocol`
- * contract: `Sec-WebSocket-Protocol: gom.v<N>, <kind>.<token>`, `?
- * playerId=` on the URL. Throws if the upgrade didn't succeed (status
- * !== 101 or no `webSocket` on the response) so a test's assertions never
- * have to distinguish "upgrade failed" from "later assertion failed".
+ * Opens a match WebSocket for one seat, exactly the way a browser client
+ * would per `@gom/protocol`'s `formatWsSubprotocol` contract: `Sec-
+ * WebSocket-Protocol: gom.v<N>, identity.<token>[, ticket.<token>]` — no
+ * `?playerId=` on the URL at all anymore (finding 1: the identity token's
+ * `sub` is the only source of truth for who is connecting). Pass
+ * `ticketToken` for a fresh connect, omit it for a reconnect.
+ *
+ * Does NOT throw on a non-101 response (unlike the old version) — several
+ * regression tests (findings 1/2/5/11) specifically assert on a REJECTED
+ * upgrade's status code, so a caller that expects success should assert
+ * `response.status === 101` itself; `ws` is `null` whenever the upgrade
+ * didn't produce one.
  */
 export async function openMatchSocket(options: {
   matchId: string;
-  playerId: string;
-  kind: "ticket" | "reconnect";
-  token: string;
-  origin?: string;
+  identityToken: string;
+  ticketToken?: string;
+  origin?: string | null;
   protocolVersion?: number;
 }): Promise<OpenSocketResult> {
-  const {
-    matchId,
-    playerId,
-    kind,
-    token,
-    origin,
-    protocolVersion = 1,
-  } = options;
+  const { matchId, identityToken, ticketToken, origin, protocolVersion } =
+    options;
+  // A custom `protocolVersion` (used only by version-mismatch tests) is
+  // built by hand instead of through `formatWsSubprotocol` — that helper
+  // always stamps the real `PROTOCOL_VERSION`, which is the whole point
+  // it's testing against.
+  const subprotocol =
+    protocolVersion !== undefined
+      ? `gom.v${protocolVersion}, identity.${identityToken}${
+          ticketToken ? `, ticket.${ticketToken}` : ""
+        }`
+      : formatWsSubprotocol(identityToken, ticketToken);
   const headers = new Headers({
     Upgrade: "websocket",
-    "Sec-WebSocket-Protocol": `gom.v${protocolVersion}, ${kind}.${token}`,
+    "Sec-WebSocket-Protocol": subprotocol,
   });
-  if (origin) headers.set("Origin", origin);
 
   const response = await callWorker(
-    `/match/${matchId}/ws?playerId=${encodeURIComponent(playerId)}`,
+    `/match/${matchId}/ws`,
     { headers },
+    { originOverride: origin },
   );
-  const ws = response.webSocket;
+  const ws = response.webSocket ?? null;
+  if (response.status === 101 && ws) {
+    ws.accept();
+    // Attach the persistent message queue IMMEDIATELY — see `ensureQueue`'s
+    // doc comment. Anything `MatchRoom` pushes to this seat from this
+    // point on (including the `welcome` this same call already triggered
+    // server-side) is captured, however many `nextMessage()` calls away
+    // the caller's first read of it might be.
+    ensureQueue(ws);
+  }
+  return { response, ws };
+}
+
+/** Same as `openMatchSocket`, but throws if the upgrade didn't succeed —
+ * for the (majority of) tests that only care about the happy path and
+ * want a loud failure rather than a null-`ws` footgun. */
+export async function openMatchSocketOrThrow(
+  options: Parameters<typeof openMatchSocket>[0],
+): Promise<{ response: Response; ws: WebSocket }> {
+  const { response, ws } = await openMatchSocket(options);
   if (response.status !== 101 || !ws) {
-    const body = await response.text().catch(() => "<no body>");
+    const body = await response
+      .clone()
+      .text()
+      .catch(() => "<no body>");
     throw new Error(
-      `openMatchSocket: expected a 101 upgrade, got ${response.status}: ${body}`,
+      `openMatchSocketOrThrow: expected a 101 upgrade, got ${response.status}: ${body}`,
     );
   }
-  ws.accept();
-  // Attach the persistent message queue IMMEDIATELY — see `ensureQueue`'s
-  // doc comment. Anything `MatchRoom` pushes to this seat from this point
-  // on (including the `welcome` this same call already triggered
-  // server-side) is captured, however many `nextMessage()` calls away the
-  // caller's first read of it might be.
-  ensureQueue(ws);
   return { response, ws };
 }
 
@@ -200,36 +290,55 @@ export interface ReadyMatch {
   matchId: string;
   ticketP1: string;
   ticketP2: string;
+  /** Finding 1: every WS connect (fresh or reconnect) also needs the
+   * connecting seat's identity token, not just its ticket. */
+  identityTokenP1: string;
+  identityTokenP2: string;
 }
 
 /** Runs the full lobby happy path (create -> join p1 -> join p2 -> ready
- * p1 -> ready p2) and returns both seats' tickets — the shared setup every
- * WebSocket-level test in this suite needs before it can open a match
- * connection. */
+ * p1 -> ready p2) and returns both seats' tickets and identity tokens —
+ * the shared setup every WebSocket-level test in this suite needs before
+ * it can open a match connection. Every HTTP call is authenticated with a
+ * real identity token (finding 1) instead of a body/query `playerId`. */
 export async function setUpReadyMatch(
   playerIds: [string, string] = ["p1", "p2"],
 ): Promise<ReadyMatch> {
   const [p1, p2] = playerIds;
   const deck = buildStarterDeck();
+  const identityTokenP1 = await mintIdentityToken(p1);
+  const identityTokenP2 = await mintIdentityToken(p2);
 
-  const createRes = await callWorker("/lobby", { method: "POST" });
+  const createRes = await callWorker("/lobby", {
+    method: "POST",
+    headers: authHeader(identityTokenP1),
+  });
   const { roomCode } = await jsonBody<CreateLobbyResponse>(createRes);
 
   await callWorker(`/lobby/${roomCode}/join`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ playerId: p1, deck }),
+    headers: {
+      "content-type": "application/json",
+      ...authHeader(identityTokenP1),
+    },
+    body: JSON.stringify({ deck }),
   });
   await callWorker(`/lobby/${roomCode}/join`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ playerId: p2, deck }),
+    headers: {
+      "content-type": "application/json",
+      ...authHeader(identityTokenP2),
+    },
+    body: JSON.stringify({ deck }),
   });
 
   const readyP1Res = await callWorker(`/lobby/${roomCode}/ready`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ playerId: p1 }),
+    headers: {
+      "content-type": "application/json",
+      ...authHeader(identityTokenP1),
+    },
+    body: JSON.stringify({}),
   });
   // p1's own `ready` call never carries a ticket (p2 hasn't readied yet at
   // this point) — its body is uninteresting here; p1 gets its ticket from
@@ -238,12 +347,17 @@ export async function setUpReadyMatch(
 
   const readyP2Res = await callWorker(`/lobby/${roomCode}/ready`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ playerId: p2 }),
+    headers: {
+      "content-type": "application/json",
+      ...authHeader(identityTokenP2),
+    },
+    body: JSON.stringify({}),
   });
   const readyP2 = await jsonBody<LobbyStateResponse>(readyP2Res);
 
-  const pollP1Res = await callWorker(`/lobby/${roomCode}?playerId=${p1}`);
+  const pollP1Res = await callWorker(`/lobby/${roomCode}`, {
+    headers: authHeader(identityTokenP1),
+  });
   const pollP1 = await jsonBody<LobbyStateResponse>(pollP1Res);
 
   if (!readyP2.matchId || !readyP2.ticket || !pollP1.ticket) {
@@ -255,5 +369,7 @@ export async function setUpReadyMatch(
     matchId: readyP2.matchId,
     ticketP1: pollP1.ticket,
     ticketP2: readyP2.ticket,
+    identityTokenP1,
+    identityTokenP2,
   };
 }

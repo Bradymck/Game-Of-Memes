@@ -4,9 +4,9 @@ import { view as engineView, type MatchState } from "@gom/engine";
 import type { ServerMessage } from "@gom/protocol";
 import { describe, expect, it } from "vitest";
 import {
-  buildStarterDeck,
   nextMessage,
   openMatchSocket,
+  openMatchSocketOrThrow,
   setUpReadyMatch,
   testEnv,
 } from "./helpers";
@@ -23,30 +23,27 @@ async function getAuthoritativeView(matchId: string, playerId: string) {
   const stub = testEnv.MATCH_ROOM.get(testEnv.MATCH_ROOM.idFromName(matchId));
   const registry = createRegistry(STARTER_SET);
   return runInDurableObject(stub, async (_instance, state) => {
-    const matchState = (await state.storage.get("matchState")) as MatchState;
+    const matchState = state.storage.kv.get<MatchState>("matchState")!;
     return engineView(matchState, playerId, { content: registry });
   });
 }
 
 describe("reconnect", () => {
   it("delivers exactly the missed event tail, then a resync equal to the engine's own view", async () => {
-    const { matchId, ticketP1, ticketP2 } = await setUpReadyMatch();
-    const deck = buildStarterDeck();
-    void deck; // decks already submitted via setUpReadyMatch; kept for clarity
+    const { matchId, ticketP1, ticketP2, identityTokenP1, identityTokenP2 } =
+      await setUpReadyMatch();
 
-    const { ws: wsP1 } = await openMatchSocket({
+    const { ws: wsP1 } = await openMatchSocketOrThrow({
       matchId,
-      playerId: "p1",
-      kind: "ticket",
-      token: ticketP1,
+      identityToken: identityTokenP1,
+      ticketToken: ticketP1,
     });
     const welcomeP1 = await nextMessage<WelcomeMsg>(wsP1);
 
-    const { ws: wsP2 } = await openMatchSocket({
+    const { ws: wsP2 } = await openMatchSocketOrThrow({
       matchId,
-      playerId: "p2",
-      kind: "ticket",
-      token: ticketP2,
+      identityToken: identityTokenP2,
+      ticketToken: ticketP2,
     });
     const welcomeP2 = await nextMessage<WelcomeMsg>(wsP2);
 
@@ -54,6 +51,7 @@ describe("reconnect", () => {
     const activeId = firstPlayerId;
     const disconnectedId = activeId === "p1" ? "p2" : "p1";
     const sockets = { p1: wsP1, p2: wsP2 };
+    const identityTokens = { p1: identityTokenP1, p2: identityTokenP2 };
     const p1Hand = welcomeP1.view.self.hand.map((c) => c.instanceId);
     const p2Hand = welcomeP2.view.self.hand.map((c) => c.instanceId);
     const hands: Record<string, string[]> = { p1: p1Hand, p2: p2Hand };
@@ -118,26 +116,17 @@ describe("reconnect", () => {
     const missedServerSeq = endTurnAck.serverSeq;
     expect(missedServerSeq).toBeGreaterThan(lastSeenSeq);
 
-    // --- Reconnect using the token from the LAST welcome the disconnected
-    // seat received (never a ticket a second time — tickets are single-use
-    // and already consumed). ---
-    const reconnectToken =
-      disconnectedId === "p1"
-        ? welcomeP1.reconnectToken
-        : welcomeP2.reconnectToken;
-
-    const { ws: reconnectedWs } = await openMatchSocket({
+    // --- Reconnect: identity token only, NO ticket (finding 3 — tickets
+    // are single-use and already consumed; a reconnect re-presents the
+    // SAME identity token used for the original connect, never a
+    // separate rotating token). ---
+    const { ws: reconnectedWs } = await openMatchSocketOrThrow({
       matchId,
-      playerId: disconnectedId,
-      kind: "reconnect",
-      token: reconnectToken,
+      identityToken: identityTokens[disconnectedId as "p1" | "p2"],
     });
     const reconnectWelcome = await nextMessage<WelcomeMsg>(reconnectedWs);
     expect(reconnectWelcome.type).toBe("welcome");
     expect(reconnectWelcome.serverSeq).toBeGreaterThanOrEqual(missedServerSeq);
-    // A fresh, DIFFERENT reconnect token every time — the old one is dead.
-    const oldToken = reconnectToken;
-    expect(reconnectWelcome.reconnectToken).not.toBe(oldToken);
 
     // --- "since": ask for exactly the tail after `lastSeenSeq`. ---
     send(reconnectedWs, { type: "since", v: 1, lastSeenSeq });
@@ -176,4 +165,17 @@ describe("reconnect", () => {
     const authoritative = await getAuthoritativeView(matchId, disconnectedId);
     expect(resync.view).toEqual(authoritative);
   }, 20_000);
+
+  it("rejects a reconnect attempt for a seat that has never connected (no ticket redeemed yet)", async () => {
+    const { matchId, identityTokenP1 } = await setUpReadyMatch();
+
+    // p1 never opened a ticket-based connection at all — a "reconnect"
+    // (no ticket) has nothing to reconnect to.
+    const { response, ws } = await openMatchSocket({
+      matchId,
+      identityToken: identityTokenP1,
+    });
+    expect(response.status).toBe(401);
+    expect(ws).toBeNull();
+  });
 });
