@@ -1,12 +1,16 @@
 import { describe, it, expect } from "vitest";
-import { applyCommand } from "../src/engine";
+import { applyCommand, legalCommands } from "../src/engine";
 import { getLegalAttackTargets } from "../src/rules/predicates";
+import { resolveEffects } from "../src/effects/resolveQueue";
+import { getEffectiveHealth } from "../src/effects/auras";
 import { DEFAULT_RULESET } from "../src/constants";
-import { repeatedDeck } from "./fixtures/content";
+import { repeatedDeck, cycledDeck } from "./fixtures/content";
 import {
+  BIG_MANA_RULESET,
   P1,
   P2,
   freshMainPhaseMatch,
+  playCardByDefinition,
   setUpOneMinionEach,
 } from "./fixtures/harness";
 
@@ -27,7 +31,7 @@ describe("Taunt", () => {
     );
     if (!afterP2Plays.ok) throw new Error(afterP2Plays.error.message);
 
-    const targets = getLegalAttackTargets(afterP2Plays.state, P1);
+    const targets = getLegalAttackTargets(afterP2Plays.state, P1, ctx);
     expect(targets).toEqual([{ kind: "minion", instanceId: tauntId }]);
   });
 
@@ -46,7 +50,7 @@ describe("Taunt", () => {
     );
     if (!afterP2Plays.ok) throw new Error(afterP2Plays.error.message);
 
-    const targets = getLegalAttackTargets(afterP2Plays.state, P1);
+    const targets = getLegalAttackTargets(afterP2Plays.state, P1, ctx);
     expect(targets).toEqual(
       expect.arrayContaining([
         { kind: "minion", instanceId: vanillaId },
@@ -54,6 +58,101 @@ describe("Taunt", () => {
       ]),
     );
     expect(targets).toHaveLength(2);
+  });
+
+  it("stays enforced against a hero-attack once an aura is the only thing keeping the Taunt minion alive", () => {
+    // Reviewer's repro: `hasEnemyTaunt` used to filter Taunt minions with
+    // `rules/stats.ts::isDead` (base stats only, aura-blind). A Taunt
+    // minion whose base health has been fully consumed by damage, but
+    // which is still alive thanks to a live `+0/+2` aura, read as "dead"
+    // under that check — so `hasEnemyTaunt` reported no Taunt at all and
+    // attacking the hero directly became legal straight through it.
+    const { ctx, state: mainState } = freshMainPhaseMatch({
+      ruleset: BIG_MANA_RULESET,
+      deckP1: repeatedDeck("m-a5-h10"),
+      deckP2: cycledDeck([
+        "aura-plus0-plus2-self",
+        "battlecry-grant-taunt-self",
+      ]),
+    });
+
+    const p1Played = playCardByDefinition(ctx, mainState, P1, "m-a5-h10");
+    const afterP1End = applyCommand(
+      p1Played.state,
+      { type: "EndTurn", playerId: P1 },
+      ctx,
+    );
+    if (!afterP1End.ok) throw new Error(afterP1End.error.message);
+
+    const auraSource = playCardByDefinition(
+      ctx,
+      afterP1End.state,
+      P2,
+      "aura-plus0-plus2-self",
+    );
+    const tauntMinion = playCardByDefinition(
+      ctx,
+      auraSource.state,
+      P2,
+      "battlecry-grant-taunt-self",
+    );
+    const afterP2End = applyCommand(
+      tauntMinion.state,
+      { type: "EndTurn", playerId: P2 },
+      ctx,
+    );
+    if (!afterP2End.ok) throw new Error(afterP2End.error.message);
+
+    // "battlecry-grant-taunt-self" is base 1/4. 4 damage brings its BASE
+    // health to exactly 0 — the old, aura-blind check would call this
+    // dead — but the +0/+2 aura keeps its EFFECTIVE health at 2.
+    const damaged = resolveEffects(
+      afterP2End.state,
+      [
+        {
+          effect: {
+            kind: "dealDamage",
+            selector: { kind: "chosen" },
+            amount: 4,
+          },
+          sourceInstanceId: "n/a",
+          controllerId: P1,
+          chosenTarget: {
+            kind: "minion",
+            instanceId: tauntMinion.instanceId,
+          },
+        },
+      ],
+      ctx,
+    ).state;
+    expect(getEffectiveHealth(damaged, tauntMinion.instanceId, ctx)).toBe(2);
+    expect(
+      damaged.players[P2]!.zones.board.some(
+        (c) => c.instanceId === tauntMinion.instanceId,
+      ),
+    ).toBe(true); // still alive and on the board
+
+    // `getLegalAttackTargets` and `checkAttack` must agree: only the live
+    // Taunt minion is a legal target, and attacking the hero directly is
+    // rejected with TAUNT_ACTIVE, not silently allowed.
+    expect(getLegalAttackTargets(damaged, P1, ctx)).toEqual([
+      { kind: "minion", instanceId: tauntMinion.instanceId },
+    ]);
+
+    const heroAttack = applyCommand(
+      damaged,
+      {
+        type: "Attack",
+        playerId: P1,
+        attackerInstanceId: p1Played.instanceId,
+        target: { kind: "hero", playerId: P2 },
+      },
+      ctx,
+    );
+    expect(heroAttack).toMatchObject({
+      ok: false,
+      error: { code: "TAUNT_ACTIVE" },
+    });
   });
 });
 
@@ -226,5 +325,62 @@ describe("Charge", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.state.players[P2]!.heroHealth).toBe(27); // 30 - 3
+  });
+});
+
+describe("Zero-attack minions", () => {
+  it("cannot attack, even when otherwise ready (not frozen, not exhausted)", () => {
+    // `checkAttack` and `legalCommands` used to gate attack eligibility on
+    // frozen/attacksRemaining/canAttack only — a 0-attack minion (a real,
+    // fielded fixture: "m-a0-h5") satisfied all three and could still
+    // issue a (harmless but nonsensical) Attack command.
+    const { ctx, state: mainState } = freshMainPhaseMatch({
+      deckP1: repeatedDeck("m-a0-h5"),
+    });
+    const played = playCardByDefinition(ctx, mainState, P1, "m-a0-h5");
+    const afterP1End = applyCommand(
+      played.state,
+      { type: "EndTurn", playerId: P1 },
+      ctx,
+    );
+    if (!afterP1End.ok) throw new Error(afterP1End.error.message);
+    const afterP2End = applyCommand(
+      afterP1End.state,
+      { type: "EndTurn", playerId: P2 },
+      ctx,
+    );
+    if (!afterP2End.ok) throw new Error(afterP2End.error.message);
+
+    const readyCard = afterP2End.state.players[P1]!.zones.board.find(
+      (c) => c.instanceId === played.instanceId,
+    )!;
+    expect(readyCard.frozen).toBe(false);
+    expect(readyCard.attacksRemaining).toBeGreaterThan(0);
+    expect(readyCard.canAttack).toBe(true); // "ready" by every OTHER gate
+
+    const result = applyCommand(
+      afterP2End.state,
+      {
+        type: "Attack",
+        playerId: P1,
+        attackerInstanceId: played.instanceId,
+        target: { kind: "hero", playerId: P2 },
+      },
+      ctx,
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "ATTACKER_CANNOT_ACT" },
+    });
+
+    // `legalCommands` must agree — it must never offer an Attack for this
+    // instance either.
+    const legal = legalCommands(afterP2End.state, P1, ctx);
+    expect(
+      legal.some(
+        (c) =>
+          c.type === "Attack" && c.attackerInstanceId === played.instanceId,
+      ),
+    ).toBe(false);
   });
 });

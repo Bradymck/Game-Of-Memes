@@ -3,11 +3,11 @@ import {
   isValidEffectTarget,
   requiresChosenTarget,
 } from "../effects/selectors";
+import { getEffectiveAttack, isEffectivelyDead } from "../effects/auras";
 import type { EngineContext } from "../types/cards";
 import type { MatchState, PlayerId } from "../types/state";
 import type { TargetRef } from "../types/commands";
 import type { CardEffectBinding } from "../types/effects";
-import { isDead } from "./stats";
 
 export type EngineErrorCode =
   | "UNKNOWN_PLAYER"
@@ -214,29 +214,51 @@ export function checkPlayCard(
   return OK;
 }
 
-export function hasEnemyTaunt(state: MatchState, playerId: PlayerId): boolean {
+/** Aura-aware: an enemy minion tagged Taunt whose EFFECTIVE health (base +
+ * permanent buffs + live auras) is already <= 0 no longer enforces Taunt,
+ * even if the death sweep hasn't physically removed it from the board yet
+ * (see `effects/auras.ts::isEffectivelyDead`'s doc comment — an aura
+ * leaving can drop a minion below zero before the next sweep runs). Using
+ * `rules/stats.ts`'s base-only `isDead` here let a Taunt minion kept alive
+ * ONLY by a live aura still count as dead, making it legal to attack the
+ * hero straight through it. */
+export function hasEnemyTaunt(
+  state: MatchState,
+  playerId: PlayerId,
+  ctx: EngineContext,
+): boolean {
   const opponentId = getOpponentId(state, playerId);
   const opponent = state.players[opponentId]!;
-  return opponent.zones.board.some((c) => hasKeyword(c, "Taunt") && !isDead(c));
+  return opponent.zones.board.some(
+    (c) =>
+      hasKeyword(c, "Taunt") && !isEffectivelyDead(state, c.instanceId, ctx),
+  );
 }
 
-/** All currently-legal attack targets for `playerId`, respecting Taunt. */
+/** All currently-legal attack targets for `playerId`, respecting Taunt.
+ * Uses the same aura-aware `isEffectivelyDead` liveness check as
+ * `hasEnemyTaunt` (both filters must agree on which Taunt minions count —
+ * see that function's doc comment) rather than a bare `hasKeyword` filter,
+ * so an effectively-dead Taunt minion doesn't get offered as a target
+ * (mandatory or otherwise) that `checkAttack` would then also refuse. */
 export function getLegalAttackTargets(
   state: MatchState,
   playerId: PlayerId,
+  ctx: EngineContext,
 ): TargetRef[] {
   const opponentId = getOpponentId(state, playerId);
   const opponent = state.players[opponentId]!;
-  const tauntMinions = opponent.zones.board.filter((c) =>
-    hasKeyword(c, "Taunt"),
+  const alive = opponent.zones.board.filter(
+    (c) => !isEffectivelyDead(state, c.instanceId, ctx),
   );
+  const tauntMinions = alive.filter((c) => hasKeyword(c, "Taunt"));
   if (tauntMinions.length > 0) {
     return tauntMinions.map((c) => ({
       kind: "minion" as const,
       instanceId: c.instanceId,
     }));
   }
-  const targets: TargetRef[] = opponent.zones.board.map((c) => ({
+  const targets: TargetRef[] = alive.map((c) => ({
     kind: "minion" as const,
     instanceId: c.instanceId,
   }));
@@ -249,6 +271,7 @@ export function checkAttack(
   playerId: PlayerId,
   attackerInstanceId: string,
   target: TargetRef,
+  ctx: EngineContext,
 ): PredicateResult {
   if (!playerExists(state, playerId)) {
     return fail("UNKNOWN_PLAYER", `Unknown player "${playerId}"`);
@@ -273,7 +296,8 @@ export function checkAttack(
   if (
     attacker.frozen ||
     attacker.attacksRemaining <= 0 ||
-    !attacker.canAttack
+    !attacker.canAttack ||
+    getEffectiveAttack(state, attackerInstanceId, ctx) <= 0
   ) {
     return fail(
       "ATTACKER_CANNOT_ACT",
@@ -285,7 +309,7 @@ export function checkAttack(
     if (target.playerId !== opponentId) {
       return fail("INVALID_TARGET", "Can only attack the opponent's hero");
     }
-    if (hasEnemyTaunt(state, playerId)) {
+    if (hasEnemyTaunt(state, playerId, ctx)) {
       return fail("TAUNT_ACTIVE", "A Taunt minion must be attacked first");
     }
     return OK;
@@ -300,7 +324,7 @@ export function checkAttack(
       `"${target.instanceId}" is not on the opponent's board`,
     );
   }
-  if (hasEnemyTaunt(state, playerId) && !hasKeyword(targetCard, "Taunt")) {
+  if (hasEnemyTaunt(state, playerId, ctx) && !hasKeyword(targetCard, "Taunt")) {
     return fail("TAUNT_ACTIVE", "A Taunt minion must be attacked first");
   }
   return OK;

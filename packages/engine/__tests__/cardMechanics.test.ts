@@ -173,7 +173,13 @@ describe("Combat Math", () => {
       expect(result.state.players[P2]!.zones.graveyard).toHaveLength(1);
     });
 
-    it("handles 0 attack correctly (no damage, but counter-damage still applies)", () => {
+    it("rejects an Attack from a 0-attack minion outright (a 0-attack minion can never legally attack)", () => {
+      // Was: "0 attack deals no damage but still takes counter-damage" —
+      // that premise no longer holds. `checkAttack`/`legalCommands` now
+      // require `getEffectiveAttack(...) > 0` to even issue the command
+      // (a real fixed finding: a 0-attack minion attacking was pure
+      // downside for its own controller with zero upside, and was never
+      // meant to be a legal action in the first place).
       const { ctx, state } = freshMainPhaseMatch({
         deckP1: repeatedDeck("m-a0-h5"),
         deckP2: repeatedDeck("m-a3-h5"),
@@ -190,17 +196,10 @@ describe("Combat Math", () => {
         },
         ctx,
       );
-      expect(result.ok).toBe(true);
-      if (!result.ok) return;
-
-      const attacker = result.state.players[P1]!.zones.board.find(
-        (c) => c.instanceId === setup.p1InstanceId,
-      )!;
-      const target = result.state.players[P2]!.zones.board.find(
-        (c) => c.instanceId === setup.p2InstanceId,
-      )!;
-      expect(getHealth(target)).toBe(5); // untouched
-      expect(getHealth(attacker)).toBe(2); // 5 - 3, still takes counter-damage
+      expect(result).toMatchObject({
+        ok: false,
+        error: { code: "ATTACKER_CANNOT_ACT" },
+      });
     });
 
     it("calculates overkill correctly (health goes negative, minion still just dies once)", () => {

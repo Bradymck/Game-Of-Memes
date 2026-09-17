@@ -8,12 +8,31 @@ import {
   type EngineErrorCode,
 } from "./rules/predicates";
 import type { Command, PlayCardCommand, TargetRef } from "./types/commands";
+import type { EngineContext } from "./types/cards";
 import type {
   CardInstance,
   MatchState,
   PlayerId,
   Ruleset,
 } from "./types/state";
+
+/**
+ * `checkAttack` (via `hasEnemyTaunt`/`getEffectiveAttack`) now needs an
+ * `EngineContext` to resolve aura-bearing card definitions — but a
+ * `PlayerView`-only caller deliberately has no `ContentRegistry` (see this
+ * file's own SCOPE note above `buildShimState`). This empty registry is
+ * the correct stand-in, not a workaround: `buildShimState` already bakes
+ * each minion's REAL effective attack/health into `baseAttack`/`baseHealth`
+ * with `damageTaken: 0`, so `getEffectiveStats` recomputing aura deltas off
+ * an always-empty registry (`content.get` always returns `undefined`,
+ * which `effects/auras.ts::accumulateAuraDelta` treats as "no contribution
+ * from this source") adds exactly zero on top of numbers that are already
+ * final — reproducing the view's own effective stats instead of silently
+ * re-deriving (and risking disagreeing with) them from scratch.
+ */
+const SHIM_CTX: EngineContext = {
+  content: { get: () => undefined, has: () => false },
+};
 
 /**
  * Client-side / AI-side legality check that needs only a `PlayerView`, not
@@ -129,6 +148,8 @@ function buildShimState(view: PlayerView): MatchState {
             frozen: false,
             silenced: false,
             durabilityRemaining: null,
+            summonedTurn: 0,
+            frozenOnTurn: null,
           })),
           board: view.self.board.map((m) => minionViewToShimCard(m, view.you)),
           deck: [],
@@ -186,6 +207,8 @@ function minionViewToShimCard(
     frozen: m.frozen,
     silenced: m.silenced,
     durabilityRemaining: null,
+    summonedTurn: 0,
+    frozenOnTurn: null,
   };
 }
 
@@ -332,6 +355,7 @@ export function isLegalFromView(
         view.you,
         command.attackerInstanceId,
         command.target,
+        SHIM_CTX,
       );
       return result.legal
         ? true
