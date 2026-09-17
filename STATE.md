@@ -1,5 +1,5 @@
 # Game of Memes - State & Revival Plan
-_Last updated: 2026-09-17 (Phase 1 complete)_
+_Last updated: 2026-09-17 (Phase 3, stage 3a in progress)_
 
 ## Phase status
 
@@ -8,7 +8,7 @@ _Last updated: 2026-09-17 (Phase 1 complete)_
 | 0 | Repo restructure into pnpm monorepo, honest docs, CI, deletions | **Done** |
 | 1 | Pure engine + AI + headless sim | **Done** (this PR) |
 | 2 | Content layer + classifier + one read path | Pending |
-| 3 | Single-player on the engine, in-browser (Milestone A) | **Next** |
+| 3 | Single-player on the engine, in-browser (Milestone A) | **In progress** (stage 3a done: content minimal slice + local match runtime; stage 3b: UI rewire + deletions — pending) |
 | 4 | Protocol + match server + lobby + ticket auth (Milestone B) | Pending |
 | 5 | Public PVP client (Milestone C) | Pending |
 | 6 | Persistence + leaderboard (Milestone D) | Pending |
@@ -19,7 +19,9 @@ Execution order is resequenced from the table's numbering (see
 (single-player on the engine, in-browser) runs before Phase 2 (the content
 layer) — the engine and AI Phase 1 just finished are enough to ship a
 solo-play vertical slice without a real content pipeline yet, using a small
-adapter over the existing card read path. **Phase 3 is next**, not Phase 2.
+adapter over the existing card read path. **Phase 3 is in progress**
+(stage 3a: runtime + data plumbing, done — see "What Phase 3 changed"
+below; stage 3b: UI rewire + deletions, pending), not Phase 2.
 
 Full architecture and per-phase scope: [docs/TDD.md](docs/TDD.md). Decision
 records: [docs/adr/](docs/adr/).
@@ -162,6 +164,54 @@ rules engine (`createMatch`/`applyCommand`/`legalCommands`/`view`/
   69.752 commands/match, 167 max commands in any one match (well under
   the 300 hard cap), **0 invariant violations**. Run twice with the same
   seed: byte-identical JSON output (empty diff).
+
+## What Phase 3 changed (stage 3a — runtime + data plumbing, in progress)
+
+Stage 3a is deliberately backend-only: no `apps/web` component, page, or
+`lib/game-context.tsx` changes, nothing deleted. Stage 3b (UI rewire +
+deletions, per this phase's original scope) is still pending.
+
+- `packages/content` minimal slice: `schema.ts` (zod, each schema typed
+  directly against `@gom/engine`'s own `CardDefinition`/`EffectPrimitive`/
+  etc. unions, so a schema/engine drift is a compile error, not a silent
+  gap); `registry.ts` (`createRegistry`); `starter.ts` (`STARTER_SET` — the
+  41 definitions relocated from `packages/ai/sim/fixtures/vanillaSet.ts`,
+  content owns card data now, human-readable names, `metadata.image` ->
+  the existing `apps/web/public/placeholder.svg`; `packages/ai` keeps a
+  thin re-export so its sim/tests are unaffected); `adapters/
+  legacyCards.ts` (`adaptLegacyCards` — maps today's `GET /api/cards`
+  shape into `legacy/<contract>-<tokenId>`-keyed vanilla Creature
+  definitions + `CardInstance`s carrying each NFT's own on-chain art);
+  `validateDeck.ts` (exact deck size, 2-copy/1-legendary-or-mythic cap,
+  `legacy/`-prefixed ids exempt since each is already a scarce real NFT).
+  31 new tests.
+- `apps/web/lib/localMatch.ts`: `createLocalMatch()` — single-player is
+  the same engine running in the browser (`packages/ai` policy through
+  the same `applyCommand`, per the plan's client contract). Holds the one
+  authoritative `MatchState`; the human acts via `submit()`, the AI acts
+  automatically whenever it's the AI's turn (its own mulligan, going
+  first, or right after the human's `EndTurn`), one `applyCommand` per AI
+  decision so a future UI can animate each one. `subscribe()` replays the
+  full event log to a new listener before going live, so a late
+  subscriber never misses match start or an AI's opening turn. Seed comes
+  from `crypto.getRandomValues()` unless supplied; `seed` +
+  `replayLog()` reproduce a match bit-for-bit.
+- `apps/web/lib/decks.ts`: `getStarterDeck()` (seeded legal deck from
+  `STARTER_SET`, for a zero-collection wallet or the AI seat);
+  `buildLegacyDeck()` (adapts `GET /api/cards` via the content package's
+  legacy adapter, tops a short collection up with a varied,
+  cap-respecting slice of the starter set instead of the old
+  single-card-to-25 padding, reports what it did).
+- 13 new `apps/web` tests (localMatch: full match to completion vs hard
+  AI, ordered event delivery, illegal-command rejection, deterministic
+  replay, seed generation, debug flag; decks: starter/legacy/truncation/
+  custom-ruleset). Whole-monorepo gates green: engine 196, ai 20, content
+  31, web 98 (85 existing + 13 new).
+- **Not done yet (stage 3b):** UI still renders from `lib/game-context.tsx`
+  (untouched); `lib/aiOpponent.ts`, old tests, and the 25-card padding /
+  `sessionStorage("draftedCards")` path are all still live and still what
+  actually plays today (see "Current State" below) — nothing wires
+  `localMatch.ts`/`decks.ts` into a component yet.
 
 ## Current State (what apps/web does today)
 
