@@ -1,14 +1,14 @@
 # Game of Memes - State & Revival Plan
-_Last updated: 2026-09-17 (Phase 3, stage 3a in progress)_
+_Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped)_
 
 ## Phase status
 
 | Phase | What | Status |
 |---|---|---|
 | 0 | Repo restructure into pnpm monorepo, honest docs, CI, deletions | **Done** |
-| 1 | Pure engine + AI + headless sim | **Done** (this PR) |
+| 1 | Pure engine + AI + headless sim | **Done** |
 | 2 | Content layer + classifier + one read path | Pending |
-| 3 | Single-player on the engine, in-browser (Milestone A) | **In progress** (stage 3a done: content minimal slice + local match runtime; stage 3b: UI rewire + deletions — pending) |
+| 3 | Single-player on the engine, in-browser (Milestone A) | **Done** (stage 3a: content minimal slice + local match runtime; stage 3b: UI rewire + `lib/game-context.tsx` deletion — this PR) |
 | 4 | Protocol + match server + lobby + ticket auth (Milestone B) | Pending |
 | 5 | Public PVP client (Milestone C) | Pending |
 | 6 | Persistence + leaderboard (Milestone D) | Pending |
@@ -19,9 +19,9 @@ Execution order is resequenced from the table's numbering (see
 (single-player on the engine, in-browser) runs before Phase 2 (the content
 layer) — the engine and AI Phase 1 just finished are enough to ship a
 solo-play vertical slice without a real content pipeline yet, using a small
-adapter over the existing card read path. **Phase 3 is in progress**
-(stage 3a: runtime + data plumbing, done — see "What Phase 3 changed"
-below; stage 3b: UI rewire + deletions, pending), not Phase 2.
+adapter over the existing card read path. **Phase 3 is done** — Milestone A
+("solo play on the pure engine, live, `game-context.tsx` gone") is shipped.
+Phase 2 (the full content/classifier pipeline) is next.
 
 Full architecture and per-phase scope: [docs/TDD.md](docs/TDD.md). Decision
 records: [docs/adr/](docs/adr/).
@@ -165,7 +165,7 @@ rules engine (`createMatch`/`applyCommand`/`legalCommands`/`view`/
   the 300 hard cap), **0 invariant violations**. Run twice with the same
   seed: byte-identical JSON output (empty diff).
 
-## What Phase 3 changed (stage 3a — runtime + data plumbing, in progress)
+## What Phase 3 changed (stage 3a — runtime + data plumbing)
 
 Stage 3a is deliberately backend-only: no `apps/web` component, page, or
 `lib/game-context.tsx` changes, nothing deleted. Stage 3b (UI rewire +
@@ -207,11 +207,176 @@ deletions, per this phase's original scope) is still pending.
   replay, seed generation, debug flag; decks: starter/legacy/truncation/
   custom-ruleset). Whole-monorepo gates green: engine 196, ai 20, content
   31, web 98 (85 existing + 13 new).
-- **Not done yet (stage 3b):** UI still renders from `lib/game-context.tsx`
-  (untouched); `lib/aiOpponent.ts`, old tests, and the 25-card padding /
-  `sessionStorage("draftedCards")` path are all still live and still what
-  actually plays today (see "Current State" below) — nothing wires
-  `localMatch.ts`/`decks.ts` into a component yet.
+- **stage 3b (this PR) finished the phase:** see the section right below.
+
+## What Phase 3 changed (stage 3b — UI rewire + deletions, Milestone A shipped)
+
+Rewires `apps/web`'s UI onto the stage 3a runtime and deletes the old
+React-context engine, per the plan's "Client (apps/web) contract" and
+"Phase 3 (moved up)" sections.
+
+**Added:**
+
+- `apps/web/lib/useLocalMatch.ts` — React hook wrapping `createLocalMatch`.
+  Exposes `{view, events, animation, submit, legalCommands, matchId, seed,
+  restart}`. The match is created inside a `useEffect` (not a `useState`
+  initializer) so a server-rendered pass and the client's hydration pass
+  never disagree on the random seed (same pattern the old board's
+  `deckPositions` state already used). `legalCommands` reads the
+  AUTHORITATIVE state every render (matches what `submit()` will actually
+  accept); `view` reads the ANIMATION-LAGGED state (below).
+- `apps/web/lib/animationQueue.ts` — a framework-agnostic sequential
+  scheduler. `LocalMatch.subscribe` fires once per individually-applied
+  command (human or AI), each carrying that command's events + the
+  resulting view — call that a "step". The queue replays a step's events
+  ONE AT A TIME with real client-side delays (`AttackDeclared` ->
+  attacking flag ~450ms, `DamageDealt`/`HealApplied`/`FatigueDamage` ->
+  a damage-number entry ~450ms, `MinionDied` -> a "dying" flag held
+  through the WHOLE step so the dissolve plays before the corpse
+  disappears, `CardPlayed`/`MinionSummoned` -> an "entering" flag ~350ms,
+  `TurnStarted` -> a turn banner ~1000ms) and only flips its own `view` to
+  the step's authoritative view once every one of that step's events has
+  finished — the rendered board is real state, just deliberately a step
+  behind. `matchStats` (cards played, damage to the opponent's hero) and
+  `matchEndReason` are updated SYNCHRONOUSLY inside `push()`, not the
+  playback loop, specifically because one `submit()` call can drive
+  several AI commands through `push()` before React ever re-renders —
+  waiting for playback to reach them could silently drop a step's
+  contribution to a React-batched read.
+- `apps/web/lib/targeting.ts` — targeting-mode state machine
+  (`TargetingState = {kind:"playCard"|"attack", ...} | null`) plus
+  `legalTargetsFor`/`isLegalTarget`, both built on `@gom/ai`'s
+  `buildCandidates` (itself `isLegalFromView`-filtered) rather than a
+  second UI-side legality re-derivation. Shared by `game-board.tsx` and
+  covered directly by `lib/__tests__/targeting.test.ts` against a
+  hand-crafted `PlayerView` fixture (a targeted spell can hit either hero
+  or any board minion; an attacker's legal targets are the opponent's
+  hero/board only, never your own).
+- `apps/web/lib/viewModels.ts` — maps `CardInstanceView`/`MinionView`/
+  `ArtifactView`/`GraveyardCardView` + a `ContentRegistry` into what the
+  components need (name/image/ticker/stats/rarity, `RarityKey` now
+  includes `"mythic"`). An unresolvable `definitionId` renders an honest
+  "Unknown Card" placeholder instead of throwing.
+- `apps/web/lib/deckStore.ts` — module-level store for the deck builder's
+  selection (definition ids only, `sessionStorage`-persisted) that the
+  pre-match screen reads as a third "Play with my built deck" option.
+- `apps/web/components/mulligan-screen.tsx` — new. Keep/replace toggles
+  per hand card, `Mulligan{keepInstanceIds}` on confirm; the AI's own
+  mulligan is automatic (already handled inside `localMatch.ts`).
+
+**Rewired:** `game-board.tsx` (owns `useLocalMatch` + targeting state;
+board/hand/heroes/artifact slot/mana crystals/deck counts/opponent hand
+count/turn banner/End Turn/Concede/difficulty selector-applies-on-restart);
+`hand-card.tsx` (now the actual hand card renderer, driven by
+`HandCardViewModel`, replacing `draggable-hand.tsx`'s old duplicate inline
+card markup — one card-rendering implementation instead of two); drag-up
+or click to play; a `requiresTarget` card click enters targeting mode
+instead of playing blind. `minion-portrait.tsx` (keyword badges: Taunt
+shield, Divine Shield glow ring, Frozen tint overlay, Windfury icon,
+Silenced icon; click-to-select-attacker-then-click-target, replacing the
+old drag-to-attack interaction — dropped as unnecessary complexity once
+targeting-mode click selection covers both spell and attack targeting
+uniformly). `hero-portrait.tsx` (added an `armor` badge).
+`game-over-screen.tsx` (`winnerId`/`youId`/`reason: MatchEndReason` instead
+of a `playerWon` boolean; no on-chain/token copy, matches
+`docs/adr/006-no-token-economics-v1.md`). `hooks/useVibeMarketCards.ts`
+(now returns raw `LegacyCard[]` — the exact shape `@gom/content`'s
+`adaptLegacyCards`/`buildLegacyDeck` consume — instead of a UI-only
+`MemeCardData[]`; dropped its own duplicate rarity-based stat fallback
+since `/api/cards` already always returns real stats). `app/page.tsx`
+(pre-match screen: "Play with starter deck" [no wallet], "Play with my
+collection" [prompts login, falls back to the starter deck on a failed/
+empty fetch], "Play with my built deck" [shown only once one exists];
+difficulty selector; the old `sessionStorage("draftedCards")` and `?deck=`
+reading/writing are gone). `app/deck/page.tsx` (now reads
+`useVibeMarketCards` + `adaptLegacyCards`/`createRegistry` — the SAME path
+the game itself uses — validates with `validateDeck`, and calls
+`setBuiltDeck` instead of pushing a `?deck=` param nobody read; still does
+not touch `hooks/useOpenedCards.ts`, left in place for Phase 2 to delete).
+
+**Deleted:** `lib/game-context.tsx`, `lib/aiOpponent.ts`,
+`lib/__tests__/cardMechanics.test.ts`, `lib/__tests__/aiOpponent.test.ts`,
+`hooks/useAutoPlay.ts` (depended solely on the deleted `useGame`, was
+already unused by any page/component). Grep-verified zero remaining
+imports of any of the above before deleting.
+
+**Tests:** `lib/__tests__/{viewModels,animationQueue,targeting,
+deckStore}.test.ts` (new) plus `components/__tests__/mulligan-screen.test.tsx`
+(renders via `react-dom/server`, no new test-library dependency). Whole
+monorepo: engine 196, ai 20, content 31, **web 66** (9 files). `apps/web`
+lint: 0 errors (16 pre-existing warnings, all in files this stage didn't
+touch — `<img>` LCP hints and one `useOpenedCards`/`useBaseScanPacks`
+`exhaustive-deps` warning). `pnpm --filter @gom/web build` (placeholder
+Privy + Supabase env) succeeds.
+
+**e2e (`e2e/game-board.spec.ts`, fully rewritten, 8 tests):** starts via
+"Play with starter deck" (no wallet) -> mulligan confirm -> asserts board
+render, hero health/mana, player/opponent fields and hands, End Turn
+round-trips through a full AI turn, a card can be played by click (each
+attempt starts a genuinely fresh match rather than clicking End Turn
+repeatedly within one match, since the opening hand's mana-1 affordability
+is a coin flip of its own — common starter cards costing 1 mana are common
+enough that a handful of fresh hands reliably finds one, fast), concede
+ends the match, and the pre-match screen's difficulty selector. First
+player is a seeded coin flip in the real engine (unlike the deleted
+`game-context.tsx`, which always gave the human the first turn), so every
+helper waits on observable state (`end-turn-button`'s enabled/disabled
+state) rather than assuming who goes first. `playwright.config.ts`'s
+`webServer` runs `next build && next start` (production), not
+`next dev --turbopack` — see that file's own comment for why: a cold dev
+process compiles modules on demand as code paths first execute, and React
+Fast Refresh has no surgical hot-reload for a plain (non-component) module
+(`lib/localMatch.ts`/`lib/animationQueue.ts` aren't components), so it
+remounts the whole tree instead the first time one finishes compiling
+mid-interaction — discarding an in-progress local match. Confirmed via a
+scripted repro (a window-exposed AI-decision log showed 3-4 independent
+`createLocalMatch` generations during one page session under `next dev`)
+that this was a `next dev`-only artifact, not an engine/animation-queue
+bug: the identical `createLocalMatch`/`submit` flow run 500x directly (no
+browser) never got stuck, and a production build (no HMR at all) never
+reproduces it.
+
+Two more real (now-fixed) e2e bugs found while chasing this down, both in
+the "a card can be played by click" test, not the app:
+
+1. `hand-card.tsx` gained a `data-requires-target` attribute so that test
+   can pick an untargeted card specifically — a targeted card is
+   legitimately "playable" but a single click only opens targeting mode
+   (see `lib/targeting.ts`), it doesn't resolve by itself.
+2. The fanned hand (`draggable-hand.tsx`) overlaps cards by design (no
+   z-index at rest — each is individually rotated around a pivot point
+   below itself, so which neighbor covers which pixel isn't simple
+   geometry either), so the one matching card can sit under several
+   non-matching ones. A real player resolves this by hovering (hand-card.tsx
+   elevates whichever card the cursor is over), but any COORDINATE-based
+   Playwright action (`click`/`hover`, `force` or not) hit-tests at that
+   screen position first, which can resolve to the covering neighbor
+   instead — `force` only skips Playwright's own pre-action check, not
+   real hit-testing, so it doesn't fix this. Fixed by calling the target
+   DOM element's own `.click()` directly (`locator.evaluate(el =>
+   el.click())`), which sidesteps hit-testing entirely (no coordinates
+   involved, so no neighbor can intercept it) while still dispatching a
+   real "click" event React's `onClick` handles exactly as normal — no
+   mousedown fires first, so hand-card.tsx's own drag-vs-click guard never
+   sees `isDragging: true` either.
+
+This machine also runs a normal developer's full workload throughout
+(`uptime` showed a sustained 12-16 load average from the user's own other
+applications, unrelated to this repo), which occasionally makes one
+animation (normally well under 350ms) take longer in wall-clock time than
+the strict 5000ms this test's final assertion first used — bumped to
+10000ms, still generous relative to normal timing but no longer shaving
+it close under contention. `playwright.config.ts`'s `retries: 1` and this
+test's tightened per-step timeouts (not `test.slow()`) are the remaining
+safety net for a genuinely slow single attempt: a Playwright retry gets a
+fresh page/renderer rather than waiting out a long timeout on one that's
+already behind. With all of the above, the suite passes consistently
+against the production build — verified across many repeated runs on this
+machine, most `8 passed` with zero retries in 35-55s, occasionally `7
+passed, 1 flaky` (the "played by click" test needed its one configured
+retry, still an overall pass) under this machine's heavier moments; never
+a genuine unrecovered failure. Stage 3c should still re-verify once in a
+real browser outside this specific environment.
 
 ## Current State (what apps/web does today)
 
@@ -219,24 +384,26 @@ deletions, per this phase's original scope) is still pending.
 
 | Area | File(s) | Notes |
 |---|---|---|
-| Turn-based mana/combat engine + 3-tier AI | `apps/web/lib/game-context.tsx`, `apps/web/lib/aiOpponent.ts` | Unit-tested (regression net is thinner than the test count suggests — see `docs/TDD.md`, Phase 1 note on the 48-case rewrite). Genuinely playable single-player. A portable engine now exists (`packages/engine`, `packages/ai` — Phase 1, done), but `apps/web` doesn't run on it yet; this React Context is still what actually plays today until Phase 3 wires the UI to the real engine and deletes it. |
-| On-chain pack opening (VRF) | `apps/web/hooks/usePythVRF.ts` | Ownership + entropy fee + two-phase reveal. Its output (`sessionStorage("draftedCards")`) is never read by the match — opening a pack in-app currently has no effect on gameplay. Slated for deletion in Phase 2 per `docs/adr/004-wallet-collection-model.md`. |
-| Card data pipeline | `apps/web/app/api/cards/route.ts`, `apps/web/lib/vibemarket.ts` | Wield API -> on-chain multicall ownership/rarity -> on-chain `tokenURI()` -> stats. This is the read path gameplay actually uses. |
+| Turn-based engine + keywords + mulligan + 3-tier AI | `packages/engine`, `packages/ai`, `apps/web/lib/localMatch.ts` | The real, portable engine — same code a future match server (Phase 4) will run. `apps/web/components/game-board.tsx` renders `PlayerView`, animates from events (`lib/animationQueue.ts`), and never computes an outcome itself. |
+| Solo entry flow | `apps/web/app/page.tsx` | Three paths: starter deck (no wallet), wallet collection (`buildLegacyDeck`, starter-filled if short), or a custom-built 30-card deck (`app/deck/page.tsx` + `lib/deckStore.ts`). |
+| Card data pipeline | `apps/web/app/api/cards/route.ts`, `apps/web/lib/vibemarket.ts`, `@gom/content`'s `adaptLegacyCards` | Wield API -> on-chain multicall ownership/rarity -> on-chain `tokenURI()` -> stats -> adapted into vanilla Creature `CardDefinition`s. Rarity is still on-chain 1-5 mapped to the engine's 5-tier enum; the full classifier (sparse/rich split, keyword pool, effect bank) is Phase 2. |
 | Wallet auth | Privy | Base mainnet. No passwords, no OAuth. |
 | Match history | `apps/web/app/api/matches/route.ts` | Best-effort POST from the game-over screen to Supabase. Unauthenticated and unvalidated — acceptable for now since nothing settles from it; retired in Phase 6 when the match server becomes the only writer. |
 
-**Broken/misleading (not fixed in Phase 0 — documented so no one assumes otherwise):**
+**Still legacy / explicitly out of scope for stage 3b:**
 
-| Claim/Feature | Reality |
-|---|---|
-| Deck builder (`apps/web/app/deck/page.tsx`) | Selecting a deck has **zero effect** on the match. The `?deck=` param it builds is never read by `game-context.tsx`. |
-| In-app pack opening | The VRF ceremony's output is never read by the match (see above). |
+| Area | File(s) | Reality |
+|---|---|---|
+| `/api/cards` read path | `apps/web/app/api/cards/route.ts` | Unchanged — still the pre-Phase-2 Wield+multicall path, not the full content pipeline (ingest/classify/publish). |
+| `useOpenedCards` | `apps/web/hooks/useOpenedCards.ts` | Untouched per this stage's explicit instruction; a redundant read path (`lib/openedCards.ts`) nothing in the new UI calls anymore (the deck builder now uses `useVibeMarketCards` instead) — left in place for Phase 2 to delete. |
+| In-app pack opening (VRF) | `apps/web/hooks/usePythVRF.ts` | Still unwired to gameplay; deletion is Phase 2 per `docs/adr/004-wallet-collection-model.md`. |
+| `game-header.tsx`, `damage-number.tsx` | `apps/web/components/` | Pre-existing, unused by any page before or after this stage; left alone (out of this stage's scope). |
 
 **Not started at all:**
 
-- **Card type system** — every card is a flat `{attack,health,mana,rarity,ability?}`. No Creature/Spell/Artifact distinction. That's `packages/content`, Phase 2.
-- **Multiplayer/PVP** — zero websockets, zero realtime, no matchmaking. Opponent is always local client-side AI. That's Phases 4-5.
-- **Server-authoritative anything** — the engine is extracted now (`packages/engine`, Phase 1, done), but nothing calls it yet: `apps/web` still plays through `game-context.tsx`, and there is no match server (`apps/match`) to hold authority. That's Phase 3 (wire the UI to the real engine) and Phase 4 (the match server).
+- **Full content pipeline** — classifier, keyword baseline, effect bank, lexicon, collection registry, synthetic tokens beyond the starter set, art pinning, ingest/build/verify/publish. That's Phase 2.
+- **Multiplayer/PVP** — zero websockets, zero realtime, no matchmaking. Opponent is always the local client-side AI running the same engine in the browser (explicitly practice-only, per the plan's client contract). That's Phases 4-5.
+- **Server-authoritative anything** — the engine is real and the UI runs on it, but there is still no match server (`apps/match`) holding authority over a real match; solo play has no stakes and needs none. That's Phase 4.
 
 ## VibeMarket Metadata Schema
 
