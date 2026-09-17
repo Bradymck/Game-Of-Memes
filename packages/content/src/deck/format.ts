@@ -33,11 +33,28 @@ export interface DeckFormat {
    * — this is the hook stage 2b/5 wires up, not exercised by any of the 7
    * real registry entries today. */
   policy: "unrestricted" | "standard";
+  /**
+   * Finding #5's contentVersion enforcement: whether a deck may contain a
+   * card whose design is `pending` (not yet present in the pinned content
+   * manifest a wallet's instances were resolved against — see
+   * `instances/resolveInstance.ts`'s `pending` field and `chain/
+   * resolveOwnedInstances.ts`). Defaults to REJECTING pending cards
+   * (`undefined`/omitted is treated as `false`) — an online/ranked match
+   * server pins one `contentVersion` for the whole match and every seat's
+   * deck must resolve against it identically, so a card only locally
+   * visible because a wallet's own most-recent mint hasn't been reviewed
+   * into a published snapshot yet cannot be allowed in. Solo practice has
+   * no such cross-client agreement to keep (`UNRESTRICTED_FORMAT` sets
+   * this `true`), so a player can practice with their newest pulls
+   * immediately instead of waiting for the next publish.
+   */
+  allowPending?: boolean;
 }
 
 export const UNRESTRICTED_FORMAT: DeckFormat = Object.freeze({
   name: "unrestricted",
   policy: "unrestricted",
+  allowPending: true,
 });
 
 const STARTER_ID_PATTERN = /^(common|rare|epic|legendary|mythic)-/;
@@ -59,18 +76,40 @@ export type FormatDeckError = DeckError;
 export type FormatValidationResult =
   { ok: true } | { ok: false; errors: FormatDeckError[] };
 
+export interface ValidateDeckAgainstFormatOptions {
+  /**
+   * Definition ids known to be `pending` (absent from the content
+   * manifest a wallet's instances were resolved against) — typically
+   * `instances.filter(i => i.pending).map(i => i.definitionId)` from a
+   * `resolveOwnedInstances` result. Checked against `format.allowPending`
+   * (finding #5); omitted entirely means "nothing is known to be
+   * pending" (never an error on its own — a caller with no pending
+   * information yet is not the same as a caller asserting every id is
+   * safe).
+   */
+  pendingDefinitionIds?: ReadonlySet<string>;
+}
+
 /**
  * `validateDeck` plus format-level checks. Structural violations
  * (`validateDeck`'s own errors) and format violations (`BANNED_CARD`,
- * `STARTER_RESTRICTED`) are collected together in one pass, same
- * "everything wrong with a deck in one pass" posture `validateDeck`
- * itself documents.
+ * `STARTER_RESTRICTED`, `PENDING_CARD`) are collected together in one
+ * pass, same "everything wrong with a deck in one pass" posture
+ * `validateDeck` itself documents.
+ *
+ * REWRITTEN (finding #11): a banned card and a starter-restricted card
+ * both used to report `TOO_MANY_COPIES` — the wrong code for either
+ * violation, and one that made it impossible for a caller to
+ * distinguish "too many copies of a legal card" from "this exact card
+ * isn't allowed here at all" without parsing the message string. Each
+ * violation now gets its own code.
  */
 export function validateDeckAgainstFormat(
   deck: string[],
   registry: ContentRegistry,
   format: DeckFormat = UNRESTRICTED_FORMAT,
   rules: Ruleset = DEFAULT_RULESET,
+  options: ValidateDeckAgainstFormatOptions = {},
 ): FormatValidationResult {
   const base = validateDeck(deck, registry, rules);
   const errors: DeckError[] = base.ok ? [] : [...base.errors];
@@ -81,7 +120,7 @@ export function validateDeckAgainstFormat(
     if (banned.has(definitionId) && !bannedSeen.has(definitionId)) {
       bannedSeen.add(definitionId);
       errors.push({
-        code: "TOO_MANY_COPIES",
+        code: "BANNED_CARD",
         message: `"${definitionId}" is banned in format "${format.name}".`,
       });
     }
@@ -96,8 +135,24 @@ export function validateDeckAgainstFormat(
       ) {
         starterSeen.add(definitionId);
         errors.push({
-          code: "TOO_MANY_COPIES",
+          code: "STARTER_RESTRICTED",
           message: `"${definitionId}" is a starter card, restricted in format "${format.name}".`,
+        });
+      }
+    }
+  }
+
+  if (!format.allowPending && options.pendingDefinitionIds) {
+    const pendingSeen = new Set<string>();
+    for (const definitionId of deck) {
+      if (
+        options.pendingDefinitionIds.has(definitionId) &&
+        !pendingSeen.has(definitionId)
+      ) {
+        pendingSeen.add(definitionId);
+        errors.push({
+          code: "PENDING_CARD",
+          message: `"${definitionId}" is pending (not yet in the published content manifest) and format "${format.name}" does not allow pending cards.`,
         });
       }
     }

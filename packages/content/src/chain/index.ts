@@ -1,4 +1,10 @@
-export { ipfsToHttp } from "./ipfs";
+export {
+  ipfsToHttp,
+  ipfsGatewayCandidates,
+  fetchIpfsJson,
+  IPFS_GATEWAYS,
+} from "./ipfs";
+export type { FetchIpfsJsonOptions } from "./ipfs";
 export type {
   WieldOwnedItem,
   WieldOwnerPage,

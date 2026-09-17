@@ -21,9 +21,29 @@ import { EMPTY_PUBLISHED_DESIGN_LOOKUP } from "../manifest";
  * until the next publish. No third-party image URL is ever rendered live
  * to an opponent."), the NFT's own raw tokenURI `image` field is
  * deliberately NEVER used as `instanceArt.image` here — only the
- * manifest's pinned image (once published) or the shared placeholder.
- * `pipeline/ingest.ts`/`build.ts` are the only places the raw image URL is
- * read at all, when deciding what to pin.
+ * manifest's recorded source image URL (once published) or the shared
+ * placeholder.
+ *
+ * HONESTY NOTE (finding #6): "the manifest's recorded source image URL"
+ * is NOT pinned art — `manifest.getSourceImageUrl` returns a verbatim
+ * third-party URL string (`ManifestDesignEntrySchema`'s own `pinned:
+ * false` says so explicitly), not a re-hosted asset this project
+ * controls. What this function's placeholder-vs-manifest-URL branch
+ * actually guarantees is narrower than "pinned": a design not yet in the
+ * published manifest (`pending: true`) NEVER gets a live third-party URL
+ * at all (placeholder only, since nothing reviewed it yet); a published
+ * design's `instanceArt.image` is the URL RECORDED at publish time (not
+ * whatever the live tokenURI happens to say right now, which could have
+ * drifted). The actual security property — no third-party host ever
+ * appears directly in a page an opponent's browser loads — is a stage 2b
+ * job: serve every `instanceArt.image` URL through a same-origin proxy
+ * restricted to exactly the URLs a published manifest recorded, never as
+ * a direct `<img src>` to the third-party host. True asset re-hosting
+ * (downloading and storing the bytes this project controls) is Phase 6,
+ * tracked in `STATE.md` — not implemented by this function or by
+ * anything else in this content version. `pipeline/ingest.ts`/`build.ts`
+ * are the only places the raw image URL is read at all, when deciding
+ * what to record.
  */
 
 export interface RawTokenMetadata {
@@ -89,9 +109,9 @@ export function resolveInstance(
 
   const manifest = input.manifest ?? EMPTY_PUBLISHED_DESIGN_LOOKUP;
   const published = manifest.has(definitionId);
-  const pinnedImage = manifest.getPinnedImage(definitionId);
+  const sourceImageUrl = manifest.getSourceImageUrl(definitionId);
   const image = published
-    ? (pinnedImage ?? PLACEHOLDER_CARD_IMAGE)
+    ? (sourceImageUrl ?? PLACEHOLDER_CARD_IMAGE)
     : PLACEHOLDER_CARD_IMAGE;
 
   const candidateInstance = {

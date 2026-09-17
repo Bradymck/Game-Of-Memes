@@ -1,7 +1,28 @@
 import { DEFAULT_RULESET } from "@gom/engine";
 import type { ContentRegistry, Ruleset } from "@gom/engine";
 
-export type DeckErrorCode = "WRONG_SIZE" | "UNKNOWN_CARD" | "TOO_MANY_COPIES";
+/**
+ * `BANNED_CARD`, `STARTER_RESTRICTED`, and `PENDING_CARD` are format-level
+ * codes (`deck/format.ts`'s `validateDeckAgainstFormat`) — finding #11:
+ * that function used to report a banned card or a starter-restricted card
+ * both as `TOO_MANY_COPIES`, which is simply the wrong code (neither
+ * violation has anything to do with copy counts) and made it impossible
+ * for a deck-builder UI to tell the three cases apart to show a different
+ * message/fix-it action. `PENDING_CARD` is finding #5's contentVersion
+ * enforcement: a deck id whose design isn't in the pinned manifest yet,
+ * rejected for a format that doesn't set `allowPending`. All three are
+ * declared here (not in `deck/format.ts`) so `DeckErrorCode` stays the
+ * single source of truth for every code either function can emit —
+ * `deck/format.ts`'s `FormatDeckError` is a type alias of `DeckError`,
+ * never a separate parallel enum.
+ */
+export type DeckErrorCode =
+  | "WRONG_SIZE"
+  | "UNKNOWN_CARD"
+  | "TOO_MANY_COPIES"
+  | "BANNED_CARD"
+  | "STARTER_RESTRICTED"
+  | "PENDING_CARD";
 
 export interface DeckError {
   code: DeckErrorCode;

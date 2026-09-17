@@ -331,6 +331,9 @@ importers:
       eslint:
         specifier: ^9
         version: 9.39.5(jiti@2.7.0)
+      fast-check:
+        specifier: 3.23.2
+        version: 3.23.2
       tsx:
         specifier: ^4.23.13
         version: 4.23.13
@@ -338,7 +341,7 @@ importers:
         specifier: ^8.70.0
         version: 8.70.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3)
       viem:
-        specifier: ^2.40.3
+        specifier: 2.56.6
         version: 2.56.6(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@6.0.6)(zod@3.25.76)
 
   packages/engine:

@@ -33,14 +33,15 @@ describe("resolveInstance", () => {
     expect(result.instance.instanceArt?.image).toBe("/placeholder.svg");
   });
 
-  it("resolves pinned art and pending:undefined when the design is published", () => {
+  it("resolves the manifest's recorded source image URL and pending:undefined when the design is published", () => {
     const manifest: ContentManifest = {
       contentVersion: "0.1.0",
       collections: {},
       designs: {
         "based-kids/common-generic": {
           collectionSlug: "based-kids",
-          pinnedImage: "https://pinned.example/art.png",
+          sourceImageUrl: "https://published.example/art.png",
+          pinned: false,
         },
       },
     };
@@ -58,7 +59,7 @@ describe("resolveInstance", () => {
     if (!result.ok) return;
     expect(result.instance.pending).toBeUndefined();
     expect(result.instance.instanceArt?.image).toBe(
-      "https://pinned.example/art.png",
+      "https://published.example/art.png",
     );
   });
 

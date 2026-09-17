@@ -8,6 +8,7 @@ export type {
   DeckFormat,
   FormatDeckError,
   FormatValidationResult,
+  ValidateDeckAgainstFormatOptions,
 } from "./format";
 
 export {

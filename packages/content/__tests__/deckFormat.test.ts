@@ -58,23 +58,93 @@ describe("validateDeckAgainstFormat", () => {
     ).toEqual({ ok: true });
   });
 
-  it("rejects a deck containing a banned card", () => {
+  it("rejects a deck containing a banned card with a dedicated BANNED_CARD code (finding #11)", () => {
     const deck = legalFiller(30);
     const format = { ...UNRESTRICTED_FORMAT, bannedDefinitionIds: [deck[0]!] };
     const result = validateDeckAgainstFormat(deck, registry, format);
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.errors.some((e) => e.message.includes("is banned"))).toBe(
-        true,
+      expect(result.errors.some((e) => e.code === "BANNED_CARD")).toBe(true);
+      // REWRITTEN (finding #11): this used to be reported as
+      // `TOO_MANY_COPIES` — the wrong code for a ban, which has nothing
+      // to do with copy counts.
+      expect(result.errors.some((e) => e.code === "TOO_MANY_COPIES")).toBe(
+        false,
       );
     }
   });
 
-  it('a "standard" policy format rejects starter cards', () => {
+  it('a "standard" policy format rejects starter cards with a dedicated STARTER_RESTRICTED code (finding #11)', () => {
     const deck = legalFiller(30);
     const format = { name: "standard", policy: "standard" as const };
     const result = validateDeckAgainstFormat(deck, registry, format);
     expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.some((e) => e.code === "STARTER_RESTRICTED")).toBe(
+        true,
+      );
+      expect(result.errors.some((e) => e.code === "TOO_MANY_COPIES")).toBe(
+        false,
+      );
+    }
+  });
+
+  describe("pending-card enforcement (finding #5)", () => {
+    it("UNRESTRICTED_FORMAT (solo practice) allows a pending card", () => {
+      const deck = legalFiller(30);
+      const result = validateDeckAgainstFormat(
+        deck,
+        registry,
+        UNRESTRICTED_FORMAT,
+        undefined,
+        { pendingDefinitionIds: new Set([deck[0]!]) },
+      );
+      expect(result.ok).toBe(true);
+    });
+
+    it("a format without allowPending rejects a pending card with PENDING_CARD", () => {
+      const deck = legalFiller(30);
+      const onlineFormat = {
+        name: "online",
+        policy: "unrestricted" as const,
+        // allowPending omitted -> defaults to rejecting pending cards.
+      };
+      const result = validateDeckAgainstFormat(
+        deck,
+        registry,
+        onlineFormat,
+        undefined,
+        { pendingDefinitionIds: new Set([deck[0]!]) },
+      );
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.errors.some((e) => e.code === "PENDING_CARD")).toBe(true);
+      }
+    });
+
+    it("a format with allowPending: true accepts a pending card", () => {
+      const deck = legalFiller(30);
+      const format = {
+        name: "beta-online",
+        policy: "unrestricted" as const,
+        allowPending: true,
+      };
+      const result = validateDeckAgainstFormat(
+        deck,
+        registry,
+        format,
+        undefined,
+        { pendingDefinitionIds: new Set([deck[0]!]) },
+      );
+      expect(result.ok).toBe(true);
+    });
+
+    it("omitting pendingDefinitionIds entirely never rejects anything as pending", () => {
+      const deck = legalFiller(30);
+      const onlineFormat = { name: "online", policy: "unrestricted" as const };
+      const result = validateDeckAgainstFormat(deck, registry, onlineFormat);
+      expect(result.ok).toBe(true);
+    });
   });
 });
 

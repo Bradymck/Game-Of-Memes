@@ -63,6 +63,83 @@ describe("resolveOwnedInstances", () => {
     expect(result.dropped).toEqual([]);
   });
 
+  it("finding #9: a wieldFetch that never stops paginating is capped at 50 pages and reports truncation, instead of hanging forever", async () => {
+    let calls = 0;
+    const wieldFetch: WieldOwnerFetch = vi.fn().mockImplementation(async () => {
+      calls++;
+      return {
+        items: [
+          {
+            contractAddress: BASED_KIDS.contractAddress,
+            tokenId: String(calls),
+          },
+        ],
+        // A pathological upstream: always another page, never `undefined`.
+        nextCursor: `page-${calls + 1}`,
+      };
+    });
+    const chain: ChainReader = {
+      getOwners: vi.fn().mockResolvedValue([]),
+      getRarities: vi.fn().mockResolvedValue([]),
+      getTokenURIs: vi.fn().mockResolvedValue([]),
+    };
+    const metadataFetch: MetadataFetch = vi.fn();
+
+    const result = await resolveOwnedInstances({
+      owner: OWNER,
+      wieldFetch,
+      chain,
+      metadataFetch,
+      registry: COLLECTION_REGISTRY,
+      contentVersion: "0.1.0",
+    });
+
+    expect(wieldFetch).toHaveBeenCalledTimes(50);
+    expect(
+      result.dropped.some(
+        (d) =>
+          d.contractAddress === "*" && /truncated after 50 page/.test(d.reason),
+      ),
+    ).toBe(true);
+  });
+
+  it("finding #9: a repeating (cyclic) cursor is treated as truncation rather than looping forever", async () => {
+    const wieldFetch: WieldOwnerFetch = vi
+      .fn()
+      .mockResolvedValueOnce({
+        items: [{ contractAddress: BASED_KIDS.contractAddress, tokenId: "1" }],
+        nextCursor: "page2",
+      })
+      .mockResolvedValueOnce({
+        items: [{ contractAddress: BASED_KIDS.contractAddress, tokenId: "2" }],
+        // Cycles back to a cursor already seen.
+        nextCursor: "page2",
+      });
+    const chain: ChainReader = {
+      getOwners: vi.fn().mockResolvedValue([]),
+      getRarities: vi.fn().mockResolvedValue([]),
+      getTokenURIs: vi.fn().mockResolvedValue([]),
+    };
+    const metadataFetch: MetadataFetch = vi.fn();
+
+    const result = await resolveOwnedInstances({
+      owner: OWNER,
+      wieldFetch,
+      chain,
+      metadataFetch,
+      registry: COLLECTION_REGISTRY,
+      contentVersion: "0.1.0",
+    });
+
+    expect(wieldFetch).toHaveBeenCalledTimes(2);
+    expect(
+      result.dropped.some(
+        (d) =>
+          d.contractAddress === "*" && /truncated after 2 page/.test(d.reason),
+      ),
+    ).toBe(true);
+  });
+
   it("skips unopened tokens (on-chain rarity 0)", async () => {
     const wieldFetch: WieldOwnerFetch = vi.fn().mockResolvedValue({
       items: [
@@ -98,11 +175,9 @@ describe("resolveOwnedInstances", () => {
   });
 
   it("drops a token whose on-chain owner doesn't match the queried wallet", async () => {
-    const wieldFetch: WieldOwnerFetch = vi
-      .fn()
-      .mockResolvedValue({
-        items: [{ contractAddress: BASED_KIDS.contractAddress, tokenId: "1" }],
-      });
+    const wieldFetch: WieldOwnerFetch = vi.fn().mockResolvedValue({
+      items: [{ contractAddress: BASED_KIDS.contractAddress, tokenId: "1" }],
+    });
     const chain: ChainReader = {
       getOwners: vi.fn().mockResolvedValue(["0xSomeoneElse"]),
       getRarities: vi.fn().mockResolvedValue([1]),
@@ -126,16 +201,14 @@ describe("resolveOwnedInstances", () => {
   });
 
   it("drops tokens from an unregistered/blocked contract", async () => {
-    const wieldFetch: WieldOwnerFetch = vi
-      .fn()
-      .mockResolvedValue({
-        items: [
-          {
-            contractAddress: "0xUnregisteredContract00000000000000000",
-            tokenId: "1",
-          },
-        ],
-      });
+    const wieldFetch: WieldOwnerFetch = vi.fn().mockResolvedValue({
+      items: [
+        {
+          contractAddress: "0xUnregisteredContract00000000000000000",
+          tokenId: "1",
+        },
+      ],
+    });
     const chain: ChainReader = {
       getOwners: vi.fn(),
       getRarities: vi.fn(),
@@ -160,11 +233,9 @@ describe("resolveOwnedInstances", () => {
   });
 
   it("applies ipfs:// -> gateway HTTP mapping before calling metadataFetch", async () => {
-    const wieldFetch: WieldOwnerFetch = vi
-      .fn()
-      .mockResolvedValue({
-        items: [{ contractAddress: BASED_KIDS.contractAddress, tokenId: "1" }],
-      });
+    const wieldFetch: WieldOwnerFetch = vi.fn().mockResolvedValue({
+      items: [{ contractAddress: BASED_KIDS.contractAddress, tokenId: "1" }],
+    });
     const chain: ChainReader = {
       getOwners: vi.fn().mockResolvedValue([OWNER]),
       getRarities: vi.fn().mockResolvedValue([1]),
@@ -184,16 +255,14 @@ describe("resolveOwnedInstances", () => {
     });
 
     expect(metadataFetch).toHaveBeenCalledWith(
-      "https://nftstorage.link/ipfs/bafy123/1.json",
+      "https://ipfs.io/ipfs/bafy123/1.json",
     );
   });
 
   it("drops (does not throw on) a metadataFetch rejection — a timeout in the caller's real fetch surfaces exactly this way", async () => {
-    const wieldFetch: WieldOwnerFetch = vi
-      .fn()
-      .mockResolvedValue({
-        items: [{ contractAddress: BASED_KIDS.contractAddress, tokenId: "1" }],
-      });
+    const wieldFetch: WieldOwnerFetch = vi.fn().mockResolvedValue({
+      items: [{ contractAddress: BASED_KIDS.contractAddress, tokenId: "1" }],
+    });
     const chain: ChainReader = {
       getOwners: vi.fn().mockResolvedValue([OWNER]),
       getRarities: vi.fn().mockResolvedValue([1]),

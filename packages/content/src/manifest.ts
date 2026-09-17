@@ -4,24 +4,45 @@ import { z } from "zod";
  * The published content snapshot's manifest shape (`generated/manifest.json`,
  * written by `pipeline/build.ts`). One manifest describes ONE immutable
  * `contentVersion` — per the plan's "content pipeline" and "art pinning"
- * rules: a design's pinned art and a wallet's `pending` status are both
+ * rules: a design's art source and a wallet's `pending` status are both
  * read relative to whichever manifest is currently published, never
  * relative to the live/raw ingest data.
  *
  * `designs` is keyed by `definitionId` (the classifier's design key,
  * `"<collectionSlug>/<designSlug>"`) — the ONE place `instances/
  * resolveInstance.ts` looks up "is this design published, and if so what
- * art is pinned for it".
+ * image source does it have".
  */
 export const ManifestDesignEntrySchema = z.object({
   collectionSlug: z.string().min(1),
-  /** The art pinned for this design at publish time — per the plan's
-   * "Art" rule, the only image the client is ever allowed to render for
-   * an opponent's card. Today this is the source `tokenURI` image URL
-   * recorded verbatim (documented as a placeholder step until a real
-   * asset-pinning/proxy pipeline exists — see `pipeline/build.ts`'s own
-   * comment), not yet re-hosted. */
-  pinnedImage: z.string().min(1),
+  /**
+   * The design's own `imageUrl` from Wield's all-metadata response,
+   * recorded verbatim.
+   *
+   * REWRITTEN (finding #6): this field used to be called `pinnedImage`
+   * and its own doc comment claimed the plan's "Art" rule ("the game
+   * renders only images pinned into a published content snapshot") was
+   * already satisfied — false. Recording a URL string is not pinning:
+   * nothing here re-hosts the bytes, and the field's own name implied a
+   * durability guarantee (the image survives the THIRD PARTY going down,
+   * changing the file, or rate-limiting the game's traffic) this package
+   * does not provide. Renamed to `sourceImageUrl` plus an explicit
+   * `pinned: false` so no caller can read this field and reasonably
+   * conclude the art is actually pinned. The real plan, honestly stated:
+   * stage 2b serves every card image through a same-origin proxy
+   * restricted to exactly the URLs recorded here (so a third-party host
+   * is never embedded directly in a page an opponent's browser loads,
+   * which is the actual security property the plan's "Art" rule cares
+   * about — no live third-party URL reaches an opponent's client); true
+   * asset re-hosting/pinning (downloading the bytes into this project's
+   * own storage) is Phase 6's job, tracked in `STATE.md`, not done here.
+   * `pinned` stays a literal `false` on every entry until that phase
+   * lands — a per-entry boolean rather than a single manifest-wide flag
+   * so a future partial-repin rollout has somewhere to record progress
+   * without a schema change.
+   */
+  sourceImageUrl: z.string().min(1),
+  pinned: z.boolean(),
 });
 
 export const CollectionManifestEntrySchema = z.object({
@@ -68,7 +89,12 @@ export function parseContentManifest(data: unknown): ContentManifest {
  */
 export interface PublishedDesignLookup {
   has(definitionId: string): boolean;
-  getPinnedImage(definitionId: string): string | undefined;
+  /** The design's recorded source image URL — NOT a guarantee the bytes
+   * are pinned anywhere this package controls; see
+   * `ManifestDesignEntrySchema`'s own doc comment. A caller that renders
+   * this to a client must go through a same-origin proxy restricted to
+   * exactly the URLs this lookup returns, never embed it directly. */
+  getSourceImageUrl(definitionId: string): string | undefined;
 }
 
 export function manifestToPublishedDesignLookup(
@@ -76,8 +102,8 @@ export function manifestToPublishedDesignLookup(
 ): PublishedDesignLookup {
   return {
     has: (definitionId) => definitionId in manifest.designs,
-    getPinnedImage: (definitionId) =>
-      manifest.designs[definitionId]?.pinnedImage,
+    getSourceImageUrl: (definitionId) =>
+      manifest.designs[definitionId]?.sourceImageUrl,
   };
 }
 
@@ -87,5 +113,5 @@ export function manifestToPublishedDesignLookup(
  * thrown error. */
 export const EMPTY_PUBLISHED_DESIGN_LOOKUP: PublishedDesignLookup = {
   has: () => false,
-  getPinnedImage: () => undefined,
+  getSourceImageUrl: () => undefined,
 };
