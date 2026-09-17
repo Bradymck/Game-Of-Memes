@@ -116,25 +116,52 @@ rules engine (`createMatch`/`applyCommand`/`legalCommands`/`view`/
   easy|normal|hard --b easy|normal|hard` (root `pnpm sim` forwards to it),
   prints one `SimStats` JSON line (pnpm's own `> script name` banner lines
   print before it unless you pass `--silent`/`-s`).
-- Test counts: **180 engine tests** (177 stage 1-3 + 3 new: fixed-seed
-  determinism against a committed golden hash, same-batch run-twice
-  equality, and a 20-match termination smoke test across all three
-  difficulty pairings), **17 AI tests** (`packages/ai/__tests__/
-  policy.test.ts` — ports the intent of the reference suite's 17 cases,
-  swapping its unported `getSimpleAIActions` case for two invariants stage
-  4 requires instead: `buildCandidates` never yields anything
-  `isLegalFromView` rejects, and no policy ever answers outside its own
-  candidate list).
-- 1000-match verification (`pnpm --filter @gom/ai sim -- --matches 1000
-  --seed 42 --a hard --b normal`, `DEFAULT_RULESET`,
+- A second adversarial review found 5 more residual findings, all fixed in
+  this PR, each with a regression test: (A) `sim/invariants.ts`'s
+  hidden-definitionId leak check was a tautology — it built its "already
+  public" exclusion set from the AFTER state's own opponent board/
+  graveyard/artifact, the exact same zones the check compares against, so
+  a leaked definitionId always excluded itself before the comparison ever
+  ran; fixed to build that set from the BEFORE state's public zones
+  instead. (B) `rules/mulligan.ts` called `fisherYates` twice
+  unconditionally, so even a keep-everything mulligan (nothing to redraw,
+  nothing to shuffle back in) silently advanced `rngCursor` — now skipped
+  entirely when there's nothing to redraw. This RNG-cursor shift, not any
+  rules change, is why the 5 golden replay fixtures and the AI sim's
+  committed determinism hash (`packages/ai/__tests__/sim.test.ts`'s
+  `EXPECTED_STATS_HASH`) both had to be regenerated via
+  `pnpm --filter @gom/engine golden:make` and a one-off `runMatches` call
+  — every downstream shuffle/draw in every fixture shifted by however many
+  keep-all mulligans happened before it. (C) `rules/predicates.ts`'s
+  `checkAttack` never re-checked `isEffectivelyDead` on a minion target,
+  unlike `getLegalAttackTargets` — the one-step window between an aura
+  source leaving and the next sweep physically removing the corpse let a
+  directly-issued `Attack` target a minion no client would ever have
+  offered; now rejected with `INVALID_TARGET`. (D) `engine.ts`'s PlayCard
+  case ran its post-play sweep/deathrattle/hero-death sequence
+  unconditionally; now guarded by the same `phase !== "gameOver"` check
+  Attack/EndTurn already use, so nothing runs after a battlecry has
+  already ended the match. (E) Added PlayCard sweep regression coverage
+  for a Creature battlecry and a Spell battlecry that each kill an aura
+  source, alongside the existing Artifact case.
+- Test counts (after the fixes above): **196 engine tests** (up from 180:
+  +1 keep-all-mulligan RNG-cursor test, +1 checkAttack/
+  getLegalAttackTargets agreement test, +2 hidden-definitionId leak
+  tests, +3 PlayCard-sweep/gameOver-guard tests for Creature/Spell/
+  battlecry-ends-match), **20 AI tests** (unchanged — the mulligan RNG
+  fix required regenerating `EXPECTED_STATS_HASH`, not adding cases).
+  Both `packages/engine` and `packages/ai` are lint-gated (`pnpm -r lint`
+  runs `eslint .` in each with zero warnings; `packages/content` and
+  `packages/protocol` have no lint config yet since they have no real
+  code).
+- 1000-match verification (`pnpm --silent --filter @gom/ai sim --
+  --matches 1000 --seed 42 --a hard --b normal`, `DEFAULT_RULESET`,
   `packages/ai/sim/fixtures/vanillaSet.ts` content — re-run after the
-  post-review rules fixes, numbers below supersede the original Phase 1
-  run): 464 wins for hard, 536 for normal, 0 draws, avg 22.56 turns/match,
-  avg 72.126 commands/match, 175 max commands in any one match (well under
+  fixes above, numbers below supersede every earlier Phase 1 run): 475
+  wins for hard, 525 for normal, 0 draws, avg 21.838 turns/match, avg
+  69.752 commands/match, 167 max commands in any one match (well under
   the 300 hard cap), **0 invariant violations**. Run twice with the same
-  seed: byte-identical JSON output (empty diff) — see this PR's description
-  for the
-  exact commands.
+  seed: byte-identical JSON output (empty diff).
 
 ## Current State (what apps/web does today)
 
