@@ -17,10 +17,13 @@ and `docs/TDD.md` for the target architecture.
 ## What's here today
 
 - **NFT-backed cards** — your VibeMarket NFT packs (Base mainnet) load as
-  playable cards via an on-chain-verified read path (`/api/cards`); a wallet
+  playable cards through the real content pipeline's one read path
+  (`/api/collection`: Wield ownership + on-chain rarity/tokenURI
+  verification, classified against the published card catalog); a wallet
   with fewer than 30 legal cards is topped up from a free starter set so
   everyone can build a legal deck. No wallet at all still works — a
-  "play with starter deck" option needs no collection.
+  "play with starter deck" option needs no collection, and the deck
+  builder (`/deck`) renders its starter group without one too.
 - **Single-player only** — the opponent is a local AI (easy/normal/hard)
   running the same engine in the browser. No multiplayer, no matchmaking,
   no realtime sync.
@@ -38,8 +41,10 @@ and `docs/TDD.md` for the target architecture.
 ## What's explicitly not here
 
 No PUBLIC PVP (online PVP exists behind a dev flag only — see "Local PVP
-(dev)" below; no Cloudflare deployment, no real collections/deck-building in
-it yet), no on-chain settlement or token rewards (the previous SoulTokenV2
+(dev)" below; no Cloudflare deployment yet, though a connected wallet's own
+collection can now be offered for the online seat too, not just the
+starter set), no on-chain settlement or token rewards (the previous
+SoulTokenV2
 integration was deleted — see `docs/adr/006-no-token-economics-v1.md`), no
 in-app pack opening (open packs on Vibe Market's own site — see
 `docs/adr/004-wallet-collection-model.md`), no chat, no 3D card rendering
@@ -104,9 +109,9 @@ Everything else gates one specific runtime feature, not the app as a whole:
 |---|---|---|
 | `NEXT_PUBLIC_PRIVY_APP_ID` | Wallet auth (Privy) — the whole app | Required to build or run at all; must be exactly 25 chars |
 | `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` | `/api/matches` (match history read/write) | Match history silently unavailable; solo play unaffected |
-| `WIELD_API_KEY` | `/api/cards` (reading a wallet's NFT collection) | "Play with my collection" fails; starter deck still works |
+| `WIELD_API_KEY` | `/api/collection` (reading a wallet's NFT collection) | 500; "Play with my collection" fails, starter deck still works |
+| `ALCHEMY_API_KEY` (server-only) | `/api/collection`'s on-chain `ownerOf`/`getTokenRarity`/`tokenURI` multicalls | Falls back to Base's public RPC (`mainnet.base.org`) — slower, still works |
 | `PRIVY_SECRET_KEY` | Server-side Privy verification | Only needed once a server route verifies a Privy session token |
-| `NEXT_PUBLIC_ALCHEMY_API_KEY` | Any Alchemy-backed RPC read | Falls back to whatever public RPC the code path uses instead |
 
 The starter-deck solo match — the one thing this repo's CI and the local
 e2e suite's solo tests exercise — needs only `NEXT_PUBLIC_PRIVY_APP_ID`.
@@ -120,9 +125,11 @@ Cloudflare Worker, behind a dev flag — this is Phase 4's Milestone B,
 proven end-to-end by `apps/web/e2e/online-match.spec.ts` (two real
 Playwright browser contexts, two dev guest identities, a full match to a
 result, and a page-reload reconnect). Not deployed anywhere; not linked
-from the production build unless you set the flag yourself. Real
-collections/deck-building are Phase 5 — both seats currently play a random
-sample of the free starter set.
+from the production build unless you set the flag yourself. Each seat now
+offers its own saved built deck or a fresh sample of the connected
+wallet's real collection (falling back to the starter set for a wallet
+with none, or none connected) — Phase 5 is the public rollout of this
+same path, plus mulligan UX/timer polish and removing the dev flag.
 
 ### Run it by hand (two browser tabs)
 

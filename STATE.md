@@ -1,5 +1,5 @@
 # Game of Memes - State & Revival Plan
-_Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial review findings fixed, then a second pass' 5 residuals fixed. Phase 4 stage 4a done — protocol + match server, local-only. Phase 4 stage 4b1 done — apps/web identity route, GameClient, useOnlineMatch; no UI yet. Phase 4 stage 4b2 done — dev-flagged online lobby + match screen; Milestone B reached LOCALLY, proven by a two-browser-context Playwright e2e including a mid-match reconnect. Phase 4 stage 4c done — the whole dev-flagged PVP flow verified live in a real browser pair (one real Chrome tab + one isolated headless Playwright context), 2 client bugs found and fixed, 1 reported. Phase 4 stage 4d done — an independent adversarial review of the `phase4b/pvp-client` branch, 14 findings fixed, including the stats-undercount-after-reconnect defect stage 4c reported but left open. Phase 2 stage 2a done, then independently reviewed and CORRECTED — the full content package on branch `phase2/content`: classifier, collection registry (7 collections), generic effect bank, curated lexicon, deck rules, ownership resolution, and the ingest/build/verify/diff/publish pipeline; content version 0.2.0 built from the REAL, COMPLETE Wield all-metadata catalog for all 7 collections (123 definitions total — see "What Phase 2 changed" for the corrected coverage table and the 15 review findings fixed). apps/web is UNTOUCHED — stage 2b wires `/api/collection` + the deck builder. Phase 2 stage 2a THIRD pass (branch `phase2/content`) — a second independent review found 4 more findings (NEW-1 BLOCKER, NEW-2 HIGH, NEW-3 MEDIUM, NEW-4 LOW), all fixed, landing as content version 0.3.0; see "What Phase 2 changed (stage 2a — third pass..." below for the join-index design, the live-data finding that overrode part of the original fix recipe, and the permanent round-trip gate.)_
+_Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial review findings fixed, then a second pass' 5 residuals fixed. Phase 4 stage 4a done — protocol + match server, local-only. Phase 4 stage 4b1 done — apps/web identity route, GameClient, useOnlineMatch; no UI yet. Phase 4 stage 4b2 done — dev-flagged online lobby + match screen; Milestone B reached LOCALLY, proven by a two-browser-context Playwright e2e including a mid-match reconnect. Phase 4 stage 4c done — the whole dev-flagged PVP flow verified live in a real browser pair (one real Chrome tab + one isolated headless Playwright context), 2 client bugs found and fixed, 1 reported. Phase 4 stage 4d done — an independent adversarial review of the `phase4b/pvp-client` branch, 14 findings fixed, including the stats-undercount-after-reconnect defect stage 4c reported but left open. Phase 2 stage 2a done, then independently reviewed and CORRECTED — the full content package on branch `phase2/content`: classifier, collection registry (7 collections), generic effect bank, curated lexicon, deck rules, ownership resolution, and the ingest/build/verify/diff/publish pipeline; content version 0.2.0 built from the REAL, COMPLETE Wield all-metadata catalog for all 7 collections (123 definitions total — see "What Phase 2 changed" for the corrected coverage table and the 15 review findings fixed). Phase 2 stage 2a THIRD pass (branch `phase2/content`) — a second independent review found 4 more findings (NEW-1 BLOCKER, NEW-2 HIGH, NEW-3 MEDIUM, NEW-4 LOW), all fixed, landing as content version 0.3.0; see "What Phase 2 changed (stage 2a — third pass..." below for the join-index design, the live-data finding that overrode part of the original fix recipe, and the permanent round-trip gate. Phase 2 stage 2b done — `packages/content`'s `loadPublishedContent()` is now the one content loader both `apps/web` and `apps/match` use; `apps/web`'s `/api/collection` (real Wield+viem wallet read path) and `/api/card-image` (allowlisted art proxy) replace every legacy card/pack-opening read path (all deleted); a real cross-registry bug the AI-deck-sampling change introduced was caught by the required full Playwright gate and fixed — see "What Phase 2 changed (stage 2b..." below, including what the owner still needs to verify against a real wallet.)_
 
 ## Phase status
 
@@ -7,7 +7,7 @@ _Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial rev
 |---|---|---|
 | 0 | Repo restructure into pnpm monorepo, honest docs, CI, deletions | **Done** |
 | 1 | Pure engine + AI + headless sim | **Done** |
-| 2 | Content layer + classifier + one read path | Stage 2a **Done**, then independently reviewed and CORRECTED (full `packages/content`, branch `phase2/content`, content version 0.2.0, 15 findings fixed); stage 2b (`apps/web` `/api/collection` + deck builder cutover) Pending |
+| 2 | Content layer + classifier + one read path | **Done** (stage 2a: full `packages/content`, independently reviewed and corrected twice, content version 0.3.0; stage 2b: `apps/web`'s `/api/collection` + `/api/card-image` cutover, `apps/match`'s STARTER_SET-only registry replaced, every legacy card/pack-opening read path deleted — see "What Phase 2 changed (stage 2b..." below. Real-wallet verification still owed, see that section's "What the owner must verify") |
 | 3 | Single-player on the engine, in-browser (Milestone A) | **Done** (stage 3a: content minimal slice + local match runtime; stage 3b: UI rewire + `lib/game-context.tsx` deletion; stage 3c: verified in a real browser; stage 3d: 15 adversarial review findings fixed; stage 3e: 5 residual findings from a second pass fixed, see below) |
 | 4 | Protocol + match server + lobby + ticket auth (Milestone B) | **Done, locally, verified in a real browser** (stage 4a: `packages/protocol` + `apps/match` Durable Objects, fully tested, local-only; stage 4b1: `apps/web`'s identity route, `GameClient`, `useOnlineMatch`; stage 4b2: dev-flagged lobby UI + online match screen, proven end-to-end by a two-browser-context Playwright suite; stage 4c: the same flow driven by hand in a real Chrome tab + an isolated headless Playwright context, 2 client bugs found and fixed; stage 4d: an independent adversarial review of the pvp-client branch, 14 findings fixed — see "What Phase 4 changed (stage 4d..." below. Still no Cloudflare deployment/account) |
 | 5 | Public PVP client (Milestone C) | Pending |
@@ -2403,3 +2403,202 @@ typecheck && lint && test` — 0 errors, 0 warnings, 197/197 passed (up from
 185). `pnpm -r typecheck` — 6 packages, clean. `pnpm -r test` — 798
 passed, 0 failed (engine 213, protocol 125, content 197, ai 20, apps/match
 68, apps/web 175).
+
+## What Phase 2 changed (stage 2b — apps/web cutover, legacy deletions; Phase 2 closed out)
+
+**One content loader, shared by both runtimes.** `packages/content`
+exports `loadPublishedContent()`: static ESM imports of the committed
+`generated/*.json` (all 7 collections) plus `STARTER_SET`, re-validated
+through `parseCardDefinition` at load time, memoized. Static imports only
+(no `fs`, no network) so the exact same function bundles cleanly for both
+Node (`apps/web`) and the Cloudflare Workers runtime (`apps/match`, via
+wrangler/esbuild's JSON loader) — the same pattern `registry/index.ts`
+already used for the collection registry's own JSON. `apps/match/src/
+content/registry.ts`'s `getContentSource` now calls it instead of
+hardcoding `STARTER_SET` with a `"starter-0.0.0"` placeholder; `MatchMeta.
+contentVersion` records the real semver with no `MatchRoom.ts` change
+needed (it already threaded `source.contentVersion` through). `Lobby.ts`'s
+join/ready deck checks moved from `validateDeck` to
+`validateDeckAgainstFormat` with a new `ONLINE_FORMAT` (`allowPending:
+false`, mirroring `UNRESTRICTED_FORMAT`'s solo-practice `true`).
+
+**`GET /api/collection?owner=0x...`** is now the one real-wallet read
+path. Validates the address (`0x` + 40 hex chars), calls `packages/
+content`'s `resolveOwnedInstances` with a real Wield owner-listing fetch
+(`WIELD_API_KEY`, cursor-paginated, `apps/web/lib/server/wieldClient.ts`)
+and a real viem `multicall` chain reader (`lib/server/chainReader.ts`,
+server-only `ALCHEMY_API_KEY` with a public Base RPC fallback — a
+DIFFERENT variable from the pre-existing, client-visible `NEXT_PUBLIC_
+ALCHEMY_API_KEY`, which only the now-deleted indexer modules ever read).
+Returns `{owner, contentVersion, instances, definitions (every
+referenced definition plus the starter set), dropped[], pending, cached}`.
+In-memory per-owner 60s cache; per-IP rate limiting reuses `lib/identity/
+rateLimit.ts`'s existing bucket (`clientIp` exported from
+`handleIdentityRequest.ts` for both routes to share). Route logic lives in
+`handler.ts` with injectable `wieldFetch`/`chain`/`metadataFetch` — unit
+tested entirely with fakes, zero real network/chain calls in tests, per
+the HARD RULE. An upstream failure returns a `COLLECTION_FETCH_FAILED`
+code, never the raw error text (which can embed request URLs or a
+rejected key).
+
+`chainReader.ts` builds a FRESH viem client per call rather than
+memoizing one in a module-level, explicitly-typed variable — this
+workspace's pnpm store resolves two physically distinct `viem@2.56.6`
+installs (differing only in which `zod` peer they were built against:
+`3.22.4` vs `3.25.76`), which makes `tsc` reject a memoized, named
+`PublicClient`/`ReturnType<typeof createPublicClient>` binding as "two
+different types with this name exist, but they are unrelated" once
+compared against itself across calls. `app/api/cards/route.ts` (the route
+this replaces) hit the exact same class of issue and sidestepped it the
+same way (construct inline, use immediately, never store a cross-call-
+typed reference) — not a new problem, just a pre-existing one this stage
+had to route around again in a second file.
+
+**`GET /api/card-image?id=<definitionId>`** is a same-origin image proxy:
+looks the id up in the published manifest's `sourceImageUrl`, allowlisted
+BY ID (never a client-supplied URL) — an id absent from `manifest.designs`
+404s, whether unknown or a real design that just isn't published yet
+(deliberately the same response for both, so this route can't be used to
+enumerate what's pending). This is now the ONLY way any non-starter card
+image renders anywhere in the client: `lib/viewModels.ts`'s
+`cardImageSrc()` routes every slash-containing (non-starter) definition
+id through `/api/card-image?id=...` instead of `def.metadata.image`
+directly, applied in `lookupOrFallback` (every live-match view model) and
+`app/deck/page.tsx`'s `CardGrid`. A starter id (no `"/"`) still points at
+its own local static asset directly — nothing to proxy.
+
+**`lib/useCollection.ts`** replaces `useVibeMarketCards` — fetches `/api/
+collection` for the connected wallet, exposes `{instances, definitions,
+registry, contentVersion, pending, dropped, loading, error}` (`registry`
+built client-side via `createRegistry(definitions)`).
+
+**`lib/decks.ts`**: `buildCollectionDeck(collection, seed, options)`
+replaces `buildLegacyDeck` — every eligible owned instance becomes one
+deck slot (no per-id cap for generic/collapsed ids, 2/1 copy cap for rich
+ids, seeded shuffle before any truncation), topped up via
+`fillWithStarterCards`, validated via `validateDeckAgainstFormat`.
+`options.format` controls pending handling: the default
+`UNRESTRICTED_FORMAT` (solo) includes a pending instance (real card,
+placeholder art, not yet published) in the deck; a format with
+`allowPending: false` (online) excludes pending instances from the deck
+ENTIRELY before slotting, not merely flags them — the match server's own
+registry never contains an unpublished design either, so there is nothing
+for a client-side flag to fall back to. `getAiDeck(seed)` replaces the AI
+opponent's starter-only deck with a seeded sample of the FULL published
+catalog (`loadPublishedContent()`) plus the starter set. New
+`fullCatalogRegistry(extraDefinitions?)`: the one registry a caller
+composing a match from two independently-sourced decks needs (see the
+real bug below).
+
+**UI wiring**: `app/page.tsx`'s "Play with my collection" and the AI seat
+both use the new hook/functions, with toasts noting starter-filler and
+pending-inclusion counts. `app/deck/page.tsx` is rebuilt on
+`useCollection`: owned cards grouped by collection
+(`collectionLabelForDefinition`) with facet filter chips
+(`deriveDeckFacets` — type/cost/collection/rarity/keyword), the starter
+set always its own group and rendered even with NO wallet connected (the
+old version's full-page "connect wallet" gate is gone — a player can
+build and save a legal starter-only deck without ever connecting one),
+validation via `validateDeckAgainstFormat`. `app/play/online/page.tsx`'s
+`chooseOnlineDeck` offers, in order: a saved built deck (if still legal
+against the current collection), else a fresh `buildCollectionDeck`
+sample, else the starter-set default — both wallet-backed options
+validated against a local `ONLINE_FORMAT` mirror (`allowPending: false`)
+before ever reaching the match server's own (authoritative) check. Reads
+whatever the wallet's collection hook already has AT JOIN TIME rather
+than blocking the room join on it finishing first — unchanged "join
+immediately" timing from before this stage; a collection that hasn't
+loaded yet simply falls back to starter, same as no wallet at all. Added
+a UI note that a dev-guest seat's identity is unrelated to whichever
+wallet is connected. Real wallet verification (this whole path, live) is
+explicitly left for the owner — see "What the owner must verify," below.
+
+**A real bug the e2e gate caught**: after wiring `getAiDeck` to sample the
+full catalog, EVERY solo `game-board.spec.ts` test failed — the AI's deck
+no longer resolved against the player side's own narrower registry
+(starter-only, or one wallet's referenced definitions) passed as the
+match's single shared `ContentRegistry`, so `createMatch` choked on an
+unresolvable AI card id and the pre-match screen never transitioned to
+the board at all. Fixed by `fullCatalogRegistry()`: every match-starting
+path in `app/page.tsx` and the online client's local rendering in
+`app/play/online/page.tsx` now build the shared registry from
+`loadPublishedContent()`'s full definitions (a superset of the starter
+set already) plus whichever side's own extra (possibly-pending)
+definitions the static snapshot wouldn't otherwise contain — a genuine
+regression, not a hypothetical, caught only because the full Playwright
+suite is a required gate rather than skipped as "probably fine."
+
+**Deletions** (grep-verified zero remaining importers before each):
+`app/api/cards/route.ts`, `app/api/ai-deck/route.ts`, `app/api/packs/
+route.ts` (the latter two were already fully orphaned — zero real
+importers even before this stage); `hooks/useVibeMarketCards.ts`,
+`useOpenedCards.ts`, `useUnopenedPacks.ts`, `useBaseScanPacks.ts`,
+`usePythVRF.ts`; `lib/openedCards.ts`, `basescanIndexer.ts`,
+`completePackIndexer.ts`, `marketStats.ts` (+ its test), `tokenPriceAPI.ts`
+(orphaned once `ai-deck` is gone, its only importer), `pack-opening-
+types.ts`, `vibemarket.ts`, `vibemarket-contracts.ts`; `app/draft/**`,
+`components/pack-opening/**` (the in-app VRF pack-opening ceremony —
+players open packs on Vibe Market's own site, per the plan);
+`packages/content/src/adapters/legacyCards.ts` + its test (the pre-
+classifier bridge `buildLegacyDeck` used, superseded by
+`buildCollectionDeck` reading `resolveOwnedInstances` output directly).
+`ethers` removed from `apps/web/package.json` (its only importer,
+`usePythVRF.ts`, is deleted). Three OTHER already-unused deps (`wagmi`,
+`recharts`, `@vercel/analytics`) were left alone — dead before this
+stage, out of this task's scope.
+
+**Tests added this stage**: `packages/content/__tests__/
+publishedContent.test.ts` (6); `apps/match/__tests__/content.test.ts` (5
+— published-content wiring, a real generated card legal online, the
+unknown-card rejection unchanged, contentVersion is the real semver);
+`apps/web/app/api/collection/__tests__/route.test.ts` (8 — address
+validation, a real published card end to end, dropped/pending counting,
+60s cache behavior, per-IP rate limiting, safe error codes);
+`apps/web/app/api/card-image/__tests__/route.test.ts` (6 — allowlist
+rejection, a client-supplied URL never fetched, proxying, upstream-
+failure codes); `apps/web/lib/__tests__/useCollection.test.ts` (4);
+`apps/web/lib/__tests__/decks.test.ts` rewritten for `buildCollectionDeck`
++ `getAiDeck` (21 total); `apps/web/lib/__tests__/viewModels.test.ts`
+extended for `cardImageSrc` (11 total); `apps/web/e2e/deck-builder.spec.ts`
+(3 — starter group with no wallet, `/api/card-image`'s 404/400).
+
+### What the owner must verify (live, real wallet)
+
+This stage's wallet-collection path is unit-tested with injected fakes
+only, per the HARD RULE against touching the owner's wallet/browser for
+testing. Before calling Phase 2 done for real:
+
+1. `GET /api/collection?owner=<a real wallet address>` with real
+   `WIELD_API_KEY`/`ALCHEMY_API_KEY` (or no `ALCHEMY_API_KEY`, exercising
+   the public-RPC fallback) set — confirms real Wield pagination, real
+   on-chain `ownerOf`/`getTokenRarity`/`tokenURI` multicalls, and real
+   tokenURI metadata fetches all still behave as the fakes assumed.
+2. `/deck` with that same real wallet connected — owned cards actually
+   render (via `/api/card-image`), grouped by collection, and a legal
+   30-card deck (including starter fill if the wallet is sparse) saves
+   and carries into "Play with my built deck."
+3. "Play with my collection" on the pre-match screen with a real wallet —
+   the resulting solo match resolves every card (owned + AI's sampled
+   catalog cards) without a single "Unknown Card" placeholder.
+4. If the wallet has any very recently minted (not yet `content:build`-
+   ingested) token: confirm it shows as `pending` in `/api/collection`,
+   is included with placeholder art in a solo deck, and is correctly
+   EXCLUDED if hand-selected into a deck offered for online play.
+
+### Gates (this pass)
+
+`pnpm -r typecheck` — 6 packages/apps, clean. `pnpm -r lint` — clean (only
+pre-existing `<img>`-vs-`next/image` warnings, unrelated to this stage).
+`pnpm -r test` — 855 passed, 0 failed (engine 213, protocol 127, content
+190, ai 20, apps/match 73, apps/web 232). `env -i PATH="$PATH" HOME="$HOME"
+NEXT_PUBLIC_PRIVY_APP_ID=<test id> pnpm --filter @gom/web build` — clean
+production build (one pre-existing, unrelated webpack warning: `viem/
+chains`' full barrel pulls in `ox`'s tempo module, which webpack can't
+statically analyze — the same import the deleted `app/api/cards/route.ts`
+already made). Full Playwright suite (`pnpm --filter @gom/web test:e2e`):
+14/15 clean on the first pass, 1 pre-existing documented flake
+(`online-match.spec.ts`'s finding-1 double-click-race test, already
+called out in this file's own stage-4d entry as "1 documented best-effort
+flake that passes on retry") passing on retry — not a regression from
+this stage; every solo (`game-board.spec.ts`) and the two other online
+tests passed cleanly, plus the 3 new `deck-builder.spec.ts` cases.
