@@ -40,6 +40,14 @@ export interface DroppedOwnedItem {
   contractAddress: string;
   tokenId: string;
   reason: string;
+  /** Finding NEW-4: forwarded from `resolveInstance`'s own
+   * `ResolveInstanceFailureCode` when the drop came from there (e.g.
+   * `"UNOPENED"` for a token whose tokenURI itself still says
+   * Rarity="Unopened" despite passing the earlier on-chain-rarity check
+   * below) — absent for a drop this function decides on its own (a failed
+   * `ownerOf`/pagination truncation/etc, which predate `resolveInstance`
+   * ever running and have no such code). */
+  code?: string;
 }
 
 export interface ResolveOwnedInstancesResult {
@@ -235,7 +243,12 @@ export async function resolveOwnedInstances(
       });
 
       if (!result.ok) {
-        dropped.push({ contractAddress, tokenId, reason: result.reason });
+        dropped.push({
+          contractAddress,
+          tokenId,
+          reason: result.reason,
+          code: result.code,
+        });
         continue;
       }
 

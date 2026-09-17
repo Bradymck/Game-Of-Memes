@@ -5,8 +5,10 @@ import type { RawAttribute } from "../classifier/normalize";
 import { normalizeAttributes } from "../classifier/normalize";
 import { classify } from "../classifier/classify";
 import { designKey, isRichDesign } from "../classifier/designKey";
-import { stableChecksum } from "../classifier/hash";
+import { fnv1a32, stableChecksum, toHex32 } from "../classifier/hash";
+import { canonicalizeImageUrl } from "../classifier/imageUrl";
 import type { ContentManifest } from "../manifest";
+import { buildCollectionJoinIndex } from "./joinIndex";
 import type { RawSnapshot, RawDesignSample } from "./rawSnapshot";
 import { stableStringify } from "./stableStringify";
 
@@ -90,6 +92,42 @@ function sampleFingerprint(sample: RawDesignSample): string {
   return `${sample.imageUrl ?? ""}|${traits}|${sample.rarity}`;
 }
 
+/**
+ * Finding NEW-2: the id-collision disambiguation suffix used to be each
+ * colliding sample's own vendor `id` (a Wield/MongoDB ObjectId) — stable
+ * WITHIN one ingest, but ObjectIds are assigned at CREATION time on
+ * Wield's side and are never guaranteed to survive a re-ingest (a design
+ * edited/re-uploaded upstream, or Wield migrating storage, can rotate an
+ * id that this package never controls) — real, on-chain saved decks
+ * reference a `CardDefinition.id` by string, so a rotated vendor-id
+ * suffix would silently invalidate every deck holding one of these cards.
+ * Rebuilt to derive the suffix from STABLE DESIGN DATA this package
+ * already treats as durable identity elsewhere: `tokenRange.start` (each
+ * design's own slice of the fixed `0..999,999` on-chain weight space —
+ * verified live to partition cleanly per collection, see
+ * `joinIndex.ts`) is preferred, since it's assigned by the same on-chain
+ * mint-weight mechanism `resolveInstance`'s join index already trusts,
+ * not by Wield's storage layer. Falling back to a short hash of the
+ * design's own canonical `imageUrl` covers the (unobserved on any of the
+ * 7 real collections, but schema-legal) case of a design with no
+ * `tokenRange` at all. Never the vendor `id` — see the HARD RULE this
+ * finding names directly.
+ */
+function stableDesignSuffix(
+  sample: RawDesignSample,
+  ordinalInGroup: number,
+): string {
+  if (sample.tokenRange) return String(sample.tokenRange.start);
+  if (sample.imageUrl) {
+    return toHex32(fnv1a32(canonicalizeImageUrl(sample.imageUrl)));
+  }
+  // Last resort — no real Wield response has ever omitted BOTH fields;
+  // documented rather than silently reused so a future truly-bare sample
+  // doesn't collide across re-ingests without at least being visible in
+  // the id itself.
+  return `pos${ordinalInGroup}`;
+}
+
 interface DesignGroup {
   samples: RawDesignSample[];
   /** Set only when this group's key had to be disambiguated from another
@@ -159,16 +197,10 @@ function groupSamplesByDesignKey(
       } else if (byFingerprint.size === 0) {
         byFingerprint.set(fingerprint, naturalKey);
       } else {
-        // The FULL raw id, not a short prefix: verified against real
-        // `mythic-y2kgames` data that a MongoDB ObjectId's leading bytes
-        // (a timestamp + machine/process identifier) are IDENTICAL across
-        // every design in a single ingest batch — all 40 real ids here
-        // share the same first 8 hex chars, which would have silently
-        // collided every "different design, same natural key" case back
-        // together under a short-prefix suffix. The full id is unique by
-        // construction (verified: 40 distinct full ids for 40 distinct
-        // designs), at the cost of a less pretty definition id.
-        designIdSuffix = sample.id;
+        // Finding NEW-2: derived from stable design data (tokenRange /
+        // imageUrl), never the vendor id — see `stableDesignSuffix`'s own
+        // doc comment for why the vendor id was wrong.
+        designIdSuffix = stableDesignSuffix(sample, byFingerprint.size);
         resolvedKey = `${naturalKey}-${designIdSuffix}`;
         byFingerprint.set(fingerprint, resolvedKey);
       }
@@ -187,6 +219,7 @@ export function buildContent(input: BuildContentInput): BuildContentResult {
     contentVersion: input.contentVersion,
     collections: {},
     designs: {},
+    joinIndex: {},
   };
 
   for (const registryEntry of input.registry) {
@@ -196,6 +229,14 @@ export function buildContent(input: BuildContentInput): BuildContentResult {
 
     const groups = groupSamplesByDesignKey(raw.samples, registryEntry);
     const definitions: CardDefinition[] = [];
+    // Finding NEW-1: every raw sample in every group, paired with the
+    // FINAL id its group classified into — the join index's whole input.
+    // A sparse group's many samples (one per collapsed rarity) all pair
+    // with the same id here on purpose; see `joinIndex.ts`.
+    const sampleDefinitionPairs: {
+      sample: RawDesignSample;
+      definitionId: string;
+    }[] = [];
 
     for (const group of groups.values()) {
       const representative = [...group.samples].sort((a, b) =>
@@ -210,6 +251,9 @@ export function buildContent(input: BuildContentInput): BuildContentResult {
         designIdSuffix: group.designIdSuffix,
       });
       definitions.push(definition);
+      for (const sample of group.samples) {
+        sampleDefinitionPairs.push({ sample, definitionId: definition.id });
+      }
     }
 
     definitions.sort((a, b) => a.id.localeCompare(b.id));
@@ -220,6 +264,9 @@ export function buildContent(input: BuildContentInput): BuildContentResult {
       definitionCount: definitions.length,
       rawChecksum: stableChecksum(stableStringify(raw)),
     };
+
+    manifest.joinIndex![registryEntry.collectionSlug] =
+      buildCollectionJoinIndex(sampleDefinitionPairs);
 
     for (const definition of definitions) {
       manifest.designs[definition.id] = {

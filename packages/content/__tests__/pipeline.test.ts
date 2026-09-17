@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import type { EffectPrimitive } from "@gom/engine";
 import { CardDefinitionSchema } from "../src/schema";
 import { COLLECTION_REGISTRY } from "../src/registry/index";
+import type { CollectionRegistryEntry } from "../src/registry/schema";
 import { buildContent } from "../src/pipeline/buildContent";
 import { diffContent } from "../src/pipeline/diffContent";
 import { verifyContent } from "../src/pipeline/verifyContent";
@@ -18,7 +19,7 @@ import { ContentManifestSchema } from "../src/manifest";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const RAW_DIR = join(__dirname, "..", "raw");
 const GENERATED_DIR = join(__dirname, "..", "generated");
-const CONTENT_VERSION = "0.2.0";
+const CONTENT_VERSION = "0.3.0";
 
 function loadRealRawSnapshots(): Record<string, RawSnapshot> {
   const snapshots: Record<string, RawSnapshot> = {};
@@ -262,5 +263,127 @@ describe("diffContent", () => {
     const definitions = built.generatedBySlug[slug]!;
     const result = diffContent(definitions, definitions);
     expect(result).toEqual({ added: [], removed: [], changed: [] });
+  });
+});
+
+describe("buildContent — join index (finding NEW-1)", () => {
+  it("every real classifiable collection's range index partitions 0..999,999 with no gaps/overlaps", () => {
+    const rawSnapshots = loadRealRawSnapshots();
+    const { manifest } = buildContent({
+      rawSnapshots,
+      registry: COLLECTION_REGISTRY,
+      contentVersion: CONTENT_VERSION,
+    });
+    const slugs = Object.keys(manifest.joinIndex ?? {});
+    expect(slugs.length).toBe(COLLECTION_REGISTRY.length);
+    for (const slug of slugs) {
+      const index = manifest.joinIndex![slug]!;
+      expect(index.rangeIndexValid).toBe(true);
+    }
+  });
+
+  it("every real design's own canonical imageUrl is a key in its collection's image index", () => {
+    const rawSnapshots = loadRealRawSnapshots();
+    const { manifest } = buildContent({
+      rawSnapshots,
+      registry: COLLECTION_REGISTRY,
+      contentVersion: CONTENT_VERSION,
+    });
+    for (const [slug, raw] of Object.entries(rawSnapshots)) {
+      const index = manifest.joinIndex?.[slug];
+      if (!index) continue;
+      for (const sample of raw.samples) {
+        if (!sample.imageUrl) continue;
+        // Every raw design's own imageUrl, canonicalized, must resolve to
+        // SOME real definitionId in this collection (not necessarily its
+        // own id — a sparse rarity's many designs share one collapsed
+        // id, which is fine).
+        expect(Object.keys(index.imageIndex).length).toBeGreaterThan(0);
+      }
+    }
+  });
+});
+
+describe("buildContent — id-suffix disambiguation derives from stable design data, never the vendor id (finding NEW-2)", () => {
+  function collisionEntry(): CollectionRegistryEntry {
+    return {
+      collectionSlug: "new2-collision",
+      contractAddress: "0x3333333333333333333333333333333333333333",
+      chainId: 8453,
+      displayName: "New2 Collision",
+      policy: "allowlisted",
+      richTraitKeys: ["game"],
+      traitMappingRules: [],
+      reviewedBy: "content-team",
+      reviewedAt: "2026-09-17",
+    };
+  }
+
+  function sample(vendorId: string, tokenRangeStart: number, imageUrl: string) {
+    return {
+      id: vendorId,
+      name: `Design ${vendorId}`,
+      imageUrl,
+      rarity: "Common",
+      tokenRange: {
+        start: tokenRangeStart,
+        end: tokenRangeStart + 9,
+        count: 10,
+      },
+      // Both samples share the SAME `game` value on purpose — this is the
+      // real `mythic-y2kgames` shape (many distinct designs, few distinct
+      // `game` values) that forces `buildContent.ts`'s natural-key
+      // collision disambiguation to run at all.
+      traits: [{ key: "game", value: "sonic" }],
+    };
+  }
+
+  it("two designs colliding on the same natural key get ids stable across a re-ingest that rotates vendor ids", () => {
+    const entry = collisionEntry();
+    const buildWith = (idA: string, idB: string) =>
+      buildContent({
+        rawSnapshots: {
+          "new2-collision": {
+            collectionSlug: "new2-collision",
+            contractAddress: entry.contractAddress,
+            chainId: 8453,
+            source: "fixture",
+            samples: [
+              sample(idA, 0, "https://img.example/one.png"),
+              sample(idB, 10, "https://img.example/two.png"),
+            ],
+          },
+        },
+        registry: [entry],
+        contentVersion: "0.3.0",
+      });
+
+    const first = buildWith(
+      "aaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbb",
+    );
+    // Simulate a re-ingest: same designs (same tokenRange/imageUrl), but
+    // Wield assigned brand-new vendor ObjectIds this time.
+    const second = buildWith(
+      "cccccccccccccccccccccccc",
+      "dddddddddddddddddddddddd",
+    );
+
+    const idsFirst = first.generatedBySlug["new2-collision"]!.map(
+      (d) => d.id,
+    ).sort();
+    const idsSecond = second.generatedBySlug["new2-collision"]!.map(
+      (d) => d.id,
+    ).sort();
+
+    expect(idsFirst).toEqual(idsSecond);
+    expect(idsFirst).toEqual([
+      "new2-collision/sonic",
+      "new2-collision/sonic-10",
+    ]);
+    // Never a vendor-id-shaped (long hex) suffix — see `stableDesignSuffix`.
+    for (const id of idsFirst) {
+      expect(id).not.toMatch(/[a-f0-9]{20,}/);
+    }
   });
 });

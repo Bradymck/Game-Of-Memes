@@ -4,4 +4,6 @@ export type {
   ResolveInstanceInput,
   ResolveInstanceResult,
   ResolveInstanceFailure,
+  ResolveInstanceFailureCode,
+  PendingReason,
 } from "./resolveInstance";

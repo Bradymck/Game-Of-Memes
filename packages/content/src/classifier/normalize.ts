@@ -56,10 +56,35 @@ export interface NormalizedAttributes {
    * `Rarity` attribute — callers (the classifier, `resolveInstance`) must
    * treat this as "cannot classify", never silently default a rarity. */
   rarity?: Rarity;
+  /**
+   * The sanitized, lowercased `Rarity` attribute VALUE verbatim, recorded
+   * independently of whether it mapped to a real `Rarity` above — e.g.
+   * `"unopened"` for a not-yet-revealed VibeMarket token (a real,
+   * observed value on live tokenURIs; ground truth: "Some tokens return
+   * Rarity 'Unopened'"). `rarity` above stays `undefined` for that case
+   * (there is no 6th engine rarity tier), but callers that need to tell
+   * "this token just isn't opened yet" apart from "this metadata is
+   * malformed/unrecognized" (finding NEW-4 — `resolveInstance` rejects an
+   * unopened token with its own `UNOPENED` reason, not a generic
+   * no-rarity failure) need the raw string, not just the mapped enum.
+   * `undefined` only when no `Rarity` attribute was present at all. */
+  rarityRaw?: string;
   wear?: string;
   wearValue?: number;
   foil?: string;
   status?: string;
+  /**
+   * The `Randomness` attribute's numeric value — VibeMarket's on-chain VRF
+   * seed component, `0..999,999`, verified live to be the SAME space a
+   * design's own `tokenRange` (from Wield's all-metadata endpoint) weights
+   * partition. Previously dropped entirely ("read by nobody downstream");
+   * finding NEW-1 reads it as one half of `resolveInstance`'s join index
+   * (a token's `Randomness` falls in exactly one design's `tokenRange`
+   * interval), so it's captured here now. `undefined` when absent or not
+   * a finite number — never a guessed `0` (which is also a real, valid
+   * Randomness value, distinct from "missing").
+   */
+  randomness?: number;
   /** Normalized (lowercased, trimmed, sanitized) custom trait key ->
    * sanitized value. Empty object for a sparse design. */
   custom: Record<string, string>;
@@ -93,6 +118,7 @@ export function normalizeAttributes(
       switch (key) {
         case "rarity": {
           const rarityKey = sanitizeTraitString(attr.value).toLowerCase();
+          result.rarityRaw = rarityKey;
           result.rarity = RARITY_BY_STRING[rarityKey];
           break;
         }
@@ -111,8 +137,23 @@ export function normalizeAttributes(
         case "status":
           result.status = sanitizeTraitString(attr.value);
           break;
-        // "randomness" is read by nobody downstream (it's the on-chain
-        // VRF seed component, not gameplay data) — intentionally dropped.
+        case "randomness": {
+          // REWRITTEN (finding NEW-1): this used to be dropped entirely
+          // ("read by nobody downstream, it's the on-chain VRF seed
+          // component, not gameplay data") — true when this was written,
+          // false now that `resolveInstance` needs it to map a live
+          // token's Randomness value into the design whose `tokenRange`
+          // interval contains it. `attr.value` is a real `number` on live
+          // tokenURIs (verified: `{"trait_type":"Randomness","value":
+          // 439817,"display_type":"number"}`), not a string like every
+          // other attribute here, so this reads the numeric value
+          // directly rather than routing it through
+          // `sanitizeTraitString`.
+          const numeric =
+            typeof attr.value === "number" ? attr.value : Number(attr.value);
+          if (Number.isFinite(numeric)) result.randomness = numeric;
+          break;
+        }
         default:
           break;
       }

@@ -83,6 +83,8 @@ export type {
   ResolveInstanceInput,
   ResolveInstanceResult,
   ResolveInstanceFailure,
+  ResolveInstanceFailureCode,
+  PendingReason,
 } from "./instances/index";
 
 export {
@@ -108,14 +110,19 @@ export type {
 // --- Stage 2a: manifest (published-content lookup) ----------------------
 export {
   ContentManifestSchema,
+  CollectionJoinIndexSchema,
+  JoinIndexRangeEntrySchema,
   parseContentManifest,
   manifestToPublishedDesignLookup,
+  findRangeMatch,
   EMPTY_PUBLISHED_DESIGN_LOOKUP,
 } from "./manifest";
 export type {
   ContentManifest,
   ManifestDesignEntry,
   CollectionManifestEntry,
+  CollectionJoinIndex,
+  JoinIndexRangeEntry,
   PublishedDesignLookup,
 } from "./manifest";
 
@@ -147,6 +154,12 @@ export {
   diffContent,
   verifyContent,
   stableStringify,
+  buildCollectionJoinIndex,
+  parseTokenSampleFile,
+  TokenSampleFileSchema,
+  TokenSampleSchema,
+  verifyRoundTrip,
+  KNOWN_ABSENT_TOKEN_SAMPLES,
 } from "./pipeline/index";
 export type {
   BuildContentInput,
@@ -160,6 +173,13 @@ export type {
   RawDesignSample,
   RawTrait,
   RawTokenRange,
+  SampleDefinitionPair,
+  TokenSample,
+  TokenSampleFile,
+  RoundTripIssue,
+  RoundTripResult,
+  KnownAbsentEntry,
+  VerifyRoundTripInput,
 } from "./pipeline/index";
 export {
   RawSnapshotSchema,

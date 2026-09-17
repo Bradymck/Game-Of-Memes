@@ -26,3 +26,23 @@ export type {
   RawTrait,
   RawTokenRange,
 } from "./rawSnapshot";
+
+export { buildCollectionJoinIndex } from "./joinIndex";
+export type { SampleDefinitionPair } from "./joinIndex";
+
+export {
+  TokenSampleFileSchema,
+  TokenSampleSchema,
+  parseTokenSampleFile,
+} from "./tokenSample";
+export type { TokenSample, TokenSampleFile } from "./tokenSample";
+
+export { verifyRoundTrip } from "./roundTrip";
+export type {
+  RoundTripIssue,
+  RoundTripResult,
+  KnownAbsentEntry,
+  VerifyRoundTripInput,
+} from "./roundTrip";
+
+export { KNOWN_ABSENT_TOKEN_SAMPLES } from "./knownAbsentSamples";

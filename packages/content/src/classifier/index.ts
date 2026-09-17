@@ -6,6 +6,8 @@ export type { NormalizedAttributes, RawAttribute } from "./normalize";
 
 export { designKey, isRichDesign } from "./designKey";
 
+export { canonicalizeImageUrl, imageUrlHostname } from "./imageUrl";
+
 export { fnv1a32, toHex32, stableChecksum, hashRoll, hashPick } from "./hash";
 
 export { pickBaselineKeyword } from "./keywordPool";
