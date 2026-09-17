@@ -30,10 +30,17 @@ export default function DeckBuilderPage() {
   const { cards, loading, error } = useVibeMarketCards();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
-  const { definitions, registry } = useMemo(() => {
+  // Owned cards AND the free starter set are both selectable here — a
+  // wallet with fewer than DECK_SIZE owned cards used to be unable to
+  // build ANY deck on this screen (only `adapted.definitions` was ever
+  // offered), forcing it to "Play with my collection" on the home screen
+  // instead just to get starter-card filler. Offering both pools directly
+  // means every wallet, sparse or not, can build and save a legal 30-card
+  // deck here.
+  const { ownedDefinitions, registry } = useMemo(() => {
     const adapted = adaptLegacyCards(cards);
     const registry = createRegistry([...adapted.definitions, ...STARTER_SET]);
-    return { definitions: adapted.definitions, registry };
+    return { ownedDefinitions: adapted.definitions, registry };
   }, [cards]);
 
   const toggle = (definitionId: string) => {
@@ -102,51 +109,39 @@ export default function DeckBuilderPage() {
         <div className="mb-8">
           <h1 className="text-4xl font-bold text-white mb-2">Deck Builder</h1>
           <p className="text-gray-400">
-            Select exactly {DECK_SIZE} cards from your collection •{" "}
-            {selectedIds.size}/{DECK_SIZE} selected
+            Select exactly {DECK_SIZE} cards from your collection and the
+            starter set • {selectedIds.size}/{DECK_SIZE} selected
           </p>
-          {definitions.length < DECK_SIZE && (
+          {ownedDefinitions.length < DECK_SIZE && (
             <p className="text-amber-400 text-sm mt-2">
-              You own {definitions.length} card
-              {definitions.length === 1 ? "" : "s"} — you need at least{" "}
-              {DECK_SIZE} to build a custom deck here. Use &quot;Play with my
-              collection&quot; on the home screen instead; it fills any gap with
-              starter cards automatically.
+              Your collection has {ownedDefinitions.length} card
+              {ownedDefinitions.length === 1 ? "" : "s"}: add starter cards
+              below to reach {DECK_SIZE}.
             </p>
           )}
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 mb-8">
-          {definitions.map((def) => (
-            <button
-              key={def.id}
-              onClick={() => toggle(def.id)}
-              className={`relative aspect-[2/3] rounded-lg overflow-hidden transition-all ${
-                selectedIds.has(def.id)
-                  ? "ring-4 ring-amber-500 scale-105"
-                  : "hover:scale-105 opacity-70"
-              }`}
-            >
-              <img
-                src={def.metadata.image}
-                alt={def.name}
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent" />
-              <div className="absolute bottom-0 left-0 right-0 p-2">
-                <p className="text-white text-xs font-bold truncate">
-                  {def.name}
-                </p>
-                <p className="text-amber-400 text-xs">{def.rarity}</p>
-              </div>
-              {selectedIds.has(def.id) && (
-                <div className="absolute top-2 right-2 w-6 h-6 bg-amber-500 rounded-full flex items-center justify-center text-black font-bold text-sm">
-                  ✓
-                </div>
-              )}
-            </button>
-          ))}
-        </div>
+        {ownedDefinitions.length > 0 && (
+          <section className="mb-10">
+            <h2 className="text-lg font-bold text-white mb-3">
+              Your Collection
+            </h2>
+            <CardGrid
+              definitions={ownedDefinitions}
+              selectedIds={selectedIds}
+              onToggle={toggle}
+            />
+          </section>
+        )}
+
+        <section className="mb-8">
+          <h2 className="text-lg font-bold text-white mb-3">Starter Set</h2>
+          <CardGrid
+            definitions={STARTER_SET}
+            selectedIds={selectedIds}
+            onToggle={toggle}
+          />
+        </section>
 
         <div className="fixed bottom-0 left-0 right-0 bg-slate-900 border-t border-slate-700 p-4">
           <div className="max-w-7xl mx-auto flex items-center justify-between">
@@ -166,17 +161,61 @@ export default function DeckBuilderPage() {
               </Button>
               <Button
                 onClick={handleStartMatch}
-                disabled={!canStart}
+                disabled={!canStart || loading}
                 className="bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 disabled:opacity-50"
               >
-                {deck.length < DECK_SIZE
-                  ? `Need ${DECK_SIZE - deck.length} more`
-                  : "Save deck →"}
+                {loading
+                  ? "Loading..."
+                  : deck.length < DECK_SIZE
+                    ? `Need ${DECK_SIZE - deck.length} more`
+                    : "Save deck"}
               </Button>
             </div>
           </div>
         </div>
       </div>
     </main>
+  );
+}
+
+function CardGrid({
+  definitions,
+  selectedIds,
+  onToggle,
+}: {
+  definitions: ReturnType<typeof adaptLegacyCards>["definitions"];
+  selectedIds: Set<string>;
+  onToggle: (definitionId: string) => void;
+}) {
+  return (
+    <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+      {definitions.map((def) => (
+        <button
+          key={def.id}
+          onClick={() => onToggle(def.id)}
+          className={`relative aspect-[2/3] rounded-lg overflow-hidden transition-all ${
+            selectedIds.has(def.id)
+              ? "ring-4 ring-amber-500 scale-105"
+              : "hover:scale-105 opacity-70"
+          }`}
+        >
+          <img
+            src={def.metadata.image}
+            alt={def.name}
+            className="w-full h-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent" />
+          <div className="absolute bottom-0 left-0 right-0 p-2">
+            <p className="text-white text-xs font-bold truncate">{def.name}</p>
+            <p className="text-amber-400 text-xs">{def.rarity}</p>
+          </div>
+          {selectedIds.has(def.id) && (
+            <div className="absolute top-2 right-2 w-6 h-6 bg-amber-500 rounded-full flex items-center justify-center text-black font-bold text-sm">
+              ✓
+            </div>
+          )}
+        </button>
+      ))}
+    </div>
   );
 }
