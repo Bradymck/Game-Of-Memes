@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { validateDeck } from "@gom/content";
+import { validateDeckAgainstFormat, type DeckFormat } from "@gom/content";
 import type { PlayerId } from "@gom/engine";
 import {
   generateJti,
@@ -14,6 +14,25 @@ import type { SeedRequestBody } from "./MatchRoom";
 
 const LOBBY_EXPIRY_MS = 10 * 60 * 1000;
 const TICKET_TTL_SECONDS = 30;
+
+/**
+ * Stage 2b: online/ranked play is pinned to exactly one published
+ * `contentVersion` per match (per the plan's "contentVersion pinned per
+ * match" rule) — a deck may not contain a card whose design is only
+ * locally visible because a wallet's own most-recent mint hasn't been
+ * reviewed into a published snapshot yet. `allowPending: false` here is
+ * actually `deck/format.ts`'s own default when omitted, but it's spelled
+ * out explicitly so this format's intent reads the same as
+ * `UNRESTRICTED_FORMAT`'s (solo practice, `allowPending: true`) does —
+ * one is not simply "the other with a field missing". No banned ids and
+ * no starter restriction yet (`policy: "unrestricted"`): the starter set
+ * remains fully legal online until a real ranked format needs otherwise.
+ */
+const ONLINE_FORMAT: DeckFormat = Object.freeze({
+  name: "online",
+  policy: "unrestricted",
+  allowPending: false,
+});
 
 /** Header the Worker (`index.ts`) sets on every internal fetch to this DO,
  * carrying the ALREADY-VERIFIED identity's player id (finding 1). Never
@@ -165,12 +184,14 @@ export class Lobby extends DurableObject<Env> {
     // an oversized-but-schema-legal (per `JoinLobbyRequestSchema`'s own
     // `.max()` caps) or otherwise invalid deck is rejected immediately
     // instead of silently sitting in lobby state until the ready-time
-    // check. Uses the exact same `validateDeck` the ready-time check
-    // already calls — one source of truth, checked twice (early feedback
-    // at join, final gate at ready).
+    // check. Uses the exact same `validateDeckAgainstFormat` the
+    // ready-time check already calls — one source of truth, checked
+    // twice (early feedback at join, final gate at ready). Stage 2b:
+    // pinned against the published content's own registry, format
+    // `ONLINE_FORMAT` (rejects pending/unpublished designs).
     const source = getContentSource(this.env);
     const registry = buildContentRegistry(source);
-    const deckCheck = validateDeck(deck, registry);
+    const deckCheck = validateDeckAgainstFormat(deck, registry, ONLINE_FORMAT);
     if (!deckCheck.ok) {
       return new Response(
         JSON.stringify({
@@ -251,7 +272,11 @@ export class Lobby extends DurableObject<Env> {
     const registry = buildContentRegistry(source);
     const deckErrors: Record<PlayerId, unknown> = {};
     for (const id of lobby.seatOrder) {
-      const result = validateDeck(lobby.seats[id]!.deck, registry);
+      const result = validateDeckAgainstFormat(
+        lobby.seats[id]!.deck,
+        registry,
+        ONLINE_FORMAT,
+      );
       if (!result.ok) deckErrors[id] = result.errors;
     }
     if (Object.keys(deckErrors).length > 0) {
