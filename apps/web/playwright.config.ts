@@ -14,7 +14,7 @@ export default defineConfig({
   // never needed; bumped from 30s so those tests aren't flaky on CI.
   timeout: 60000,
   use: {
-    baseURL: "http://localhost:3000",
+    baseURL: "http://localhost:3111",
     trace: "on-first-retry",
     screenshot: "only-on-failure",
   },
@@ -35,9 +35,19 @@ export default defineConfig({
     // the class of bug cannot occur here; `pnpm --filter @gom/web build`
     // is already a required gate, so this just reuses it instead of
     // separately mitigating a dev-only artifact with retries/warmup.
-    command: "npx next build && npx next start",
-    port: 3000,
-    reuseExistingServer: true,
+    //
+    // A DEDICATED port (3111, not Next's default 3000) so a stray `next
+    // dev` left running on 3000 from local work can never get silently
+    // reused as "the production build" here — combined with
+    // `reuseExistingServer: false`, this suite ALWAYS boots its own fresh
+    // production server and never trusts whatever happens to already be
+    // listening on a port. That combination (default port + reuse:true)
+    // is exactly what let the dev-server-only flake above go undetected
+    // for a while: a leftover dev server on 3000 satisfied Playwright's
+    // "already running" check and got used in place of a production build.
+    command: "npx next build && npx next start -p 3111",
+    port: 3111,
+    reuseExistingServer: false,
     // Needs enough headroom for a full `next build`, not just server boot.
     timeout: 180000,
   },
