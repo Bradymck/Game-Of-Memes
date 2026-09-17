@@ -1,18 +1,25 @@
 # Game of Memes - State & Revival Plan
-_Last updated: 2026-09-16 (Phase 0 complete)_
+_Last updated: 2026-09-17 (Phase 1 complete)_
 
 ## Phase status
 
 | Phase | What | Status |
 |---|---|---|
-| 0 | Repo restructure into pnpm monorepo, honest docs, CI, deletions | **Done** (this PR) |
-| 1 | Pure engine + AI + headless sim | Pending |
+| 0 | Repo restructure into pnpm monorepo, honest docs, CI, deletions | **Done** |
+| 1 | Pure engine + AI + headless sim | **Done** (this PR) |
 | 2 | Content layer + classifier + one read path | Pending |
-| 3 | Single-player on the engine, in-browser (Milestone A) | Pending |
+| 3 | Single-player on the engine, in-browser (Milestone A) | **Next** |
 | 4 | Protocol + match server + lobby + ticket auth (Milestone B) | Pending |
 | 5 | Public PVP client (Milestone C) | Pending |
 | 6 | Persistence + leaderboard (Milestone D) | Pending |
 | 7 | Docs honest pass, responsive pass, backlog filed | Pending |
+
+Execution order is resequenced from the table's numbering (see
+`docs/TDD.md`/the original plan's "Execution phases" section): Phase 3
+(single-player on the engine, in-browser) runs before Phase 2 (the content
+layer) — the engine and AI Phase 1 just finished are enough to ship a
+solo-play vertical slice without a real content pipeline yet, using a small
+adapter over the existing card read path. **Phase 3 is next**, not Phase 2.
 
 Full architecture and per-phase scope: [docs/TDD.md](docs/TDD.md). Decision
 records: [docs/adr/](docs/adr/).
@@ -34,16 +41,17 @@ records: [docs/adr/](docs/adr/).
 - **Deferred, not deleted:** the voice RPG (`lib/voice-game-engine.ts`,
   `lib/voice-auth.ts`, `lib/cdp-wallet.ts`, `app/api/voice/*` [6 routes],
   `community/aquaprime-fading/` [4 files], `@coinbase/cdp-sdk`) is removed
-  from this repo's app code in this PR, but it is **not yet ported** to
-  `AQUAPRIME_RPG` — the plan's precondition for deletion. Recovery point:
-  every one of those paths is intact at commit `c030f05` (pre-Phase-0 tip
-  of `main`) and in this branch's own history before the removal commit.
-  Its Supabase migration (`20260306_voice_game_tables.sql`) is kept in
-  history and superseded by a new forward migration
-  (`20260916_drop_voice_game_tables.sql`) rather than deleted, so schema
-  history stays reproducible. Do not consider the voice RPG gone until the
-  AQUAPRIME_RPG port PR lands — until then this is a deferral, tracked here
-  so the code isn't silently lost.
+  from this repo's app code in this PR. Its port is tracked as the AquaPrime
+  repo's PR #1534 — that PR exists; do not describe the port as unstarted or
+  untracked. Recovery point: every one of those paths is intact at commit
+  `c030f05` (pre-Phase-0 tip of `main`) and in this branch's own history
+  before the removal commit. Its Supabase migration
+  (`20260306_voice_game_tables.sql`) is kept in history and superseded by a
+  new forward migration (`20260916_drop_voice_game_tables.sql`) rather than
+  deleted, so schema history stays reproducible. Do not consider the voice
+  RPG gone from the ecosystem until the AquaPrime repo's PR #1534 merges —
+  until then this is a deferral, tracked here so the code isn't silently
+  lost.
 - CI added (`.github/workflows/ci.yml`): typecheck, lint, test, and a real
   `next build` on every PR and push to `main`.
 
@@ -51,13 +59,82 @@ Nothing in `apps/web`'s actual gameplay behavior changed — this phase is
 structure and honesty, not features. See the Phase 0 PR's deleted-files list
 for the exact diff.
 
+## What Phase 1 changed
+
+`packages/engine` and `packages/ai` are now real: a pure, zero-runtime-dep
+rules engine (`createMatch`/`applyCommand`/`legalCommands`/`view`/
+`projectEvents`/`isLegalFromView`/seeded RNG/canonical hashing/replay — see
+`docs/TDD.md`'s engine section) and an AI policy package that plays over
+`PlayerView` only, plus a headless AI-vs-AI simulation harness.
+
+- `packages/ai`: `AIPolicy = (view, candidates, rng) => Command`;
+  `buildCandidates(view)` builds every legal command from a `PlayerView`
+  alone, each one proven legal via `isLegalFromView`; three difficulties
+  (`easy`/`normal`/`hard`) port `apps/web/lib/aiOpponent.ts`'s heuristics
+  faithfully (random-order 30%-skip / 90-10 face-trade; expensive-first /
+  70-30; expensive-first / lethal-kill-priority / 50-50) plus shared simple
+  rules for spells and artifacts (damage at the biggest enemy minion or
+  face when lethal-relevant, buffs on the strongest own minion, heals on
+  the hero below half health, artifacts whenever affordable). `getPolicy(
+  difficulty)` returns a fresh instance per call.
+- `packages/engine/src/view.ts`'s `CardInstanceView` gained `manaCost`,
+  `type`, and `battlecryEffectKind` (stage 4 addition, additive/non-breaking
+  — none of it is hidden information, all of it is already visible to a
+  real player holding the card) so `packages/ai` can reason about hand
+  cards without a copy of the content registry.
+- `packages/engine/src/sim/invariants.ts`: the stage-3 property test's
+  per-step invariant checks (mana/board/hand caps, exactly-one-zone + no
+  vanish, hero health only via named events, `MatchEnded` iff a hero died
+  or a concede happened, no hidden-info leak through `view`/
+  `projectEvents`) extracted into one shared, pure implementation.
+  `__tests__/invariants.property.test.ts` and the new sim harness both call
+  it now — no more drift between "the property test's invariant" and "the
+  sim's invariant". Fixed a real bug found while wiring this up:
+  `nextInstanceSeq` is one counter shared across both players, so the old
+  per-player `0..nextInstanceSeq` prediction for summoned-token ids
+  fabricated ids that were never minted the moment BOTH players had
+  summoned at least once in the same match; ids are now tracked empirically
+  instead (an instance is "known" the moment it's actually observed
+  somewhere).
+- `packages/engine/sim/` (top-level, not part of the published library
+  barrel — same treatment as `scripts/make-golden.ts`): `fixtures/
+  vanillaSet.ts` (41 plain-data `CardDefinition`s across Creature/Spell/
+  Artifact and all five rarities, Taunt included — an early stand-in for
+  `packages/content`'s eventual starter set); `deckSampler.ts` (seeded
+  30-card decks, 2-copy cap, 1-copy cap for Legendary/Mythic); `aiVsAi.ts`
+  (`runMatches({matches, seed, policyA, policyB, content, deckSampler?,
+  ruleset?}) -> SimStats`, driving each match through the real
+  `createMatch`/`buildCandidates`/`applyCommand` loop and the invariant
+  checker above); `cli.ts` (the one file allowed Node APIs — excluded from
+  `tsconfig.json`'s `include`, same as `scripts/make-golden.ts`).
+- Sim CLI: `pnpm --filter @gom/engine sim -- --matches N --seed S --a
+  easy|normal|hard --b easy|normal|hard` (root `pnpm sim` forwards to it),
+  prints one `SimStats` JSON line (pnpm's own `> script name` banner lines
+  print before it unless you pass `--silent`/`-s`).
+- Test counts: **180 engine tests** (177 stage 1-3 + 3 new: fixed-seed
+  determinism against a committed golden hash, same-batch run-twice
+  equality, and a 20-match termination smoke test across all three
+  difficulty pairings), **17 AI tests** (`packages/ai/__tests__/
+  policy.test.ts` — ports the intent of the reference suite's 17 cases,
+  swapping its unported `getSimpleAIActions` case for two invariants stage
+  4 requires instead: `buildCandidates` never yields anything
+  `isLegalFromView` rejects, and no policy ever answers outside its own
+  candidate list).
+- 1000-match verification (`--seed 42 --a hard --b normal`, `DEFAULT_RULESET`,
+  `sim/fixtures/vanillaSet.ts` content): 481 wins for hard, 519 for normal,
+  0 draws, avg 22.32 turns/match, avg 71.235 commands/match, 166 max
+  commands in any one match (well under the 300 hard cap), **0 invariant
+  violations**, full batch in ~3.4s. Run twice with the same seed: byte-
+  identical JSON output (empty diff) — see this PR's description for the
+  exact commands.
+
 ## Current State (what apps/web does today)
 
 **Works well (real, tested):**
 
 | Area | File(s) | Notes |
 |---|---|---|
-| Turn-based mana/combat engine + 3-tier AI | `apps/web/lib/game-context.tsx`, `apps/web/lib/aiOpponent.ts` | Unit-tested (regression net is thinner than the test count suggests — see `docs/TDD.md`, Phase 1 note on the 48-case rewrite). Genuinely playable single-player. Still a React Context, not a portable engine — that's Phase 1. |
+| Turn-based mana/combat engine + 3-tier AI | `apps/web/lib/game-context.tsx`, `apps/web/lib/aiOpponent.ts` | Unit-tested (regression net is thinner than the test count suggests — see `docs/TDD.md`, Phase 1 note on the 48-case rewrite). Genuinely playable single-player. A portable engine now exists (`packages/engine`, `packages/ai` — Phase 1, done), but `apps/web` doesn't run on it yet; this React Context is still what actually plays today until Phase 3 wires the UI to the real engine and deletes it. |
 | On-chain pack opening (VRF) | `apps/web/hooks/usePythVRF.ts` | Ownership + entropy fee + two-phase reveal. Its output (`sessionStorage("draftedCards")`) is never read by the match — opening a pack in-app currently has no effect on gameplay. Slated for deletion in Phase 2 per `docs/adr/004-wallet-collection-model.md`. |
 | Card data pipeline | `apps/web/app/api/cards/route.ts`, `apps/web/lib/vibemarket.ts` | Wield API -> on-chain multicall ownership/rarity -> on-chain `tokenURI()` -> stats. This is the read path gameplay actually uses. |
 | Wallet auth | Privy | Base mainnet. No passwords, no OAuth. |
@@ -74,7 +151,7 @@ for the exact diff.
 
 - **Card type system** — every card is a flat `{attack,health,mana,rarity,ability?}`. No Creature/Spell/Artifact distinction. That's `packages/content`, Phase 2.
 - **Multiplayer/PVP** — zero websockets, zero realtime, no matchmaking. Opponent is always local client-side AI. That's Phases 4-5.
-- **Server-authoritative anything** — the engine isn't extracted yet (Phase 1), so there is no server-callable rules module to build authority on top of.
+- **Server-authoritative anything** — the engine is extracted now (`packages/engine`, Phase 1, done), but nothing calls it yet: `apps/web` still plays through `game-context.tsx`, and there is no match server (`apps/match`) to hold authority. That's Phase 3 (wire the UI to the real engine) and Phase 4 (the match server).
 
 ## VibeMarket Metadata Schema
 
