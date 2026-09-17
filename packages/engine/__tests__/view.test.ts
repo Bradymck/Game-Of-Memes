@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { view } from "../src/view";
 import { getEffectiveAttack, getEffectiveHealth } from "../src/effects/auras";
+import { DEFAULT_RULESET } from "../src/constants";
 import { cycledDeck, repeatedDeck } from "./fixtures/content";
 import {
   BIG_MANA_RULESET,
@@ -132,6 +133,46 @@ describe("view: effective stats", () => {
       (m) => m.instanceId === ally.instanceId,
     )!;
     expect(allyFromOpponent.maxHealth).toBe(4);
+  });
+});
+
+describe("view: immutability", () => {
+  it("mutating a MinionView's keywords array does not change authoritative state", () => {
+    // `buildMinionView` used to hand out `card.keywords` as-is — the SAME
+    // array reference stored in `MatchState`, not a copy — so a caller
+    // mutating the view could corrupt authoritative state out from under
+    // the engine.
+    const { ctx, state: mainState } = freshMainPhaseMatch({
+      ruleset: { ...DEFAULT_RULESET, startingMana: 2 },
+      deckP1: repeatedDeck("taunt-2-3"),
+    });
+    const { state, instanceId } = playCardByDefinition(
+      ctx,
+      mainState,
+      P1,
+      "taunt-2-3",
+    );
+
+    const p1View = view(state, P1, ctx);
+    const minionView = p1View.self.board.find(
+      (m) => m.instanceId === instanceId,
+    )!;
+    expect(minionView.keywords).toContain("Taunt");
+
+    minionView.keywords.push("Windfury");
+    minionView.keywords.length = 0;
+
+    const authoritativeCard = state.players[P1]!.zones.board.find(
+      (c) => c.instanceId === instanceId,
+    )!;
+    expect(authoritativeCard.keywords).toEqual(["Taunt"]);
+
+    // A freshly-built view is unaffected by the earlier mutation too —
+    // proof the array handed out was a copy, not the live reference.
+    const freshView = view(state, P1, ctx);
+    expect(
+      freshView.self.board.find((m) => m.instanceId === instanceId)!.keywords,
+    ).toEqual(["Taunt"]);
   });
 });
 

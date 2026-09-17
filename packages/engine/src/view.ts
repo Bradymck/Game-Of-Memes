@@ -163,14 +163,17 @@ export interface PlayerView {
 
 function computeCanAttack(
   state: MatchState,
+  ctx: EngineContext,
   ownerId: PlayerId,
   instanceId: string,
 ): boolean {
   if (state.phase !== "main" || state.activePlayerId !== ownerId) {
     return false;
   }
-  for (const target of getLegalAttackTargets(state, ownerId)) {
-    if (checkAttack(state, ownerId, instanceId, target).legal) return true;
+  for (const target of getLegalAttackTargets(state, ownerId, ctx)) {
+    if (checkAttack(state, ownerId, instanceId, target, ctx).legal) {
+      return true;
+    }
   }
   return false;
 }
@@ -188,8 +191,13 @@ function buildMinionView(
     attack: stats.attack,
     health: stats.health,
     maxHealth: stats.maxHealth,
-    keywords: card.keywords,
-    canAttack: computeCanAttack(state, card.ownerId, card.instanceId),
+    // Copy, not the live reference: `card.keywords` is the actual array
+    // stored in `MatchState` — handing it out as-is would let a caller
+    // mutate authoritative state through the view (see
+    // `__tests__/view.test.ts`'s "mutating the view does not change the
+    // state" test).
+    keywords: [...card.keywords],
+    canAttack: computeCanAttack(state, ctx, card.ownerId, card.instanceId),
     attacksRemaining: card.attacksRemaining,
     divineShieldActive: card.divineShieldActive,
     frozen: card.frozen,
