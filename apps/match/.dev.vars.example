@@ -1,0 +1,12 @@
+# Copy to `.dev.vars` (gitignored) for `wrangler dev`. Names only — never
+# commit real values. See .claude/rules/credentials.md: secrets belong in
+# macOS Keychain / BWS, never in a plaintext file checked into git.
+
+# HMAC-SHA256 signing key for match tickets (apps/match/src/auth/ticket.ts).
+# Any long random string works for local dev; a real deployment would pull
+# this from a Worker secret, never from `.dev.vars`.
+TICKET_HMAC_SECRET=
+
+# Comma-separated list of Origins allowed to open a match WebSocket
+# (checked against the `Origin` header on `GET /match/:id/ws`).
+ALLOWED_ORIGINS=http://localhost:3000

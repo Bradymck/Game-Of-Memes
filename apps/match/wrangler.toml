@@ -1,0 +1,32 @@
+name = "gom-match"
+main = "src/index.ts"
+compatibility_date = "2026-08-01"
+
+# No `account_id` on purpose — this Worker is local-only in stage 4a
+# (`wrangler dev`, `@cloudflare/vitest-pool-workers`). Setting one is the
+# first step toward `wrangler deploy`, which is explicitly out of scope
+# here (see apps/match/README.md).
+
+[[durable_objects.bindings]]
+name = "MATCH_ROOM"
+class_name = "MatchRoom"
+
+[[durable_objects.bindings]]
+name = "LOBBY"
+class_name = "Lobby"
+
+# SQLite-backed storage for both classes: point-in-time recovery, no
+# 128 KiB per-value cap, and real SQL for MatchRoom's `events` log table
+# (see docs/adr/002-durable-objects-match-server.md and the plan's "Match
+# server" section). `new_sqlite_classes` (not `new_classes`) is what
+# selects SQLite storage for a Durable Object class on its first
+# migration.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["MatchRoom", "Lobby"]
+
+# `TICKET_HMAC_SECRET` and `ALLOWED_ORIGINS` are read from `.dev.vars`
+# locally (see `.dev.vars.example`) and would be real Worker secrets/vars
+# in any deployed environment (out of scope for stage 4a) — neither is
+# declared under `[vars]` here so no value, placeholder or otherwise,
+# ever lands in committed config.
