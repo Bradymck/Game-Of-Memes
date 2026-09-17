@@ -80,6 +80,35 @@ describe("Mulligan", () => {
     expect(result.events.some((e) => e.type === "CardDrawn")).toBe(false);
   });
 
+  it("keeping every card leaves rngCursor and deck order unchanged (no RNG draws)", () => {
+    // Reviewer's repro: `resolveMulligan` called `fisherYates` twice
+    // UNCONDITIONALLY — once to draw replacements, once to shuffle the
+    // mulliganed cards back in — even when there was nothing to redraw and
+    // nothing to shuffle back (a keep-all mulligan, `redrawCount === 0`).
+    // That silently advanced the RNG cursor on a no-op mulligan, desyncing
+    // every subsequent shuffle/draw in the match from what a keep-all
+    // mulligan should produce. This RNG-cursor shift — not any rules
+    // change — is the real reason the golden replay fixtures and the AI
+    // sim's determinism hash drifted after this fix landed.
+    const { ctx, state } = freshMatch();
+    const hand = state.players[P1]!.zones.hand.map((c) => c.instanceId);
+    const deckBefore = state.players[P1]!.zones.deck.map((c) => c.instanceId);
+    const cursorBefore = state.rngCursor;
+
+    const result = applyCommand(
+      state,
+      { type: "Mulligan", playerId: P1, keepInstanceIds: hand },
+      ctx,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    expect(result.state.rngCursor).toBe(cursorBefore);
+    expect(
+      result.state.players[P1]!.zones.deck.map((c) => c.instanceId),
+    ).toEqual(deckBefore);
+  });
+
   it("stays in the mulligan phase until both players have mulliganed", () => {
     const { ctx, state } = freshMatch();
     const handP1 = state.players[P1]!.zones.hand.map((c) => c.instanceId);

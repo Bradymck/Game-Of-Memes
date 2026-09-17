@@ -120,11 +120,8 @@
     {
       "type": "PlayCard",
       "playerId": "p1",
-      "instanceId": "p1-17",
-      "target": {
-        "kind": "minion",
-        "instanceId": "p2-3"
-      }
+      "instanceId": "p1-16",
+      "boardIndex": 1
     },
     {
       "type": "Attack",
@@ -142,10 +139,10 @@
     {
       "type": "PlayCard",
       "playerId": "p2",
-      "instanceId": "p2-20",
+      "instanceId": "p2-23",
       "target": {
-        "kind": "hero",
-        "playerId": "p1"
+        "kind": "minion",
+        "instanceId": "p1-16"
       }
     },
     {
@@ -164,13 +161,22 @@
     {
       "type": "PlayCard",
       "playerId": "p1",
-      "instanceId": "p1-4",
-      "boardIndex": 1
+      "instanceId": "p1-22",
+      "boardIndex": 2
     },
     {
       "type": "Attack",
       "playerId": "p1",
       "attackerInstanceId": "p1-9",
+      "target": {
+        "kind": "hero",
+        "playerId": "p2"
+      }
+    },
+    {
+      "type": "Attack",
+      "playerId": "p1",
+      "attackerInstanceId": "p1-16",
       "target": {
         "kind": "minion",
         "instanceId": "p2-3"
@@ -183,17 +189,8 @@
     {
       "type": "PlayCard",
       "playerId": "p2",
-      "instanceId": "p2-18",
+      "instanceId": "p2-10",
       "boardIndex": 0
-    },
-    {
-      "type": "PlayCard",
-      "playerId": "p2",
-      "instanceId": "p2-8",
-      "target": {
-        "kind": "minion",
-        "instanceId": "p2-18"
-      }
     },
     {
       "type": "EndTurn",
@@ -202,10 +199,10 @@
     {
       "type": "PlayCard",
       "playerId": "p1",
-      "instanceId": "p1-8",
+      "instanceId": "p1-11",
       "target": {
-        "kind": "minion",
-        "instanceId": "p2-18"
+        "kind": "hero",
+        "playerId": "p1"
       }
     },
     {
@@ -214,27 +211,32 @@
       "instanceId": "p1-2",
       "target": {
         "kind": "hero",
-        "playerId": "p1"
+        "playerId": "p2"
       }
     },
     {
       "type": "Attack",
       "playerId": "p1",
-      "attackerInstanceId": "p1-4",
+      "attackerInstanceId": "p1-22",
+      "target": {
+        "kind": "minion",
+        "instanceId": "p2-10"
+      }
+    },
+    {
+      "type": "Attack",
+      "playerId": "p1",
+      "attackerInstanceId": "p1-9",
       "target": {
         "kind": "hero",
         "playerId": "p2"
       }
     },
     {
-      "type": "EndTurn",
-      "playerId": "p1"
-    },
-    {
       "type": "Concede",
-      "playerId": "p2"
+      "playerId": "p1"
     }
   ],
-  "expectedHash": "e170da308f40ea8d",
-  "expectedEventCount": 46
+  "expectedHash": "84c6df4e48b6807c",
+  "expectedEventCount": 51
 }

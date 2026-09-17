@@ -43,7 +43,7 @@ const DETERMINISM_MATCHES = 50;
  *   '
  * ...and only after confirming the behavior change was intentional.
  */
-const EXPECTED_STATS_HASH = "8f7533040197cd83";
+const EXPECTED_STATS_HASH = "573128c155f973a4";
 
 function runDeterminismBatch() {
   return runMatches({

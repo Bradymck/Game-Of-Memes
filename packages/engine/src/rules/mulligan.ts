@@ -1,5 +1,5 @@
 import type { EngineContext } from "../types/cards";
-import type { MatchState, PlayerId } from "../types/state";
+import type { CardInstance, MatchState, PlayerId } from "../types/state";
 import type { MatchEvent } from "../types/events";
 import type { Rng } from "../rng";
 import { fisherYates } from "../rng";
@@ -33,13 +33,26 @@ export function resolveMulligan(
   // slicing the first N cards off the combined pile) could hand the same
   // card right back to the player who just threw it away, defeating the
   // point of mulliganing it.
+  //
+  // Both shuffles are skipped entirely when there is nothing to redraw
+  // and nothing to shuffle back in (`mulliganed.length === 0`, a keep-all
+  // mulligan). Calling `fisherYates` unconditionally here used to consume
+  // two RNG draws even on a no-op mulligan, silently shifting
+  // `rngCursor` for the rest of the match — the real bug behind the
+  // golden-fixture/AI-sim-hash drift this fix regenerates, not a rules
+  // change. See `__tests__/mulligan.test.ts`'s "keeping every card leaves
+  // rngCursor ... unchanged" test.
   const redrawCount = mulliganed.length;
-  const shuffledDeck = fisherYates(player.zones.deck, rng);
-  const redrawn = shuffledDeck.slice(0, redrawCount);
-  const remainingDeck = fisherYates(
-    [...mulliganed, ...shuffledDeck.slice(redrawCount)],
-    rng,
-  );
+  let redrawn: CardInstance[] = [];
+  let remainingDeck = player.zones.deck;
+  if (redrawCount > 0) {
+    const shuffledDeck = fisherYates(player.zones.deck, rng);
+    redrawn = shuffledDeck.slice(0, redrawCount);
+    remainingDeck = fisherYates(
+      [...mulliganed, ...shuffledDeck.slice(redrawCount)],
+      rng,
+    );
+  }
 
   let nextState = updatePlayer(state, playerId, (p) => ({
     ...p,

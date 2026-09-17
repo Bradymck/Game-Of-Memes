@@ -100,7 +100,7 @@
     {
       "type": "PlayCard",
       "playerId": "p1",
-      "instanceId": "p1-4",
+      "instanceId": "p1-15",
       "boardIndex": 0
     },
     {
@@ -116,7 +116,7 @@
     {
       "type": "PlayCard",
       "playerId": "p2",
-      "instanceId": "p2-12",
+      "instanceId": "p2-4",
       "boardIndex": 1
     },
     {
@@ -126,7 +126,7 @@
     {
       "type": "Attack",
       "playerId": "p1",
-      "attackerInstanceId": "p1-4",
+      "attackerInstanceId": "p1-15",
       "target": {
         "kind": "hero",
         "playerId": "p2"
@@ -145,26 +145,24 @@
     {
       "type": "PlayCard",
       "playerId": "p2",
-      "instanceId": "p2-24",
-      "boardIndex": 2
-    },
-    {
-      "type": "PlayCard",
-      "playerId": "p2",
       "instanceId": "p2-29",
-      "boardIndex": 3
+      "boardIndex": 2
     },
     {
       "type": "EndTurn",
       "playerId": "p2"
     },
     {
+      "type": "EndTurn",
+      "playerId": "p1"
+    },
+    {
       "type": "PlayCard",
-      "playerId": "p1",
-      "instanceId": "p1-13",
-      "boardIndex": 2
+      "playerId": "p2",
+      "instanceId": "p2-2",
+      "boardIndex": 3
     }
   ],
-  "expectedHash": "0502ae15f3b9a664",
+  "expectedHash": "554d3b8435c559b3",
   "expectedEventCount": 30
 }
