@@ -1,0 +1,106 @@
+import { describe, expect, it } from "vitest";
+import { createRegistry } from "../src/registry";
+import { STARTER_SET } from "../src/starter";
+import {
+  UNRESTRICTED_FORMAT,
+  isStarterDefinitionId,
+  validateDeckAgainstFormat,
+  fillWithStarterCards,
+} from "../src/deck/format";
+import { isGenericDefinitionId } from "../src/validateDeck";
+
+const registry = createRegistry(STARTER_SET);
+
+describe("isStarterDefinitionId", () => {
+  it("matches every real STARTER_SET id", () => {
+    for (const def of STARTER_SET) {
+      expect(isStarterDefinitionId(def.id)).toBe(true);
+    }
+  });
+
+  it("does not match a collection-namespaced or legacy id", () => {
+    expect(isStarterDefinitionId("based-kids/common-generic")).toBe(false);
+    expect(isStarterDefinitionId("legacy/0xabc-1")).toBe(false);
+    expect(isStarterDefinitionId("synthetic/token-1-1")).toBe(false);
+  });
+});
+
+describe("isGenericDefinitionId — stage 2a collapsed-sparse-design ids", () => {
+  it("treats a classifier collapsed-sparse id as generic (uncapped)", () => {
+    expect(isGenericDefinitionId("based-kids/common-generic")).toBe(true);
+    expect(isGenericDefinitionId("jbm-ohio-city/legendary-generic")).toBe(true);
+  });
+
+  it("does NOT treat a rich (non-collapsed) design id as generic", () => {
+    expect(isGenericDefinitionId("jbm-ohio-city/ricky-a1b2c3d4")).toBe(false);
+  });
+
+  it("still treats legacy/-prefixed ids as generic (unchanged behavior)", () => {
+    expect(isGenericDefinitionId("legacy/0xabc-1")).toBe(true);
+  });
+});
+
+describe("validateDeckAgainstFormat", () => {
+  function legalFiller(size: number): string[] {
+    const filler: string[] = [];
+    for (const def of STARTER_SET) {
+      const cap = def.rarity === "Legendary" || def.rarity === "Mythic" ? 1 : 2;
+      for (let i = 0; i < cap && filler.length < size; i++) filler.push(def.id);
+      if (filler.length >= size) break;
+    }
+    return filler;
+  }
+
+  it("passes a structurally legal deck under the unrestricted format", () => {
+    const deck = legalFiller(30);
+    expect(
+      validateDeckAgainstFormat(deck, registry, UNRESTRICTED_FORMAT),
+    ).toEqual({ ok: true });
+  });
+
+  it("rejects a deck containing a banned card", () => {
+    const deck = legalFiller(30);
+    const format = { ...UNRESTRICTED_FORMAT, bannedDefinitionIds: [deck[0]!] };
+    const result = validateDeckAgainstFormat(deck, registry, format);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.some((e) => e.message.includes("is banned"))).toBe(
+        true,
+      );
+    }
+  });
+
+  it('a "standard" policy format rejects starter cards', () => {
+    const deck = legalFiller(30);
+    const format = { name: "standard", policy: "standard" as const };
+    const result = validateDeckAgainstFormat(deck, registry, format);
+    expect(result.ok).toBe(false);
+  });
+});
+
+describe("fillWithStarterCards", () => {
+  it("fills the remaining slots deterministically, respecting copy caps", () => {
+    const deck = fillWithStarterCards([], 30, STARTER_SET);
+    expect(deck).toHaveLength(30);
+    expect(validateDeckAgainstFormat(deck, registry)).toEqual({ ok: true });
+  });
+
+  it("keeps already-owned cards and only fills the gap", () => {
+    const owned = ["common-pup", "common-pup"];
+    const deck = fillWithStarterCards(owned, 10, STARTER_SET);
+    expect(deck.slice(0, 2)).toEqual(owned);
+    expect(deck).toHaveLength(10);
+  });
+
+  it("truncates rather than pads when already at/over target size", () => {
+    const owned = Array.from({ length: 35 }, () => "common-pup");
+    const deck = fillWithStarterCards(owned, 30, STARTER_SET);
+    expect(deck).toHaveLength(30);
+  });
+
+  it("running it twice on the same input produces the same deck (deterministic, no RNG)", () => {
+    const a = fillWithStarterCards(["common-pup"], 30, STARTER_SET);
+    const b = fillWithStarterCards(["common-pup"], 30, STARTER_SET);
+    expect(a).toEqual(b);
+  });
+});
