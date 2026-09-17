@@ -180,7 +180,7 @@ describe("Error codes for every illegal command", () => {
   });
 
   it("UNKNOWN_CARD_DEFINITION when the ctx registry doesn't recognize the card's definitionId", () => {
-    const { ctx, state } = freshMainPhaseMatch({
+    const { state } = freshMainPhaseMatch({
       deckP1: repeatedDeck("vanilla-1-1"),
     });
     const instanceId = state.players[P1]!.zones.hand[0]!.instanceId;

@@ -137,7 +137,7 @@ describe("easy difficulty", () => {
         makeHandCard({ instanceId: "h2", manaCost: 1, canPlay: true }),
         makeHandCard({ instanceId: "h3", manaCost: 1, canPlay: true }),
       ];
-      let played = new Set<string>();
+      const played = new Set<string>();
       // Simulate one turn: keep asking the policy until it stops playing
       // cards (an EndTurn/Attack answer), shrinking `hand` as cards are
       // "played" so a played card is never offered again this turn.
@@ -327,6 +327,12 @@ describe("hard difficulty", () => {
     const faceFraction = faceAttacks / STAT_ITERATIONS;
     expect(faceFraction).toBeGreaterThan(0.35);
     expect(faceFraction).toBeLessThan(0.65);
+
+    // The other half of the named 50/50 split — previously computed but
+    // never actually asserted.
+    const minionFraction = minionAttacks / STAT_ITERATIONS;
+    expect(minionFraction).toBeGreaterThan(0.35);
+    expect(minionFraction).toBeLessThan(0.65);
   });
 
   it("always trades into the single highest-attack minion when it can't kill anything", () => {

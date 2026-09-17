@@ -5,7 +5,6 @@ import { repeatedDeck } from "./fixtures/content";
 import {
   BIG_MANA_RULESET,
   P1,
-  P2,
   freshMainPhaseMatch,
   playCardByDefinition,
 } from "./fixtures/harness";
