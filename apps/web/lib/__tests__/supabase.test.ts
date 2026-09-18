@@ -2,14 +2,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * Regression coverage for finding 2: `lib/supabase.ts` used to construct
- * both clients at MODULE SCOPE, which threw immediately if the relevant
- * env vars were missing (`createClient` validates the URL synchronously).
- * `next build` collects `app/api/matches/route.ts` (which imports this
- * module) even though nothing at build time actually needs a working
- * Supabase client — only a real request to that route does. The fix
- * defers client construction to first CALL, not import; these tests
- * assert import never throws, and that the throw (when it happens at all)
- * only happens once a getter is actually invoked without the required env.
+ * its client at MODULE SCOPE, which threw immediately if the relevant env
+ * vars were missing (`createClient` validates the URL synchronously).
+ * `next build` collects `app/api/leaderboard/route.ts` (which imports
+ * this module) even though nothing at build time actually needs a
+ * working Supabase client — only a real request to that route does. The
+ * fix defers client construction to first CALL, not import; these tests
+ * assert import never throws, and that the throw (when it happens at
+ * all) only happens once `getSupabase()` is actually invoked without the
+ * required env.
+ *
+ * Phase 6: `getSupabaseAdmin()` (service-role key) is gone from this
+ * module entirely — apps/web has no legitimate reason to hold a
+ * service-role key anymore (see `lib/supabase.ts`'s doc comment); the
+ * match server is the only Supabase writer now.
  */
 
 const ORIGINAL_ENV = { ...process.env };
@@ -28,18 +34,8 @@ describe("lib/supabase.ts", () => {
     process.env = { ...ORIGINAL_ENV };
     delete process.env.NEXT_PUBLIC_SUPABASE_URL;
     delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
 
     await expect(import("../supabase")).resolves.toBeDefined();
-  });
-
-  it("getSupabaseAdmin() throws a clear, actionable error at CALL time when env is missing", async () => {
-    process.env = { ...ORIGINAL_ENV };
-    delete process.env.NEXT_PUBLIC_SUPABASE_URL;
-    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-    const mod = await import("../supabase");
-    expect(() => mod.getSupabaseAdmin()).toThrow(/NEXT_PUBLIC_SUPABASE_URL/);
   });
 
   it("getSupabase() throws a clear, actionable error at CALL time when env is missing", async () => {
@@ -56,12 +52,16 @@ describe("lib/supabase.ts", () => {
       ...ORIGINAL_ENV,
       NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co",
       NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-key",
-      SUPABASE_SERVICE_ROLE_KEY: "service-role-key",
     };
 
     const mod = await import("../supabase");
-    const admin1 = mod.getSupabaseAdmin();
-    const admin2 = mod.getSupabaseAdmin();
-    expect(admin1).toBe(admin2);
+    const client1 = mod.getSupabase();
+    const client2 = mod.getSupabase();
+    expect(client1).toBe(client2);
+  });
+
+  it("does not export a service-role admin client", async () => {
+    const mod = await import("../supabase");
+    expect((mod as Record<string, unknown>).getSupabaseAdmin).toBeUndefined();
   });
 });

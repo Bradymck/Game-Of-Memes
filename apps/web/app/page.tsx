@@ -338,6 +338,14 @@ function PreMatchScreen({
           Build a custom deck
         </a>
 
+        <a
+          href="/leaderboard"
+          data-testid="leaderboard-link"
+          className="text-center text-amber-200/60 text-sm underline hover:text-amber-200"
+        >
+          Leaderboard
+        </a>
+
         {collectionError && (
           <p
             className="text-red-400 text-sm text-center"
