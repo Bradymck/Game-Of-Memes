@@ -5,207 +5,62 @@
   "samples": [
     {
       "tokenId": "683",
+      "rarityOnChain": 1,
+      "computedMetadataId": "698a18b8ed36388be76f0223",
       "metadata": {
-        "name": "JBM: OHIO CITY #683",
-        "description": "Buy JBM: OHIO CITY Booster Packs on vibe.market",
-        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa26d345b-3b1d-45ad-b202-51247aac4400%2Fpublic",
+        "name": "JBM: OHIO CITY #17",
         "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa26d345b-3b1d-45ad-b202-51247aac4400%2Fpublic",
-        "external_url": "https://vibechain.com/market/0xdc7d37cae0497495f70492ca5824db8f81425695",
-        "attributes": [
-          {
-            "trait_type": "Rarity",
-            "value": "Common",
-            "display_type": "string"
-          },
-          {
-            "trait_type": "Randomness",
-            "value": 879103,
-            "display_type": "number"
-          },
-          {
-            "trait_type": "Status",
-            "value": "Burned"
-          },
-          {
-            "trait_type": "Wear",
-            "value": "Lightly Played"
-          },
-          {
-            "trait_type": "Wear Value",
-            "value": 0.3281593845,
-            "display_type": "number",
-            "max_value": 1
-          },
-          {
-            "trait_type": "Foil",
-            "value": "None"
-          }
-        ],
-        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa26d345b-3b1d-45ad-b202-51247aac4400%2Fpublic&wear=0.3281593845&foil=Normal"
+        "traits": [],
+        "wear": "0.3281593845",
+        "foil": "Normal"
       }
     },
     {
       "tokenId": "1365",
+      "rarityOnChain": 2,
+      "computedMetadataId": "698a18b8ed36388be76f021b",
       "metadata": {
-        "name": "JBM: OHIO CITY #1365",
-        "description": "Buy JBM: OHIO CITY Booster Packs on vibe.market",
-        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F155a7e55-f73e-4698-f5f8-63afe1c58400%2Fpublic",
+        "name": "JBM: OHIO CITY #9",
         "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F155a7e55-f73e-4698-f5f8-63afe1c58400%2Fpublic",
-        "external_url": "https://vibechain.com/market/0xdc7d37cae0497495f70492ca5824db8f81425695",
-        "attributes": [
-          {
-            "trait_type": "Rarity",
-            "value": "Rare",
-            "display_type": "string"
-          },
-          {
-            "trait_type": "Randomness",
-            "value": 220746,
-            "display_type": "number"
-          },
-          {
-            "trait_type": "Status",
-            "value": "Burned"
-          },
-          {
-            "trait_type": "Wear",
-            "value": "Mint"
-          },
-          {
-            "trait_type": "Wear Value",
-            "value": 0.1898614044,
-            "display_type": "number",
-            "max_value": 1
-          },
-          {
-            "trait_type": "Foil",
-            "value": "None"
-          }
-        ],
-        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F155a7e55-f73e-4698-f5f8-63afe1c58400%2Fpublic&wear=0.1898614044&foil=Normal"
+        "traits": [],
+        "wear": "0.1898614044",
+        "foil": "Normal"
       }
     },
     {
       "tokenId": "2048",
+      "rarityOnChain": 2,
+      "computedMetadataId": "698a18b8ed36388be76f021b",
       "metadata": {
-        "name": "JBM: OHIO CITY #2048",
-        "description": "Buy JBM: OHIO CITY Booster Packs on vibe.market",
-        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F155a7e55-f73e-4698-f5f8-63afe1c58400%2Fpublic",
+        "name": "JBM: OHIO CITY #9",
         "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F155a7e55-f73e-4698-f5f8-63afe1c58400%2Fpublic",
-        "external_url": "https://vibechain.com/market/0xdc7d37cae0497495f70492ca5824db8f81425695",
-        "attributes": [
-          {
-            "trait_type": "Rarity",
-            "value": "Rare",
-            "display_type": "string"
-          },
-          {
-            "trait_type": "Randomness",
-            "value": 249864,
-            "display_type": "number"
-          },
-          {
-            "trait_type": "Status",
-            "value": "Burned"
-          },
-          {
-            "trait_type": "Wear",
-            "value": "Lightly Played"
-          },
-          {
-            "trait_type": "Wear Value",
-            "value": 0.3765851309,
-            "display_type": "number",
-            "max_value": 1
-          },
-          {
-            "trait_type": "Foil",
-            "value": "None"
-          }
-        ],
-        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F155a7e55-f73e-4698-f5f8-63afe1c58400%2Fpublic&wear=0.3765851309&foil=Normal"
+        "traits": [],
+        "wear": "0.3765851309",
+        "foil": "Normal"
       }
     },
     {
       "tokenId": "2731",
+      "rarityOnChain": 2,
+      "computedMetadataId": "698a18b8ed36388be76f0214",
       "metadata": {
-        "name": "JBM: OHIO CITY #2731",
-        "description": "Buy JBM: OHIO CITY Booster Packs on vibe.market",
-        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F7ca6effe-cbae-430f-b81f-fdf8f0e10800%2Fpublic",
+        "name": "JBM: OHIO CITY #2",
         "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F7ca6effe-cbae-430f-b81f-fdf8f0e10800%2Fpublic",
-        "external_url": "https://vibechain.com/market/0xdc7d37cae0497495f70492ca5824db8f81425695",
-        "attributes": [
-          {
-            "trait_type": "Rarity",
-            "value": "Rare",
-            "display_type": "string"
-          },
-          {
-            "trait_type": "Randomness",
-            "value": 329934,
-            "display_type": "number"
-          },
-          {
-            "trait_type": "Status",
-            "value": "Burned"
-          },
-          {
-            "trait_type": "Wear",
-            "value": "Moderately Played"
-          },
-          {
-            "trait_type": "Wear Value",
-            "value": 0.5655779046,
-            "display_type": "number",
-            "max_value": 1
-          },
-          {
-            "trait_type": "Foil",
-            "value": "None"
-          }
-        ],
-        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F7ca6effe-cbae-430f-b81f-fdf8f0e10800%2Fpublic&wear=0.5655779046&foil=Normal"
+        "traits": [],
+        "wear": "0.5655779046",
+        "foil": "Normal"
       }
     },
     {
       "tokenId": "3413",
+      "rarityOnChain": 3,
+      "computedMetadataId": "698a18b8ed36388be76f0225",
       "metadata": {
-        "name": "JBM: OHIO CITY #3413",
-        "description": "Buy JBM: OHIO CITY Booster Packs on vibe.market",
-        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb023fb38-37c5-43e1-8d34-7fd561cac900%2Fpublic",
+        "name": "JBM: OHIO CITY #19",
         "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb023fb38-37c5-43e1-8d34-7fd561cac900%2Fpublic",
-        "external_url": "https://vibechain.com/market/0xdc7d37cae0497495f70492ca5824db8f81425695",
-        "attributes": [
-          {
-            "trait_type": "Rarity",
-            "value": "Epic",
-            "display_type": "string"
-          },
-          {
-            "trait_type": "Randomness",
-            "value": 16785,
-            "display_type": "number"
-          },
-          {
-            "trait_type": "Status",
-            "value": "Burned"
-          },
-          {
-            "trait_type": "Wear",
-            "value": "Moderately Played"
-          },
-          {
-            "trait_type": "Wear Value",
-            "value": 0.6818564437,
-            "display_type": "number",
-            "max_value": 1
-          },
-          {
-            "trait_type": "Foil",
-            "value": "None"
-          }
-        ],
-        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb023fb38-37c5-43e1-8d34-7fd561cac900%2Fpublic&wear=0.6818564437&foil=Normal"
+        "traits": [],
+        "wear": "0.6818564437",
+        "foil": "Normal"
       }
     }
   ]

@@ -5,207 +5,62 @@
   "samples": [
     {
       "tokenId": "372",
+      "rarityOnChain": 1,
+      "computedMetadataId": "68fa464c283dfc8af41f0e48",
       "metadata": {
-        "name": "UNALIKE FACES #372",
-        "description": "Buy UNALIKE FACES Booster Packs on vibe.market",
-        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd6337de6-b3e8-4e05-badd-6d81ad2b6400%2Fpublic",
+        "name": "UNALIKE FACES #5",
         "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd6337de6-b3e8-4e05-badd-6d81ad2b6400%2Fpublic",
-        "external_url": "https://vibechain.com/market/0xea6045410d3024b5fb22aa531c13a31dae0a56ea",
-        "attributes": [
-          {
-            "trait_type": "Rarity",
-            "value": "Common",
-            "display_type": "string"
-          },
-          {
-            "trait_type": "Randomness",
-            "value": 376978,
-            "display_type": "number"
-          },
-          {
-            "trait_type": "Status",
-            "value": "Burned"
-          },
-          {
-            "trait_type": "Wear",
-            "value": "Lightly Played"
-          },
-          {
-            "trait_type": "Wear Value",
-            "value": 0.3236367028,
-            "display_type": "number",
-            "max_value": 1
-          },
-          {
-            "trait_type": "Foil",
-            "value": "None"
-          }
-        ],
-        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd6337de6-b3e8-4e05-badd-6d81ad2b6400%2Fpublic&wear=0.3236367028&foil=Normal"
+        "traits": [],
+        "wear": "0.3236367028",
+        "foil": "Normal"
       }
     },
     {
       "tokenId": "2234",
+      "rarityOnChain": 1,
+      "computedMetadataId": "68fa464c283dfc8af41f0e48",
       "metadata": {
-        "name": "UNALIKE FACES #2234",
-        "description": "Buy UNALIKE FACES Booster Packs on vibe.market",
-        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd6337de6-b3e8-4e05-badd-6d81ad2b6400%2Fpublic",
+        "name": "UNALIKE FACES #5",
         "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd6337de6-b3e8-4e05-badd-6d81ad2b6400%2Fpublic",
-        "external_url": "https://vibechain.com/market/0xea6045410d3024b5fb22aa531c13a31dae0a56ea",
-        "attributes": [
-          {
-            "trait_type": "Rarity",
-            "value": "Common",
-            "display_type": "string"
-          },
-          {
-            "trait_type": "Randomness",
-            "value": 759541,
-            "display_type": "number"
-          },
-          {
-            "trait_type": "Status",
-            "value": "Burned"
-          },
-          {
-            "trait_type": "Wear",
-            "value": "Lightly Played"
-          },
-          {
-            "trait_type": "Wear Value",
-            "value": 0.3415940703,
-            "display_type": "number",
-            "max_value": 1
-          },
-          {
-            "trait_type": "Foil",
-            "value": "None"
-          }
-        ],
-        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd6337de6-b3e8-4e05-badd-6d81ad2b6400%2Fpublic&wear=0.3415940703&foil=Normal"
+        "traits": [],
+        "wear": "0.3415940703",
+        "foil": "Normal"
       }
     },
     {
       "tokenId": "2731",
+      "rarityOnChain": 3,
+      "computedMetadataId": "68fa464c283dfc8af41f0e46",
       "metadata": {
-        "name": "UNALIKE FACES #2731",
-        "description": "Buy UNALIKE FACES Booster Packs on vibe.market",
-        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F48faf230-69dd-4d05-c271-00adfaf64800%2Fpublic",
+        "name": "UNALIKE FACES #3",
         "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F48faf230-69dd-4d05-c271-00adfaf64800%2Fpublic",
-        "external_url": "https://vibechain.com/market/0xea6045410d3024b5fb22aa531c13a31dae0a56ea",
-        "attributes": [
-          {
-            "trait_type": "Rarity",
-            "value": "Epic",
-            "display_type": "string"
-          },
-          {
-            "trait_type": "Randomness",
-            "value": 58930,
-            "display_type": "number"
-          },
-          {
-            "trait_type": "Status",
-            "value": "Burned"
-          },
-          {
-            "trait_type": "Wear",
-            "value": "Moderately Played"
-          },
-          {
-            "trait_type": "Wear Value",
-            "value": 0.7423554265,
-            "display_type": "number",
-            "max_value": 1
-          },
-          {
-            "trait_type": "Foil",
-            "value": "None"
-          }
-        ],
-        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F48faf230-69dd-4d05-c271-00adfaf64800%2Fpublic&wear=0.7423554265&foil=Normal"
+        "traits": [],
+        "wear": "0.7423554265",
+        "foil": "Normal"
       }
     },
     {
       "tokenId": "2979",
+      "rarityOnChain": 1,
+      "computedMetadataId": "68fa464c283dfc8af41f0e48",
       "metadata": {
-        "name": "UNALIKE FACES #2979",
-        "description": "Buy UNALIKE FACES Booster Packs on vibe.market",
-        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd6337de6-b3e8-4e05-badd-6d81ad2b6400%2Fpublic",
+        "name": "UNALIKE FACES #5",
         "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd6337de6-b3e8-4e05-badd-6d81ad2b6400%2Fpublic",
-        "external_url": "https://vibechain.com/market/0xea6045410d3024b5fb22aa531c13a31dae0a56ea",
-        "attributes": [
-          {
-            "trait_type": "Rarity",
-            "value": "Common",
-            "display_type": "string"
-          },
-          {
-            "trait_type": "Randomness",
-            "value": 647005,
-            "display_type": "number"
-          },
-          {
-            "trait_type": "Status",
-            "value": "Burned"
-          },
-          {
-            "trait_type": "Wear",
-            "value": "Moderately Played"
-          },
-          {
-            "trait_type": "Wear Value",
-            "value": 0.6285738972,
-            "display_type": "number",
-            "max_value": 1
-          },
-          {
-            "trait_type": "Foil",
-            "value": "None"
-          }
-        ],
-        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd6337de6-b3e8-4e05-badd-6d81ad2b6400%2Fpublic&wear=0.6285738972&foil=Normal"
+        "traits": [],
+        "wear": "0.6285738972",
+        "foil": "Normal"
       }
     },
     {
       "tokenId": "3413",
+      "rarityOnChain": 1,
+      "computedMetadataId": "68fa464c283dfc8af41f0e48",
       "metadata": {
-        "name": "UNALIKE FACES #3413",
-        "description": "Buy UNALIKE FACES Booster Packs on vibe.market",
-        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd6337de6-b3e8-4e05-badd-6d81ad2b6400%2Fpublic",
+        "name": "UNALIKE FACES #5",
         "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd6337de6-b3e8-4e05-badd-6d81ad2b6400%2Fpublic",
-        "external_url": "https://vibechain.com/market/0xea6045410d3024b5fb22aa531c13a31dae0a56ea",
-        "attributes": [
-          {
-            "trait_type": "Rarity",
-            "value": "Common",
-            "display_type": "string"
-          },
-          {
-            "trait_type": "Randomness",
-            "value": 495144,
-            "display_type": "number"
-          },
-          {
-            "trait_type": "Status",
-            "value": "Burned"
-          },
-          {
-            "trait_type": "Wear",
-            "value": "Moderately Played"
-          },
-          {
-            "trait_type": "Wear Value",
-            "value": 0.5527270553,
-            "display_type": "number",
-            "max_value": 1
-          },
-          {
-            "trait_type": "Foil",
-            "value": "None"
-          }
-        ],
-        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd6337de6-b3e8-4e05-badd-6d81ad2b6400%2Fpublic&wear=0.5527270553&foil=Normal"
+        "traits": [],
+        "wear": "0.5527270553",
+        "foil": "Normal"
       }
     }
   ]

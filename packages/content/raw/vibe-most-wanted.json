@@ -643,28 +643,6 @@
       ]
     },
     {
-      "id": "69815149652fe76ed43ccf50",
-      "name": "Vibe Most Wanted #2",
-      "description": "",
-      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5fdef419-576e-48e1-3dc3-dfaa42367400%2Fpublic",
-      "rarity": "Rare",
-      "tokenRange": {
-        "start": 184700,
-        "end": 214699,
-        "count": 30000
-      },
-      "traits": [
-        {
-          "key": "name",
-          "value": "bradymck"
-        },
-        {
-          "key": "crime",
-          "value": "Just a boomer"
-        }
-      ]
-    },
-    {
       "id": "69815149652fe76ed43ccf53",
       "name": "Vibe Most Wanted #8",
       "description": "",
@@ -1104,7 +1082,7 @@
       "id": "69815149652fe76ed43ccf8e",
       "name": "Vibe Most Wanted #2",
       "description": "",
-      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5bfa5c3a-28b5-4d12-987f-e21888379800%2Fpublic",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F30a91bf6-43f8-4d0a-f846-821631d05200%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
       "rarity": "Common",
       "tokenRange": {
         "start": 866940,

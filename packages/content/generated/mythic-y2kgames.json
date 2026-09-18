@@ -1,14 +1,39 @@
 [
   {
-    "id": "mythic-y2kgames/final-fantasy",
-    "name": "Mythic y2kGames #16",
-    "type": "Creature",
-    "manaCost": 9,
-    "attack": 8,
-    "health": 8,
-    "keywords": [
-      "DivineShield"
+    "id": "mythic-y2kgames/common-generic",
+    "name": "Mythic y2kGames (Common)",
+    "type": "Artifact",
+    "manaCost": 2,
+    "durability": 2,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "aura"
+        },
+        "effect": {
+          "kind": "buff",
+          "selector": {
+            "kind": "allMinions",
+            "side": "self"
+          },
+          "attack": 0,
+          "health": 1
+        }
+      }
     ],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5f3efe9c-eb24-4370-910e-64b5a9754500%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/epic-generic",
+    "name": "Mythic y2kGames (Epic)",
+    "type": "Spell",
+    "manaCost": 4,
+    "keywords": [],
     "effects": [
       {
         "trigger": {
@@ -19,18 +44,18 @@
           "selector": {
             "kind": "heroSelf"
           },
-          "amount": 8
+          "amount": 6
         }
       }
     ],
-    "rarity": "Mythic",
+    "rarity": "Epic",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F05d20aab-f4a0-4415-7c12-fcc717985b00%2Fpublic",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F6a6f584a-6c7b-46ee-0963-cf008763c200%2Fpublic",
       "ticker": "$MYTHICY2KG"
     }
   },
   {
-    "id": "mythic-y2kgames/final-fantasy-174700",
+    "id": "mythic-y2kgames/final-fantasy-6912a3fb429008c799458dde",
     "name": "Mythic y2kGames #13",
     "type": "Creature",
     "manaCost": 3,
@@ -48,14 +73,177 @@
     }
   },
   {
-    "id": "mythic-y2kgames/final-fantasy-3576",
+    "id": "mythic-y2kgames/final-fantasy-6912a3fb429008c799458df0",
+    "name": "Mythic y2kGames #1",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt",
+      "DivineShield"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5f3efe9c-eb24-4370-910e-64b5a9754500%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/final-fantasy-6912a3fb429008c799458df4",
+    "name": "Mythic y2kGames #12",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt",
+      "DivineShield"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fdb381ab3-86e8-4e5f-51ba-810078e74200%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/final-fantasy-6912a3fb429008c799458df6",
+    "name": "Mythic y2kGames #11",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt",
+      "DivineShield"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fea94e7c8-7a55-4265-84a0-55c3ad788600%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/final-fantasy-69150e62b63658083bf8d1dd",
+    "name": "Mythic y2kGames #13",
+    "type": "Creature",
+    "manaCost": 3,
+    "attack": 3,
+    "health": 3,
+    "keywords": [
+      "Charge",
+      "DivineShield"
+    ],
+    "effects": [],
+    "rarity": "Rare",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F31de3d23-b160-4b76-b05e-a3e60c1f8700%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/final-fantasy-69150e62b63658083bf8d1ef",
+    "name": "Mythic y2kGames #1",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "DivineShield"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5f3efe9c-eb24-4370-910e-64b5a9754500%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/final-fantasy-69150e62b63658083bf8d1f3",
+    "name": "Mythic y2kGames #12",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "DivineShield"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fdb381ab3-86e8-4e5f-51ba-810078e74200%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/final-fantasy-69150e62b63658083bf8d1f5",
+    "name": "Mythic y2kGames #11",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "DivineShield"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fea94e7c8-7a55-4265-84a0-55c3ad788600%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/final-fantasy-69237c1e932ae73b62f45abf",
+    "name": "Mythic y2kGames #16",
+    "type": "Creature",
+    "manaCost": 9,
+    "attack": 8,
+    "health": 8,
+    "keywords": [
+      "Windfury",
+      "DivineShield"
+    ],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "sequence",
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "selector": {
+                "kind": "chosen"
+              },
+              "amount": 3
+            },
+            {
+              "kind": "draw",
+              "side": "self",
+              "amount": 1
+            }
+          ]
+        }
+      }
+    ],
+    "rarity": "Mythic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F05d20aab-f4a0-4415-7c12-fcc717985b00%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/final-fantasy-69237c1e932ae73b62f45ad3",
     "name": "Mythic y2kGames #15",
     "type": "Creature",
     "manaCost": 7,
     "attack": 6,
     "health": 7,
     "keywords": [
-      "Taunt",
       "DivineShield"
     ],
     "effects": [
@@ -80,31 +268,14 @@
     }
   },
   {
-    "id": "mythic-y2kgames/final-fantasy-572310",
-    "name": "Mythic y2kGames #1",
-    "type": "Creature",
-    "manaCost": 2,
-    "attack": 2,
-    "health": 2,
-    "keywords": [
-      "Taunt",
-      "DivineShield"
-    ],
-    "effects": [],
-    "rarity": "Common",
-    "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5f3efe9c-eb24-4370-910e-64b5a9754500%2Fpublic",
-      "ticker": "$MYTHICY2KG"
-    }
-  },
-  {
-    "id": "mythic-y2kgames/final-fantasy-64700",
+    "id": "mythic-y2kgames/final-fantasy-69237c1e932ae73b62f45adf",
     "name": "Mythic y2kGames #14",
     "type": "Creature",
     "manaCost": 5,
     "attack": 4,
     "health": 5,
     "keywords": [
+      "Charge",
       "DivineShield"
     ],
     "effects": [],
@@ -115,7 +286,42 @@
     }
   },
   {
-    "id": "mythic-y2kgames/final-fantasy-667353",
+    "id": "mythic-y2kgames/final-fantasy-69237c1e932ae73b62f45ae7",
+    "name": "Mythic y2kGames #13",
+    "type": "Creature",
+    "manaCost": 3,
+    "attack": 3,
+    "health": 3,
+    "keywords": [
+      "Charge",
+      "DivineShield"
+    ],
+    "effects": [],
+    "rarity": "Rare",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F31de3d23-b160-4b76-b05e-a3e60c1f8700%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/final-fantasy-69237c1e932ae73b62f45af9",
+    "name": "Mythic y2kGames #1",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "DivineShield"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5f3efe9c-eb24-4370-910e-64b5a9754500%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/final-fantasy-69237c1e932ae73b62f45afd",
     "name": "Mythic y2kGames #12",
     "type": "Creature",
     "manaCost": 2,
@@ -128,109 +334,111 @@
     "effects": [],
     "rarity": "Common",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F4b9bf064-6382-4324-4d91-a930eb72cc00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fdb381ab3-86e8-4e5f-51ba-810078e74200%2Fpublic",
       "ticker": "$MYTHICY2KG"
     }
   },
   {
-    "id": "mythic-y2kgames/final-fantasy-714874",
+    "id": "mythic-y2kgames/final-fantasy-69237c1e932ae73b62f45aff",
     "name": "Mythic y2kGames #11",
     "type": "Creature",
     "manaCost": 2,
     "attack": 2,
     "health": 2,
     "keywords": [
+      "Taunt",
       "DivineShield"
     ],
     "effects": [],
     "rarity": "Common",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F2ab16930-a379-4ea9-0383-5ff737126100%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fea94e7c8-7a55-4265-84a0-55c3ad788600%2Fpublic",
       "ticker": "$MYTHICY2KG"
     }
   },
   {
-    "id": "mythic-y2kgames/mgs",
-    "name": "Mythic y2kGames #8",
-    "type": "Creature",
-    "manaCost": 9,
-    "attack": 8,
-    "health": 8,
-    "keywords": [
-      "Taunt",
-      "Windfury"
-    ],
-    "effects": [
-      {
-        "trigger": {
-          "kind": "battlecry"
-        },
-        "effect": {
-          "kind": "heal",
-          "selector": {
-            "kind": "heroSelf"
-          },
-          "amount": 8
-        }
-      }
-    ],
-    "rarity": "Mythic",
-    "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb89be5b3-049f-4b1a-7494-560eb00d2600%2Fpublic",
-      "ticker": "$MYTHICY2KG"
-    }
-  },
-  {
-    "id": "mythic-y2kgames/mgs-294700",
-    "name": "Mythic y2kGames #5",
-    "type": "Creature",
-    "manaCost": 3,
-    "attack": 3,
-    "health": 3,
-    "keywords": [
-      "Charge",
-      "Windfury"
-    ],
-    "effects": [],
-    "rarity": "Rare",
-    "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fbbde1fc4-41af-48ca-d3a3-1575edce6100%2Fpublic",
-      "ticker": "$MYTHICY2KG"
-    }
-  },
-  {
-    "id": "mythic-y2kgames/mgs-4138",
-    "name": "Mythic y2kGames #7",
-    "type": "Creature",
+    "id": "mythic-y2kgames/legendary-generic",
+    "name": "Mythic y2kGames (Legendary)",
+    "type": "Artifact",
     "manaCost": 7,
-    "attack": 6,
-    "health": 7,
-    "keywords": [
-      "Taunt",
-      "Windfury"
-    ],
+    "durability": 5,
+    "keywords": [],
     "effects": [
       {
         "trigger": {
-          "kind": "battlecry"
+          "kind": "aura"
         },
         "effect": {
-          "kind": "dealDamage",
+          "kind": "buff",
           "selector": {
-            "kind": "chosen"
+            "kind": "allMinions",
+            "side": "self"
           },
-          "amount": 3
+          "attack": 2,
+          "health": 1
         }
       }
     ],
     "rarity": "Legendary",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F166ed120-5147-40df-418d-cd0652d94500%2Fpublic",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fbbed92f4-16ef-43ff-2d49-f1e8512b0800%2Fpublic",
       "ticker": "$MYTHICY2KG"
     }
   },
   {
-    "id": "mythic-y2kgames/mgs-429744",
+    "id": "mythic-y2kgames/mgs-691112f6ea38097fcd0b2cc3",
+    "name": "Mythic y2kGames #2",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Windfury"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F3beb151e-604f-450a-578f-c037a0020100%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/mgs-6912a3fb429008c799458dfe",
+    "name": "Mythic y2kGames #4",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Windfury"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F887f532a-20d8-46bf-1121-8b992567a300%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/mgs-69150e62b63658083bf8d1d3",
+    "name": "Mythic y2kGames #6",
+    "type": "Creature",
+    "manaCost": 5,
+    "attack": 4,
+    "health": 5,
+    "keywords": [
+      "DivineShield",
+      "Windfury"
+    ],
+    "effects": [],
+    "rarity": "Epic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F6a6f584a-6c7b-46ee-0963-cf008763c200%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/mgs-69150e62b63658083bf8d1e9",
     "name": "Mythic y2kGames #2",
     "type": "Creature",
     "manaCost": 2,
@@ -248,31 +456,73 @@
     }
   },
   {
-    "id": "mythic-y2kgames/mgs-49700",
-    "name": "Mythic y2kGames #6",
+    "id": "mythic-y2kgames/mgs-69150e62b63658083bf8d1fd",
+    "name": "Mythic y2kGames #4",
     "type": "Creature",
-    "manaCost": 5,
-    "attack": 4,
-    "health": 5,
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
     "keywords": [
-      "Charge",
+      "Taunt",
       "Windfury"
     ],
     "effects": [],
-    "rarity": "Epic",
+    "rarity": "Common",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F6a6f584a-6c7b-46ee-0963-cf008763c200%2Fpublic",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F887f532a-20d8-46bf-1121-8b992567a300%2Fpublic",
       "ticker": "$MYTHICY2KG"
     }
   },
   {
-    "id": "mythic-y2kgames/mgs-763",
+    "id": "mythic-y2kgames/mgs-69237c1e932ae73b62f45ac3",
+    "name": "Mythic y2kGames #8",
+    "type": "Creature",
+    "manaCost": 9,
+    "attack": 8,
+    "health": 8,
+    "keywords": [
+      "Taunt",
+      "Windfury"
+    ],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "sequence",
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "selector": {
+                "kind": "chosen"
+              },
+              "amount": 3
+            },
+            {
+              "kind": "draw",
+              "side": "self",
+              "amount": 1
+            }
+          ]
+        }
+      }
+    ],
+    "rarity": "Mythic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb89be5b3-049f-4b1a-7494-560eb00d2600%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/mgs-69237c1e932ae73b62f45ac9",
     "name": "Mythic y2kGames #1",
     "type": "Creature",
     "manaCost": 7,
     "attack": 6,
     "health": 7,
     "keywords": [
+      "Taunt",
       "Windfury"
     ],
     "effects": [
@@ -296,8 +546,76 @@
     }
   },
   {
-    "id": "mythic-y2kgames/mgs-904958",
-    "name": "Mythic y2kGames #4",
+    "id": "mythic-y2kgames/mgs-69237c1e932ae73b62f45ad5",
+    "name": "Mythic y2kGames #7",
+    "type": "Creature",
+    "manaCost": 7,
+    "attack": 6,
+    "health": 7,
+    "keywords": [
+      "DivineShield",
+      "Windfury"
+    ],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "buff",
+          "selector": {
+            "kind": "self"
+          },
+          "attack": 2,
+          "health": 2
+        }
+      }
+    ],
+    "rarity": "Legendary",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F166ed120-5147-40df-418d-cd0652d94500%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/mgs-69237c1e932ae73b62f45add",
+    "name": "Mythic y2kGames #6",
+    "type": "Creature",
+    "manaCost": 5,
+    "attack": 4,
+    "health": 5,
+    "keywords": [
+      "Taunt",
+      "Windfury"
+    ],
+    "effects": [],
+    "rarity": "Epic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F6a6f584a-6c7b-46ee-0963-cf008763c200%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/mgs-69237c1e932ae73b62f45aed",
+    "name": "Mythic y2kGames #5",
+    "type": "Creature",
+    "manaCost": 3,
+    "attack": 3,
+    "health": 3,
+    "keywords": [
+      "Taunt",
+      "Windfury"
+    ],
+    "effects": [],
+    "rarity": "Rare",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fbbde1fc4-41af-48ca-d3a3-1575edce6100%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/mgs-69237c1e932ae73b62f45af3",
+    "name": "Mythic y2kGames #2",
     "type": "Creature",
     "manaCost": 2,
     "attack": 2,
@@ -308,12 +626,30 @@
     "effects": [],
     "rarity": "Common",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc1b0a769-ca0d-4e22-dc12-bd6220359100%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F3beb151e-604f-450a-578f-c037a0020100%2Fpublic",
       "ticker": "$MYTHICY2KG"
     }
   },
   {
-    "id": "mythic-y2kgames/mgs-952479",
+    "id": "mythic-y2kgames/mgs-69237c1e932ae73b62f45b07",
+    "name": "Mythic y2kGames #4",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt",
+      "Windfury"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F887f532a-20d8-46bf-1121-8b992567a300%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/mgs-69237c1e932ae73b62f45b09",
     "name": "Mythic y2kGames #3",
     "type": "Creature",
     "manaCost": 2,
@@ -326,19 +662,302 @@
     "effects": [],
     "rarity": "Common",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F7d788b90-8b94-4cf3-eee9-3d3e4d9d4200%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa51cfb14-b7d4-4e84-5178-976350b9be00%2Fpublic",
       "ticker": "$MYTHICY2KG"
     }
   },
   {
-    "id": "mythic-y2kgames/mortal-kombat",
+    "id": "mythic-y2kgames/mortal-kombat-69237c1e932ae73b62f45abb",
     "name": "Mythic y2kGames #1",
     "type": "Creature",
     "manaCost": 9,
     "attack": 8,
     "health": 8,
     "keywords": [
-      "DivineShield",
+      "Taunt",
+      "Charge"
+    ],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "heal",
+          "selector": {
+            "kind": "heroSelf"
+          },
+          "amount": 8
+        }
+      }
+    ],
+    "rarity": "Mythic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc3a3eff3-1d40-4cc2-4b55-cb6730e6fb00%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/mortal-kombat-69237c1e932ae73b62f45ac7",
+    "name": "Mythic y2kGames #1",
+    "type": "Creature",
+    "manaCost": 7,
+    "attack": 6,
+    "health": 7,
+    "keywords": [
+      "Taunt",
+      "Charge"
+    ],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "buff",
+          "selector": {
+            "kind": "self"
+          },
+          "attack": 2,
+          "health": 2
+        }
+      }
+    ],
+    "rarity": "Legendary",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F21e4e5a9-aa91-4eea-9358-af0ee7f6b500%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/mythic-generic",
+    "name": "Mythic y2kGames (Mythic)",
+    "type": "Spell",
+    "manaCost": 8,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "sequence",
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "selector": {
+                "kind": "chosen"
+              },
+              "amount": 4
+            },
+            {
+              "kind": "draw",
+              "side": "self",
+              "amount": 1
+            }
+          ]
+        }
+      }
+    ],
+    "rarity": "Mythic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb89be5b3-049f-4b1a-7494-560eb00d2600%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/rare-generic",
+    "name": "Mythic y2kGames (Rare)",
+    "type": "Spell",
+    "manaCost": 2,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "dealDamage",
+          "selector": {
+            "kind": "chosen"
+          },
+          "amount": 3
+        }
+      }
+    ],
+    "rarity": "Rare",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fbbde1fc4-41af-48ca-d3a3-1575edce6100%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/street-fighter-691112f6ea38097fcd0b2cbf",
+    "name": "Mythic y2kGames #26",
+    "type": "Creature",
+    "manaCost": 3,
+    "attack": 3,
+    "health": 3,
+    "keywords": [
+      "Taunt",
+      "Charge"
+    ],
+    "effects": [],
+    "rarity": "Rare",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb8ac00e0-6656-4889-0580-7b82ab674f00%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/street-fighter-6912a3fb429008c799458de0",
+    "name": "Mythic y2kGames #25",
+    "type": "Creature",
+    "manaCost": 3,
+    "attack": 3,
+    "health": 3,
+    "keywords": [
+      "Taunt",
+      "Charge"
+    ],
+    "effects": [],
+    "rarity": "Rare",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd9f166cb-c686-4e3e-e8cd-1eb3b3892800%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/street-fighter-6912a3fb429008c799458df2",
+    "name": "Mythic y2kGames #23",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt",
+      "Charge"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fdf9b8467-633b-4580-425e-f15cc9fbaf00%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/street-fighter-6912a3fb429008c799458df8",
+    "name": "Mythic y2kGames #10",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt",
+      "Charge"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F9d8b08fa-f236-439c-84f9-d753c9aed700%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/street-fighter-6912a3fb429008c799458dfc",
+    "name": "Mythic y2kGames #24",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Charge"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F63e7f623-6d7a-4d40-3781-a28434e72500%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/street-fighter-69150e62b63658083bf8d1df",
+    "name": "Mythic y2kGames #25",
+    "type": "Creature",
+    "manaCost": 3,
+    "attack": 3,
+    "health": 3,
+    "keywords": [
+      "Charge"
+    ],
+    "effects": [],
+    "rarity": "Rare",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd9f166cb-c686-4e3e-e8cd-1eb3b3892800%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/street-fighter-69150e62b63658083bf8d1e1",
+    "name": "Mythic y2kGames #26",
+    "type": "Creature",
+    "manaCost": 3,
+    "attack": 3,
+    "health": 3,
+    "keywords": [
+      "Charge"
+    ],
+    "effects": [],
+    "rarity": "Rare",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb8ac00e0-6656-4889-0580-7b82ab674f00%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/street-fighter-69150e62b63658083bf8d1f1",
+    "name": "Mythic y2kGames #23",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Charge"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fdf9b8467-633b-4580-425e-f15cc9fbaf00%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/street-fighter-69150e62b63658083bf8d1fb",
+    "name": "Mythic y2kGames #24",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt",
+      "Charge"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F63e7f623-6d7a-4d40-3781-a28434e72500%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/street-fighter-69237c1e932ae73b62f45ac5",
+    "name": "Mythic y2kGames #29",
+    "type": "Creature",
+    "manaCost": 9,
+    "attack": 8,
+    "health": 8,
+    "keywords": [
+      "Taunt",
       "Charge"
     ],
     "effects": [
@@ -367,13 +986,13 @@
     ],
     "rarity": "Mythic",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc3a3eff3-1d40-4cc2-4b55-cb6730e6fb00%2Fpublic",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F678bc56a-c2e6-4c71-1ba3-4badfb196e00%2Fpublic",
       "ticker": "$MYTHICY2KG"
     }
   },
   {
-    "id": "mythic-y2kgames/mortal-kombat-200",
-    "name": "Mythic y2kGames #1",
+    "id": "mythic-y2kgames/street-fighter-69237c1e932ae73b62f45acf",
+    "name": "Mythic y2kGames #28",
     "type": "Creature",
     "manaCost": 7,
     "attack": 6,
@@ -399,109 +1018,12 @@
     ],
     "rarity": "Legendary",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F21e4e5a9-aa91-4eea-9358-af0ee7f6b500%2Fpublic",
-      "ticker": "$MYTHICY2KG"
-    }
-  },
-  {
-    "id": "mythic-y2kgames/street-fighter",
-    "name": "Mythic y2kGames #29",
-    "type": "Creature",
-    "manaCost": 9,
-    "attack": 8,
-    "health": 8,
-    "keywords": [
-      "Taunt",
-      "Charge"
-    ],
-    "effects": [
-      {
-        "trigger": {
-          "kind": "battlecry"
-        },
-        "effect": {
-          "kind": "heal",
-          "selector": {
-            "kind": "heroSelf"
-          },
-          "amount": 8
-        }
-      }
-    ],
-    "rarity": "Mythic",
-    "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F678bc56a-c2e6-4c71-1ba3-4badfb196e00%2Fpublic",
-      "ticker": "$MYTHICY2KG"
-    }
-  },
-  {
-    "id": "mythic-y2kgames/street-fighter-214700",
-    "name": "Mythic y2kGames #25",
-    "type": "Creature",
-    "manaCost": 3,
-    "attack": 3,
-    "health": 3,
-    "keywords": [
-      "Charge"
-    ],
-    "effects": [],
-    "rarity": "Rare",
-    "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd9f166cb-c686-4e3e-e8cd-1eb3b3892800%2Fpublic",
-      "ticker": "$MYTHICY2KG"
-    }
-  },
-  {
-    "id": "mythic-y2kgames/street-fighter-2452",
-    "name": "Mythic y2kGames #28",
-    "type": "Creature",
-    "manaCost": 7,
-    "attack": 6,
-    "health": 7,
-    "keywords": [
-      "DivineShield",
-      "Charge"
-    ],
-    "effects": [
-      {
-        "trigger": {
-          "kind": "battlecry"
-        },
-        "effect": {
-          "kind": "buff",
-          "selector": {
-            "kind": "self"
-          },
-          "attack": 2,
-          "health": 2
-        }
-      }
-    ],
-    "rarity": "Legendary",
-    "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F6e272863-7bec-4d10-25f3-66e643c81300%2Fpublic",
       "ticker": "$MYTHICY2KG"
     }
   },
   {
-    "id": "mythic-y2kgames/street-fighter-254700",
-    "name": "Mythic y2kGames #26",
-    "type": "Creature",
-    "manaCost": 3,
-    "attack": 3,
-    "health": 3,
-    "keywords": [
-      "Charge"
-    ],
-    "effects": [],
-    "rarity": "Rare",
-    "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb8ac00e0-6656-4889-0580-7b82ab674f00%2Fpublic",
-      "ticker": "$MYTHICY2KG"
-    }
-  },
-  {
-    "id": "mythic-y2kgames/street-fighter-34700",
+    "id": "mythic-y2kgames/street-fighter-69237c1e932ae73b62f45adb",
     "name": "Mythic y2kGames #27",
     "type": "Creature",
     "manaCost": 5,
@@ -519,24 +1041,60 @@
     }
   },
   {
-    "id": "mythic-y2kgames/street-fighter-619832",
+    "id": "mythic-y2kgames/street-fighter-69237c1e932ae73b62f45ae9",
+    "name": "Mythic y2kGames #25",
+    "type": "Creature",
+    "manaCost": 3,
+    "attack": 3,
+    "health": 3,
+    "keywords": [
+      "Charge"
+    ],
+    "effects": [],
+    "rarity": "Rare",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd9f166cb-c686-4e3e-e8cd-1eb3b3892800%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/street-fighter-69237c1e932ae73b62f45aeb",
+    "name": "Mythic y2kGames #26",
+    "type": "Creature",
+    "manaCost": 3,
+    "attack": 3,
+    "health": 3,
+    "keywords": [
+      "Taunt",
+      "Charge"
+    ],
+    "effects": [],
+    "rarity": "Rare",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb8ac00e0-6656-4889-0580-7b82ab674f00%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/street-fighter-69237c1e932ae73b62f45afb",
     "name": "Mythic y2kGames #23",
     "type": "Creature",
     "manaCost": 2,
     "attack": 2,
     "health": 2,
     "keywords": [
+      "Taunt",
       "Charge"
     ],
     "effects": [],
     "rarity": "Common",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff8a94684-0201-4d35-1b22-6f4a0bd57400%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fdf9b8467-633b-4580-425e-f15cc9fbaf00%2Fpublic",
       "ticker": "$MYTHICY2KG"
     }
   },
   {
-    "id": "mythic-y2kgames/street-fighter-762395",
+    "id": "mythic-y2kgames/street-fighter-69237c1e932ae73b62f45b01",
     "name": "Mythic y2kGames #10",
     "type": "Creature",
     "manaCost": 2,
@@ -549,12 +1107,12 @@
     "effects": [],
     "rarity": "Common",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb5fbcaf0-c3fb-45a1-f3d3-f9a5aeff9900%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F9d8b08fa-f236-439c-84f9-d753c9aed700%2Fpublic",
       "ticker": "$MYTHICY2KG"
     }
   },
   {
-    "id": "mythic-y2kgames/street-fighter-857437",
+    "id": "mythic-y2kgames/street-fighter-69237c1e932ae73b62f45b05",
     "name": "Mythic y2kGames #24",
     "type": "Creature",
     "manaCost": 2,
@@ -567,13 +1125,437 @@
     "effects": [],
     "rarity": "Common",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F76482c70-3220-4115-a22b-2b0396512a00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F63e7f623-6d7a-4d40-3781-a28434e72500%2Fpublic",
       "ticker": "$MYTHICY2KG"
     }
   },
   {
-    "id": "mythic-y2kgames/tekken",
+    "id": "mythic-y2kgames/tekken-6912a3fb429008c799458dd2",
     "name": "Mythic y2kGames #1",
+    "type": "Creature",
+    "manaCost": 5,
+    "attack": 4,
+    "health": 5,
+    "keywords": [
+      "Charge",
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Epic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F710dc7c1-71e4-4acb-1549-cd1f32a41300%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/tekken-6912a3fb429008c799458de6",
+    "name": "Mythic y2kGames #1",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ffccae2b2-cc99-43a5-0746-a939803d1f00%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/tekken-6912a3fb429008c799458de8",
+    "name": "Mythic y2kGames #2",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F3f9623f5-bb78-420e-c35f-a6a42c1fcf00%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/tekken-69150e62b63658083bf8d1cf",
+    "name": "Mythic y2kGames #1",
+    "type": "Creature",
+    "manaCost": 5,
+    "attack": 4,
+    "health": 5,
+    "keywords": [
+      "DivineShield",
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Epic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F710dc7c1-71e4-4acb-1549-cd1f32a41300%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/tekken-69150e62b63658083bf8d1d9",
+    "name": "Mythic y2kGames #1",
+    "type": "Creature",
+    "manaCost": 3,
+    "attack": 3,
+    "health": 3,
+    "keywords": [
+      "Charge",
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Rare",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd249ef36-a018-4ddd-fd7b-e094b8fa1d00%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/tekken-69150e62b63658083bf8d1e5",
+    "name": "Mythic y2kGames #1",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ffccae2b2-cc99-43a5-0746-a939803d1f00%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/tekken-69150e62b63658083bf8d1e7",
+    "name": "Mythic y2kGames #2",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F3f9623f5-bb78-420e-c35f-a6a42c1fcf00%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/tekken-69237c1e932ae73b62f45abd",
+    "name": "Mythic y2kGames #1",
+    "type": "Creature",
+    "manaCost": 9,
+    "attack": 8,
+    "health": 8,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "heal",
+          "selector": {
+            "kind": "heroSelf"
+          },
+          "amount": 8
+        }
+      }
+    ],
+    "rarity": "Mythic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F9c6c846d-7e0d-4a04-02cf-167dac5fe100%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/tekken-69237c1e932ae73b62f45acb",
+    "name": "Mythic y2kGames #1",
+    "type": "Creature",
+    "manaCost": 7,
+    "attack": 6,
+    "health": 7,
+    "keywords": [
+      "Windfury",
+      "Taunt"
+    ],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "dealDamage",
+          "selector": {
+            "kind": "chosen"
+          },
+          "amount": 3
+        }
+      }
+    ],
+    "rarity": "Legendary",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F093ee228-3864-45df-0f1f-075fa085e600%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/tekken-69237c1e932ae73b62f45ad7",
+    "name": "Mythic y2kGames #1",
+    "type": "Creature",
+    "manaCost": 5,
+    "attack": 4,
+    "health": 5,
+    "keywords": [
+      "Charge",
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Epic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F2885bcd5-5dda-4f86-d843-6f01b11b8d00%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/tekken-69237c1e932ae73b62f45ad9",
+    "name": "Mythic y2kGames #1",
+    "type": "Creature",
+    "manaCost": 5,
+    "attack": 4,
+    "health": 5,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Epic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F710dc7c1-71e4-4acb-1549-cd1f32a41300%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/tekken-69237c1e932ae73b62f45ae3",
+    "name": "Mythic y2kGames #1",
+    "type": "Creature",
+    "manaCost": 3,
+    "attack": 3,
+    "health": 3,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Rare",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd249ef36-a018-4ddd-fd7b-e094b8fa1d00%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/tekken-69237c1e932ae73b62f45aef",
+    "name": "Mythic y2kGames #1",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ffe368d37-41f3-4746-13a6-44695f5a2a00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/tekken-69237c1e932ae73b62f45af1",
+    "name": "Mythic y2kGames #2",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F3f9623f5-bb78-420e-c35f-a6a42c1fcf00%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/tloz-691112f6ea38097fcd0b2cd3",
+    "name": "Mythic y2kGames #9",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F35b64240-b447-434d-9b8a-04cc0dda0700%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/tloz-6912a3fb429008c799458dda",
+    "name": "Mythic y2kGames #20",
+    "type": "Creature",
+    "manaCost": 5,
+    "attack": 4,
+    "health": 5,
+    "keywords": [
+      "DivineShield",
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Epic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc1245988-1947-463c-6a43-ed59cfec1700%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/tloz-6912a3fb429008c799458ddc",
+    "name": "Mythic y2kGames #19",
+    "type": "Creature",
+    "manaCost": 3,
+    "attack": 3,
+    "health": 3,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Rare",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0c4e56c8-a567-44ea-82f3-0d44ba287a00%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/tloz-6912a3fb429008c799458dee",
+    "name": "Mythic y2kGames #17",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fcee4a5e0-02ad-42cf-4e10-1674d7e3b900%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/tloz-69150e62b63658083bf8d1d7",
+    "name": "Mythic y2kGames #20",
+    "type": "Creature",
+    "manaCost": 5,
+    "attack": 4,
+    "health": 5,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Epic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc1245988-1947-463c-6a43-ed59cfec1700%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/tloz-69150e62b63658083bf8d1db",
+    "name": "Mythic y2kGames #19",
+    "type": "Creature",
+    "manaCost": 3,
+    "attack": 3,
+    "health": 3,
+    "keywords": [
+      "Charge",
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Rare",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0c4e56c8-a567-44ea-82f3-0d44ba287a00%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/tloz-69150e62b63658083bf8d1eb",
+    "name": "Mythic y2kGames #18",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F3c24bd61-5d20-4c98-ba38-d8ace0f65f00%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/tloz-69150e62b63658083bf8d1ed",
+    "name": "Mythic y2kGames #17",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fcee4a5e0-02ad-42cf-4e10-1674d7e3b900%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/tloz-69150e62b63658083bf8d1f9",
+    "name": "Mythic y2kGames #9",
+    "type": "Creature",
+    "manaCost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F35b64240-b447-434d-9b8a-04cc0dda0700%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/tloz-69237c1e932ae73b62f45ac1",
+    "name": "Mythic y2kGames #22",
     "type": "Creature",
     "manaCost": 9,
     "attack": 8,
@@ -607,12 +1589,12 @@
     ],
     "rarity": "Mythic",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F9c6c846d-7e0d-4a04-02cf-167dac5fe100%2Fpublic",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fcad0dbd4-b7b5-4e2b-d4c1-f980e0b72c00%2Fpublic",
       "ticker": "$MYTHICY2KG"
     }
   },
   {
-    "id": "mythic-y2kgames/tekken-1326",
+    "id": "mythic-y2kgames/tloz-69237c1e932ae73b62f45acd",
     "name": "Mythic y2kGames #1",
     "type": "Creature",
     "manaCost": 7,
@@ -638,182 +1620,19 @@
     ],
     "rarity": "Legendary",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F093ee228-3864-45df-0f1f-075fa085e600%2Fpublic",
-      "ticker": "$MYTHICY2KG"
-    }
-  },
-  {
-    "id": "mythic-y2kgames/tekken-19700",
-    "name": "Mythic y2kGames #1",
-    "type": "Creature",
-    "manaCost": 5,
-    "attack": 4,
-    "health": 5,
-    "keywords": [
-      "Taunt"
-    ],
-    "effects": [],
-    "rarity": "Epic",
-    "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F710dc7c1-71e4-4acb-1549-cd1f32a41300%2Fpublic",
-      "ticker": "$MYTHICY2KG"
-    }
-  },
-  {
-    "id": "mythic-y2kgames/tekken-334700",
-    "name": "Mythic y2kGames #1",
-    "type": "Creature",
-    "manaCost": 2,
-    "attack": 2,
-    "health": 2,
-    "keywords": [
-      "Taunt"
-    ],
-    "effects": [],
-    "rarity": "Common",
-    "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ffccae2b2-cc99-43a5-0746-a939803d1f00%2Fpublic",
-      "ticker": "$MYTHICY2KG"
-    }
-  },
-  {
-    "id": "mythic-y2kgames/tekken-382222",
-    "name": "Mythic y2kGames #2",
-    "type": "Creature",
-    "manaCost": 2,
-    "attack": 2,
-    "health": 2,
-    "keywords": [
-      "Taunt"
-    ],
-    "effects": [],
-    "rarity": "Common",
-    "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F3f9623f5-bb78-420e-c35f-a6a42c1fcf00%2Fpublic",
-      "ticker": "$MYTHICY2KG"
-    }
-  },
-  {
-    "id": "mythic-y2kgames/tekken-4700",
-    "name": "Mythic y2kGames #1",
-    "type": "Creature",
-    "manaCost": 5,
-    "attack": 4,
-    "health": 5,
-    "keywords": [
-      "DivineShield",
-      "Taunt"
-    ],
-    "effects": [],
-    "rarity": "Epic",
-    "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F2885bcd5-5dda-4f86-d843-6f01b11b8d00%2Fpublic",
-      "ticker": "$MYTHICY2KG"
-    }
-  },
-  {
-    "id": "mythic-y2kgames/tekken-94700",
-    "name": "Mythic y2kGames #1",
-    "type": "Creature",
-    "manaCost": 3,
-    "attack": 3,
-    "health": 3,
-    "keywords": [
-      "Taunt"
-    ],
-    "effects": [],
-    "rarity": "Rare",
-    "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd249ef36-a018-4ddd-fd7b-e094b8fa1d00%2Fpublic",
-      "ticker": "$MYTHICY2KG"
-    }
-  },
-  {
-    "id": "mythic-y2kgames/tloz",
-    "name": "Mythic y2kGames #22",
-    "type": "Creature",
-    "manaCost": 9,
-    "attack": 8,
-    "health": 8,
-    "keywords": [
-      "Taunt"
-    ],
-    "effects": [
-      {
-        "trigger": {
-          "kind": "battlecry"
-        },
-        "effect": {
-          "kind": "heal",
-          "selector": {
-            "kind": "heroSelf"
-          },
-          "amount": 8
-        }
-      }
-    ],
-    "rarity": "Mythic",
-    "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fcad0dbd4-b7b5-4e2b-d4c1-f980e0b72c00%2Fpublic",
-      "ticker": "$MYTHICY2KG"
-    }
-  },
-  {
-    "id": "mythic-y2kgames/tloz-134700",
-    "name": "Mythic y2kGames #19",
-    "type": "Creature",
-    "manaCost": 3,
-    "attack": 3,
-    "health": 3,
-    "keywords": [
-      "Taunt"
-    ],
-    "effects": [],
-    "rarity": "Rare",
-    "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0c4e56c8-a567-44ea-82f3-0d44ba287a00%2Fpublic",
-      "ticker": "$MYTHICY2KG"
-    }
-  },
-  {
-    "id": "mythic-y2kgames/tloz-1889",
-    "name": "Mythic y2kGames #1",
-    "type": "Creature",
-    "manaCost": 7,
-    "attack": 6,
-    "health": 7,
-    "keywords": [
-      "DivineShield",
-      "Taunt"
-    ],
-    "effects": [
-      {
-        "trigger": {
-          "kind": "battlecry"
-        },
-        "effect": {
-          "kind": "dealDamage",
-          "selector": {
-            "kind": "chosen"
-          },
-          "amount": 3
-        }
-      }
-    ],
-    "rarity": "Legendary",
-    "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Feb4df2f0-6b8a-4fbc-2c20-f8a6ce884800%2Fpublic",
       "ticker": "$MYTHICY2KG"
     }
   },
   {
-    "id": "mythic-y2kgames/tloz-3014",
+    "id": "mythic-y2kgames/tloz-69237c1e932ae73b62f45ad1",
     "name": "Mythic y2kGames #21",
     "type": "Creature",
     "manaCost": 7,
     "attack": 6,
     "health": 7,
     "keywords": [
+      "Windfury",
       "Taunt"
     ],
     "effects": [
@@ -822,11 +1641,12 @@
           "kind": "battlecry"
         },
         "effect": {
-          "kind": "dealDamage",
+          "kind": "buff",
           "selector": {
-            "kind": "chosen"
+            "kind": "self"
           },
-          "amount": 3
+          "attack": 2,
+          "health": 2
         }
       }
     ],
@@ -837,7 +1657,42 @@
     }
   },
   {
-    "id": "mythic-y2kgames/tloz-477266",
+    "id": "mythic-y2kgames/tloz-69237c1e932ae73b62f45ae1",
+    "name": "Mythic y2kGames #20",
+    "type": "Creature",
+    "manaCost": 5,
+    "attack": 4,
+    "health": 5,
+    "keywords": [
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Epic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc1245988-1947-463c-6a43-ed59cfec1700%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/tloz-69237c1e932ae73b62f45ae5",
+    "name": "Mythic y2kGames #19",
+    "type": "Creature",
+    "manaCost": 3,
+    "attack": 3,
+    "health": 3,
+    "keywords": [
+      "Charge",
+      "Taunt"
+    ],
+    "effects": [],
+    "rarity": "Rare",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0c4e56c8-a567-44ea-82f3-0d44ba287a00%2Fpublic",
+      "ticker": "$MYTHICY2KG"
+    }
+  },
+  {
+    "id": "mythic-y2kgames/tloz-69237c1e932ae73b62f45af5",
     "name": "Mythic y2kGames #18",
     "type": "Creature",
     "manaCost": 2,
@@ -854,7 +1709,7 @@
     }
   },
   {
-    "id": "mythic-y2kgames/tloz-524788",
+    "id": "mythic-y2kgames/tloz-69237c1e932ae73b62f45af7",
     "name": "Mythic y2kGames #17",
     "type": "Creature",
     "manaCost": 2,
@@ -871,25 +1726,7 @@
     }
   },
   {
-    "id": "mythic-y2kgames/tloz-79700",
-    "name": "Mythic y2kGames #20",
-    "type": "Creature",
-    "manaCost": 5,
-    "attack": 4,
-    "health": 5,
-    "keywords": [
-      "DivineShield",
-      "Taunt"
-    ],
-    "effects": [],
-    "rarity": "Epic",
-    "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc1245988-1947-463c-6a43-ed59cfec1700%2Fpublic",
-      "ticker": "$MYTHICY2KG"
-    }
-  },
-  {
-    "id": "mythic-y2kgames/tloz-809916",
+    "id": "mythic-y2kgames/tloz-69237c1e932ae73b62f45b03",
     "name": "Mythic y2kGames #9",
     "type": "Creature",
     "manaCost": 2,
@@ -901,7 +1738,7 @@
     "effects": [],
     "rarity": "Common",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fee545cf6-5669-4119-932f-8116e8f6b100%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F35b64240-b447-434d-9b8a-04cc0dda0700%2Fpublic",
       "ticker": "$MYTHICY2KG"
     }
   }

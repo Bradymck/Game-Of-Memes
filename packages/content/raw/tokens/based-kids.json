@@ -5,207 +5,62 @@
   "samples": [
     {
       "tokenId": "1862",
+      "rarityOnChain": 1,
+      "computedMetadataId": "692bd58dc68a64a3df6c463d",
       "metadata": {
-        "name": "Based Kids #1862",
-        "description": "Buy Based Kids Booster Packs on vibe.market",
-        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F46d2eac7-00d6-46c0-9296-46246f729600%2Fpublic",
+        "name": "Based Kids #22",
         "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F46d2eac7-00d6-46c0-9296-46246f729600%2Fpublic",
-        "external_url": "https://vibechain.com/market/0x20306f3c373a445a0c607bb0eb5df15d29952fa4",
-        "attributes": [
-          {
-            "trait_type": "Rarity",
-            "value": "Common",
-            "display_type": "string"
-          },
-          {
-            "trait_type": "Randomness",
-            "value": 905638,
-            "display_type": "number"
-          },
-          {
-            "trait_type": "Status",
-            "value": "Burned"
-          },
-          {
-            "trait_type": "Wear",
-            "value": "Lightly Played"
-          },
-          {
-            "trait_type": "Wear Value",
-            "value": 0.3750620893,
-            "display_type": "number",
-            "max_value": 1
-          },
-          {
-            "trait_type": "Foil",
-            "value": "None"
-          }
-        ],
-        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F46d2eac7-00d6-46c0-9296-46246f729600%2Fpublic&wear=0.3750620893&foil=Normal"
+        "traits": [],
+        "wear": "0.3750620893",
+        "foil": "Normal"
       }
     },
     {
       "tokenId": "2048",
+      "rarityOnChain": 2,
+      "computedMetadataId": "692bd58dc68a64a3df6c4655",
       "metadata": {
-        "name": "Based Kids #2048",
-        "description": "Buy Based Kids Booster Packs on vibe.market",
-        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F09f6a0c1-5859-4b1a-8d65-681dc5383700%2Fpublic",
+        "name": "Based Kids #46",
         "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F09f6a0c1-5859-4b1a-8d65-681dc5383700%2Fpublic",
-        "external_url": "https://vibechain.com/market/0x20306f3c373a445a0c607bb0eb5df15d29952fa4",
-        "attributes": [
-          {
-            "trait_type": "Rarity",
-            "value": "Rare",
-            "display_type": "string"
-          },
-          {
-            "trait_type": "Randomness",
-            "value": 312887,
-            "display_type": "number"
-          },
-          {
-            "trait_type": "Status",
-            "value": "Burned"
-          },
-          {
-            "trait_type": "Wear",
-            "value": "Pristine"
-          },
-          {
-            "trait_type": "Wear Value",
-            "value": 0.0443543462,
-            "display_type": "number",
-            "max_value": 1
-          },
-          {
-            "trait_type": "Foil",
-            "value": "None"
-          }
-        ],
-        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F09f6a0c1-5859-4b1a-8d65-681dc5383700%2Fpublic&wear=0.0443543462&foil=Normal"
+        "traits": [],
+        "wear": "0.0443543462",
+        "foil": "Normal"
       }
     },
     {
       "tokenId": "2234",
+      "rarityOnChain": 2,
+      "computedMetadataId": "692bd58dc68a64a3df6c462c",
       "metadata": {
-        "name": "Based Kids #2234",
-        "description": "Buy Based Kids Booster Packs on vibe.market",
-        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0f4ed0c3-8f0c-4431-0e81-acc6ed2c5300%2Fpublic",
+        "name": "Based Kids #5",
         "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0f4ed0c3-8f0c-4431-0e81-acc6ed2c5300%2Fpublic",
-        "external_url": "https://vibechain.com/market/0x20306f3c373a445a0c607bb0eb5df15d29952fa4",
-        "attributes": [
-          {
-            "trait_type": "Rarity",
-            "value": "Rare",
-            "display_type": "string"
-          },
-          {
-            "trait_type": "Randomness",
-            "value": 101545,
-            "display_type": "number"
-          },
-          {
-            "trait_type": "Status",
-            "value": "Burned"
-          },
-          {
-            "trait_type": "Wear",
-            "value": "Moderately Played"
-          },
-          {
-            "trait_type": "Wear Value",
-            "value": 0.5170159803,
-            "display_type": "number",
-            "max_value": 1
-          },
-          {
-            "trait_type": "Foil",
-            "value": "None"
-          }
-        ],
-        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0f4ed0c3-8f0c-4431-0e81-acc6ed2c5300%2Fpublic&wear=0.5170159803&foil=Normal"
+        "traits": [],
+        "wear": "0.5170159803",
+        "foil": "Normal"
       }
     },
     {
       "tokenId": "2731",
+      "rarityOnChain": 2,
+      "computedMetadataId": "692bd58dc68a64a3df6c467d",
       "metadata": {
-        "name": "Based Kids #2731",
-        "description": "Buy Based Kids Booster Packs on vibe.market",
-        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd3eed421-7f0c-4356-2cb7-4ebbb7ccb500%2Fpublic",
+        "name": "Based Kids #86",
         "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd3eed421-7f0c-4356-2cb7-4ebbb7ccb500%2Fpublic",
-        "external_url": "https://vibechain.com/market/0x20306f3c373a445a0c607bb0eb5df15d29952fa4",
-        "attributes": [
-          {
-            "trait_type": "Rarity",
-            "value": "Rare",
-            "display_type": "string"
-          },
-          {
-            "trait_type": "Randomness",
-            "value": 278908,
-            "display_type": "number"
-          },
-          {
-            "trait_type": "Status",
-            "value": "Burned"
-          },
-          {
-            "trait_type": "Wear",
-            "value": "Lightly Played"
-          },
-          {
-            "trait_type": "Wear Value",
-            "value": 0.4210285683,
-            "display_type": "number",
-            "max_value": 1
-          },
-          {
-            "trait_type": "Foil",
-            "value": "None"
-          }
-        ],
-        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd3eed421-7f0c-4356-2cb7-4ebbb7ccb500%2Fpublic&wear=0.4210285683&foil=Normal"
+        "traits": [],
+        "wear": "0.4210285683",
+        "foil": "Normal"
       }
     },
     {
       "tokenId": "3413",
+      "rarityOnChain": 1,
+      "computedMetadataId": "692bd58dc68a64a3df6c4680",
       "metadata": {
-        "name": "Based Kids #3413",
-        "description": "Buy Based Kids Booster Packs on vibe.market",
-        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F816bf8f4-64fc-4f29-c701-6e84b4b1c900%2Fpublic",
+        "name": "Based Kids #89",
         "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F816bf8f4-64fc-4f29-c701-6e84b4b1c900%2Fpublic",
-        "external_url": "https://vibechain.com/market/0x20306f3c373a445a0c607bb0eb5df15d29952fa4",
-        "attributes": [
-          {
-            "trait_type": "Rarity",
-            "value": "Common",
-            "display_type": "string"
-          },
-          {
-            "trait_type": "Randomness",
-            "value": 521800,
-            "display_type": "number"
-          },
-          {
-            "trait_type": "Status",
-            "value": "Burned"
-          },
-          {
-            "trait_type": "Wear",
-            "value": "Lightly Played"
-          },
-          {
-            "trait_type": "Wear Value",
-            "value": 0.2275120368,
-            "display_type": "number",
-            "max_value": 1
-          },
-          {
-            "trait_type": "Foil",
-            "value": "None"
-          }
-        ],
-        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F816bf8f4-64fc-4f29-c701-6e84b4b1c900%2Fpublic&wear=0.2275120368&foil=Normal"
+        "traits": [],
+        "wear": "0.2275120368",
+        "foil": "Normal"
       }
     }
   ]
