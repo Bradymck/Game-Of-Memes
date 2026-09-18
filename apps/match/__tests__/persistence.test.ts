@@ -1,4 +1,4 @@
-import { runInDurableObject } from "cloudflare:test";
+import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { replay, type CreateMatchInput } from "@gom/engine";
 import {
   contentFromStoredSnapshot,
@@ -63,12 +63,15 @@ async function getStub(matchId: string) {
 
 type StoredFlushStatus =
   | { state: "pending"; attempts: number }
+  | { state: "inflight"; attempts: number; attemptId: string }
   | { state: "succeeded"; flushedAt: number; attempts: number }
   | {
       state: "failed";
       code: string;
       attempts: number;
-      lastError: { code: string; message: string };
+      /** ROUND-3 FINDING N3: `message` is gone entirely — only an
+       * allowlisted `reason` category ever reaches storage now. */
+      lastError: { code: string; reason: string };
     };
 
 interface StorageSnapshot {
@@ -295,12 +298,17 @@ describe("Phase 6 persistence", () => {
 
     await triggerFlush(matchId);
     const after = await readStorage(matchId);
+    // ROUND-3 FINDING N3: `lastError` carries only `code` + an
+    // allowlisted `reason` category — the raw Postgres `message` never
+    // reaches storage at all (see the finding N3 describe block below
+    // for the dedicated message-never-leaks coverage).
     expect(after.flushStatus).toEqual({
       state: "failed",
       code: "HTTP_400",
       attempts: 1,
-      lastError: { code: "23514", message: "check constraint violated" },
+      lastError: { code: "23514", reason: "check_constraint_violation" },
     });
+    expect(after.flushStatus).not.toHaveProperty("lastError.message");
     expect(after.flushRetryAt).toBeNull();
 
     // A later alarm/waitUntil racing in makes zero further network calls
@@ -387,16 +395,86 @@ describe("Phase 6 persistence", () => {
     expect(loggedText).not.toContain("real-identity");
     expect(loggedText).not.toContain("Failing row");
     expect(loggedText.toLowerCase()).not.toContain("hint");
+    // ROUND-3 FINDING N3: `message` itself never reaches a log line
+    // either now, not just details/hint.
+    expect(loggedText).not.toContain("new row violates check constraint");
 
     const after = await readStorage(matchId);
     expect(after.flushStatus).toEqual({
       state: "failed",
       code: "HTTP_400",
       attempts: 1,
-      lastError: {
-        code: "23514",
-        message: "new row violates check constraint",
-      },
+      lastError: { code: "23514", reason: "check_constraint_violation" },
+    });
+  });
+
+  // --- Round-3 finding N3: raw PostgREST `message` never persisted/logged
+
+  describe("round-3 finding N3: only an allowlisted {code, reason} ever reaches flushStatus/logs", () => {
+    it("a message embedding row-shaped values never reaches flushStatus.lastError or any log line, even for an unlisted error code", async () => {
+      const { matchId } = await playToConcede();
+      await resetFlushState(matchId);
+
+      // A code NOT on the allowlist, with a message that echoes what a
+      // real Postgres error routinely does (a key value from the row).
+      const dangerousBody = {
+        code: "23503",
+        message:
+          'Key (winner_id)=(p2-super-secret-identity) is not present in table "players".',
+      };
+      const { fn } = makeFakeFetch([{ status: 400, body: dangerousBody }]);
+      vi.stubGlobal("fetch", fn);
+      Object.assign(testEnv, {
+        SUPABASE_URL: "https://fake-project.supabase.co",
+        SUPABASE_SERVICE_ROLE_KEY: "test-service-role-key",
+      });
+
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      await triggerFlush(matchId);
+      const loggedText = errorSpy.mock.calls.flat().join(" ");
+      errorSpy.mockRestore();
+
+      expect(loggedText).not.toContain("super-secret-identity");
+      expect(loggedText).not.toContain("Key (winner_id)");
+
+      const after = await readStorage(matchId);
+      expect(after.flushStatus).toEqual({
+        state: "failed",
+        code: "HTTP_400",
+        attempts: 1,
+        lastError: { code: "23503", reason: "foreign_key_violation" },
+      });
+      // Belt-and-suspenders: whatever JSON was actually persisted has no
+      // `message` field and no trace of the dangerous substring.
+      const serialized = JSON.stringify(after.flushStatus);
+      expect(serialized).not.toContain("super-secret-identity");
+      expect(serialized).not.toContain("message");
+    });
+
+    it("an error code not on the allowlist classifies to the generic 'other' reason rather than falling back to the raw message", async () => {
+      const { matchId } = await playToConcede();
+      await resetFlushState(matchId);
+
+      const { fn } = makeFakeFetch([
+        {
+          status: 400,
+          body: { code: "99999", message: "some brand-new Postgres error" },
+        },
+      ]);
+      vi.stubGlobal("fetch", fn);
+      Object.assign(testEnv, {
+        SUPABASE_URL: "https://fake-project.supabase.co",
+        SUPABASE_SERVICE_ROLE_KEY: "test-service-role-key",
+      });
+
+      await triggerFlush(matchId);
+      const after = await readStorage(matchId);
+      expect(after.flushStatus).toEqual({
+        state: "failed",
+        code: "HTTP_400",
+        attempts: 1,
+        lastError: { code: "99999", reason: "other" },
+      });
     });
   });
 
@@ -571,5 +649,166 @@ describe("Phase 6 persistence", () => {
   it("replay guarantee: mulligan-timeout auto-keep then concede (finding 7)", async () => {
     const { matchId } = await playToMulliganTimeoutThenConcede();
     await flushAndAssertReplay(matchId);
+  });
+
+  // --- Round-3 finding N4: every attemptFlush() early return re-arms the
+  // alarm ------------------------------------------------------------
+
+  describe("round-3 finding N4: attemptFlush's early bails still re-arm the alarm", () => {
+    it("the 'no MatchEnded event in the log' bail still re-schedules a real platform alarm, not just no-ops", async () => {
+      const { matchId } = await playToConcede();
+      await resetFlushState(matchId);
+      const stub = await getStub(matchId);
+
+      // Force the specific (normally-unreachable) bail this finding is
+      // about: a gameOver match whose local event log has no MatchEnded
+      // event — and arm flushRetryAt to fire immediately, with an
+      // unrelated, distinguishable roomExpiryAt further out, standing in
+      // for "the room-expiry backstop" the finding names.
+      const distantRoomExpiry = Date.now() + 60 * 60 * 1000;
+      await runInDurableObject(stub, async (_instance, state) => {
+        state.storage.sql.exec("DELETE FROM events");
+        state.storage.kv.put("flushStatus", { state: "pending", attempts: 0 });
+        const timers = state.storage.kv.get<Record<string, unknown>>("timers")!;
+        state.storage.kv.put("timers", {
+          ...timers,
+          flushRetryAt: Date.now(),
+          roomExpiryAt: distantRoomExpiry,
+        });
+      });
+
+      const beforeAlarm = await runInDurableObject(
+        stub,
+        async (_instance, state) => state.storage.getAlarm(),
+      );
+      expect(beforeAlarm).not.toBeNull();
+
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      expect(await runDurableObjectAlarm(stub)).toBe(true);
+      errorSpy.mockRestore();
+
+      // The claim taken before the bail was released back to `pending`
+      // — not left `inflight` forever.
+      const after = await readStorage(matchId);
+      expect(after.flushStatus).toEqual({ state: "pending", attempts: 0 });
+
+      // The crux of finding N4: a real platform alarm is still armed
+      // after the bail. Pre-fix, this early `return` never called
+      // `scheduleNextAlarm()`, so the alarm this invocation consumed was
+      // never replaced — `getAlarm()` would be `null` here, silently
+      // dropping every remaining timer for this match, room-expiry
+      // backstop included.
+      const afterAlarm = await runInDurableObject(
+        stub,
+        async (_instance, state) => state.storage.getAlarm(),
+      );
+      expect(afterAlarm).not.toBeNull();
+
+      // And specifically: the still-armed alarm still honors the
+      // unrelated roomExpiryAt timer this bail must not have dropped.
+      const timersAfter = await runInDurableObject(
+        stub,
+        async (_instance, state) =>
+          state.storage.kv.get<Record<string, unknown>>("timers")!,
+      );
+      expect(timersAfter.roomExpiryAt).toBe(distantRoomExpiry);
+
+      // Test hygiene: don't leave a real platform alarm armed past this
+      // test's own lifetime.
+      await runInDurableObject(stub, async (_instance, state) =>
+        state.storage.deleteAlarm(),
+      );
+    });
+  });
+
+  // --- Round-3 finding N5: a waitUntil flush racing a flushRetry alarm
+  // cannot clobber an already-resolved flush ---------------------------
+
+  describe("round-3 finding N5: flush claim semantics prevent a stale racing attempt from clobbering a resolved flush", () => {
+    it("two attemptFlush() calls fired together: only one performs the network flush, the other bails at the claim step", async () => {
+      const { matchId } = await playToConcede();
+      await resetFlushState(matchId);
+
+      const { fn, calls } = makeFakeFetch();
+      vi.stubGlobal("fetch", fn);
+      Object.assign(testEnv, {
+        SUPABASE_URL: "https://fake-project.supabase.co",
+        SUPABASE_SERVICE_ROLE_KEY: "test-service-role-key",
+      });
+
+      const stub = await getStub(matchId);
+      await runInDurableObject(stub, async (instance) => {
+        const inst = instance as unknown as { attemptFlush(): Promise<void> };
+        // Fired together — exactly like a waitUntil-scheduled
+        // attemptFlush() (right after a MatchEnded broadcast) racing a
+        // flushRetry alarm's own attemptFlush() call for the same match.
+        await Promise.all([inst.attemptFlush(), inst.attemptFlush()]);
+      });
+
+      // Exactly one full flush's worth of requests (matches, events,
+      // commands, complete-PATCH) — the second call's claim saw
+      // `inflight` (owned by the first) and made zero network calls of
+      // its own, instead of both racing PostgREST independently.
+      expect(calls).toHaveLength(4);
+
+      const after = await readStorage(matchId);
+      expect(after.flushStatus).toMatchObject({
+        state: "succeeded",
+        attempts: 1,
+      });
+    });
+
+    it("tryCompleteFlush ignores a stale attemptId once the claim has been superseded, instead of overwriting a resolved flush", async () => {
+      const { matchId } = await playToConcede();
+      await resetFlushState(matchId);
+      const stub = await getStub(matchId);
+
+      type Claim = { attemptId: string; priorAttempts: number } | null;
+      const claim = await runInDurableObject(stub, async (instance) => {
+        return (
+          instance as unknown as { claimFlushAttempt(): Claim }
+        ).claimFlushAttempt();
+      });
+      expect(claim).not.toBeNull();
+
+      // Simulate the outcome finding N5 is about: while this claim's own
+      // network call was still outstanding, the match's flush already
+      // resolved through some other path (in production this is the
+      // OTHER side of a race; here it's injected directly to prove the
+      // guard itself, independent of how such a state is reached).
+      await runInDurableObject(stub, async (_instance, state) => {
+        state.storage.kv.put("flushStatus", {
+          state: "succeeded",
+          flushedAt: Date.now(),
+          attempts: 1,
+        });
+      });
+
+      // The original claim's (now-stale) result tries to land — a
+      // permanent-failure write, the most damaging possible outcome if
+      // it were applied over an already-succeeded flush.
+      const applied = await runInDurableObject(stub, async (instance) => {
+        const inst = instance as unknown as {
+          tryCompleteFlush(
+            attemptId: string,
+            build: () => { flushStatus: unknown },
+          ): boolean;
+        };
+        return inst.tryCompleteFlush(claim!.attemptId, () => ({
+          flushStatus: {
+            state: "failed",
+            code: "HTTP_500",
+            attempts: 2,
+            lastError: { code: "NETWORK_ERROR", reason: "network_error" },
+          },
+        }));
+      });
+
+      expect(applied).toBe(false);
+      const after = await readStorage(matchId);
+      // Untouched — still the successful result, not overwritten by the
+      // stale attempt's failure.
+      expect(after.flushStatus).toMatchObject({ state: "succeeded" });
+    });
   });
 });

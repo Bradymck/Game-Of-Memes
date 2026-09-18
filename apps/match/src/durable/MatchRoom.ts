@@ -79,16 +79,81 @@ interface AppliedCommand {
  * Postgres CHECK-constraint violation surfaced as HTTP 400) or once
  * `MAX_FLUSH_ATTEMPTS` transient failures have accumulated. `attemptFlush`
  * never schedules another retry once `state` is `"failed"`.
+ *
+ * ROUND-3 FINDING N5 (`inflight` — a claimed-but-not-yet-resolved
+ * attempt): a `waitUntil`-scheduled `attemptFlush()` (fired right after
+ * `MatchEnded` broadcasts) can race a `flushRetry` alarm firing for the
+ * SAME match — both could previously read `flushStatus.state ===
+ * "pending"` before either had written anything back, both would then
+ * make their own concurrent PostgREST calls, and whichever call's result
+ * landed LAST won the final write — including a stale, now-irrelevant
+ * failure overwriting an already-`succeeded` flush. `inflight` closes
+ * this: `claimFlushAttempt()` atomically (inside one synchronous
+ * `transactionSync`, so no other call can observe the state in between)
+ * transitions `pending -> inflight` with a fresh `attemptId` before any
+ * `await` happens, so a second, later call sees `inflight` (not
+ * `pending`) and bails immediately without ever starting its own network
+ * call. The eventual completion write (`tryCompleteFlush`) only applies
+ * if the CURRENT stored status is still `inflight` with that SAME
+ * `attemptId` — a stale attempt's result (one that lost the claim race,
+ * or whose claim was later superseded) is silently ignored rather than
+ * clobbering whatever the winning attempt already wrote.
  */
 type FlushStatus =
   | { state: "pending"; attempts: number }
+  | { state: "inflight"; attempts: number; attemptId: string }
   | { state: "succeeded"; flushedAt: number; attempts: number }
   | {
       state: "failed";
       code: string;
       attempts: number;
-      lastError: SanitizedError;
+      /** ROUND-3 FINDING N3: `code` only, plus an ALLOWLISTED short
+       * `reason` category (see `classifyFlushErrorCode`) — never the raw
+       * PostgREST `message`. `supabaseWriter.ts`'s own sanitization
+       * already strips `details`/`hint` from the response body, but the
+       * `message` field it keeps can still embed row values (e.g. a
+       * foreign-key violation's default Postgres message routinely
+       * echoes the offending key) — so `message` never reaches
+       * `flushStatus` or a log line here, only in `supabaseWriter.ts`'s
+       * own return value, which nothing else persists or logs. */
+      lastError: FlushErrorSummary;
     };
+
+/** ROUND-3 FINDING N3: a fixed, allowlisted set of short reason
+ * categories — never free text, never anything derived from the raw
+ * Postgres `message`. Codes not on this list collapse to `"other"`
+ * rather than ever falling back to including the original message. */
+const FLUSH_ERROR_REASONS: Record<string, string> = {
+  "23505": "duplicate_key",
+  "23503": "foreign_key_violation",
+  "23514": "check_constraint_violation",
+  "23502": "not_null_violation",
+  "22001": "value_too_long",
+  "42501": "insufficient_privilege",
+  "42P01": "undefined_table",
+  NETWORK_ERROR: "network_error",
+  UNPARSEABLE_ERROR_BODY: "unparseable_response",
+  UNKNOWN: "unknown",
+};
+
+interface FlushErrorSummary {
+  code: string;
+  reason: string;
+}
+
+/** Maps a `SanitizedError.code` to an allowlisted `reason` category —
+ * the ONLY thing derived from a PostgREST error that this file ever
+ * stores or logs (see `FlushStatus`'s `lastError` doc comment). */
+function classifyFlushErrorCode(code: string): string {
+  return FLUSH_ERROR_REASONS[code] ?? "other";
+}
+
+/** ROUND-3 FINDING N3: builds the sanitized-further `FlushErrorSummary`
+ * this file persists/logs from a `supabaseWriter.ts` `SanitizedError` —
+ * the one and only place `.message` is read and then discarded. */
+function summarizeFlushError(error: SanitizedError): FlushErrorSummary {
+  return { code: error.code, reason: classifyFlushErrorCode(error.code) };
+}
 
 /** Finding 1: a permanently-rejected row (or a persistently-unreachable
  * Supabase project) stops retrying after this many attempts rather than
@@ -1390,10 +1455,86 @@ export class MatchRoom extends DurableObject<Env> {
     return now;
   }
 
+  /** ROUND-3 FINDING N5: atomically (one synchronous `transactionSync`,
+   * so no other `attemptFlush()` call can observe state in between)
+   * claims this match's flush, transitioning `pending -> inflight` (or
+   * claiming fresh if no status exists yet) with a new `attemptId`.
+   * Returns `null` — nothing to do — if the stored status is already
+   * terminal (`succeeded`/`failed`) OR already `inflight` (another call
+   * currently owns this flush; this is the race this finding closes: the
+   * SECOND of two concurrent `attemptFlush()` calls bails here instead of
+   * making its own redundant/racing network call). */
+  private claimFlushAttempt(): {
+    attemptId: string;
+    priorAttempts: number;
+  } | null {
+    return this.ctx.storage.transactionSync(() => {
+      const kv = this.ctx.storage.kv;
+      const current = kv.get<FlushStatus>("flushStatus");
+      if (
+        current &&
+        (current.state === "succeeded" ||
+          current.state === "failed" ||
+          current.state === "inflight")
+      ) {
+        return null;
+      }
+      const priorAttempts = current?.state === "pending" ? current.attempts : 0;
+      const attemptId = crypto.randomUUID();
+      kv.put("flushStatus", {
+        state: "inflight",
+        attempts: priorAttempts,
+        attemptId,
+      });
+      return { attemptId, priorAttempts };
+    });
+  }
+
+  /** Releases a claim this same call made (back to `pending`, so a later
+   * attempt can retry) WITHOUT ever having made a network call — used by
+   * `attemptFlush`'s early-bail paths (finding N4). A no-op if the claim
+   * was already superseded (defensive; not expected on this path since
+   * nothing else can claim while `inflight`). */
+  private releaseFlushClaim(attemptId: string, attempts: number): void {
+    this.ctx.storage.transactionSync(() => {
+      const kv = this.ctx.storage.kv;
+      const current = kv.get<FlushStatus>("flushStatus");
+      if (current?.state === "inflight" && current.attemptId === attemptId) {
+        kv.put("flushStatus", { state: "pending", attempts });
+      }
+    });
+  }
+
+  /** ROUND-3 FINDING N5: applies a flush attempt's OUTCOME only if the
+   * stored `flushStatus` is still `inflight` with the SAME `attemptId` —
+   * i.e. nothing else already completed (or superseded) this claim while
+   * the network call was in flight. `build()` is called only when the
+   * check passes, so it's safe for it to read fresh timers right before
+   * the atomic write. Returns whether the write was applied; a `false`
+   * means this attempt's result was stale and is silently discarded —
+   * exactly the case that used to let a late failure overwrite an
+   * already-succeeded flush. */
+  private tryCompleteFlush(
+    attemptId: string,
+    build: () => { timers?: MatchTimers; flushStatus: FlushStatus },
+  ): boolean {
+    return this.ctx.storage.transactionSync(() => {
+      const kv = this.ctx.storage.kv;
+      const current = kv.get<FlushStatus>("flushStatus");
+      if (current?.state !== "inflight" || current.attemptId !== attemptId) {
+        return false;
+      }
+      const { timers, flushStatus } = build();
+      if (timers) kv.put("timers", timers);
+      kv.put("flushStatus", flushStatus);
+      return true;
+    });
+  }
+
   /**
    * Reads the match's meta + full local event/command log, builds the
    * Supabase-bound record, and attempts one flush via
-   * `supabaseWriter.ts`. Idempotency has two independent layers:
+   * `supabaseWriter.ts`. Idempotency has three independent layers:
    *
    *   1. Here: the `flushStatus` KV flag — once a prior attempt has
    *      TERMINATED (`succeeded` or `failed`), this returns immediately
@@ -1404,7 +1545,11 @@ export class MatchRoom extends DurableObject<Env> {
    *      set either by a prior failed attempt or, per finding 3, by the
    *      gameOver transition itself before any attempt has even run yet —
    *      does NOT short-circuit here; it's the "still trying" state.
-   *   2. In `supabaseWriter.ts`: every insert is `ON CONFLICT DO
+   *   2. ROUND-3 FINDING N5: `claimFlushAttempt`/`tryCompleteFlush`'s
+   *      `inflight` + `attemptId` claim — see `FlushStatus`'s doc
+   *      comment. Closes the specific race layer 1 alone doesn't: two
+   *      calls both observing `pending` before either has written back.
+   *   3. In `supabaseWriter.ts`: every insert is `ON CONFLICT DO
    *      NOTHING` by primary key, so even a genuinely concurrent or
    *      retried network call that reaches Postgres twice never
    *      duplicates a row or double-counts `gom_player_stats` (that
@@ -1415,18 +1560,42 @@ export class MatchRoom extends DurableObject<Env> {
    * `isTerminalFailure` (a real 4xx rejection of the row itself, e.g. a
    * CHECK-constraint violation) — terminal failures, and any failure once
    * `MAX_FLUSH_ATTEMPTS` has been reached, mark `flushStatus` `"failed"`
-   * (code + attempts + a sanitized last error) and stop scheduling
-   * retries entirely. Everything else backs off exponentially (capped at
-   * `FLUSH_MAX_BACKOFF_MS`) via this file's single-alarm mechanism
-   * (`timers.flushRetryAt`) — never blocks or retries synchronously
-   * in-request; always returns to let the DO go idle between attempts.
+   * (code + attempts + an allowlisted error summary, finding N3) and stop
+   * scheduling retries entirely. Everything else backs off exponentially
+   * (capped at `FLUSH_MAX_BACKOFF_MS`) via this file's single-alarm
+   * mechanism (`timers.flushRetryAt`) — never blocks or retries
+   * synchronously in-request; always returns to let the DO go idle
+   * between attempts.
+   *
+   * ROUND-3 FINDING N4: every return path — including the early bails
+   * below — calls `scheduleNextAlarm()` before returning. This method is
+   * reached from the `flushRetry` alarm branch (`alarm()`, which does
+   * NOT itself re-schedule after calling this) and from
+   * `handleRoomExpiry`'s safety-net call; either caller consuming a real
+   * platform alarm without this re-arming it would silently drop every
+   * later timer for this match (the room-expiry backstop included) the
+   * moment this method took an early exit instead of running a full
+   * attempt.
    */
   private async attemptFlush(): Promise<void> {
-    const already = this.ctx.storage.kv.get<FlushStatus>("flushStatus");
-    if (already && already.state !== "pending") return; // terminal — done
+    const claim = this.claimFlushAttempt();
+    if (!claim) {
+      // Terminal (nothing left to do), or another call already owns this
+      // flush (finding N5) — either way, this invocation still consumed
+      // whatever alarm dispatched it (finding N4).
+      await this.scheduleNextAlarm();
+      return;
+    }
+    const { attemptId, priorAttempts } = claim;
 
     const state = this.getMatchState();
-    if (state.phase !== "gameOver") return; // nothing to flush yet
+    if (state.phase !== "gameOver") {
+      // Nothing to flush yet — release the claim so a later, real
+      // attempt isn't blocked on this one forever.
+      this.releaseFlushClaim(attemptId, priorAttempts);
+      await this.scheduleNextAlarm();
+      return;
+    }
 
     const meta = this.getMeta();
 
@@ -1454,10 +1623,14 @@ export class MatchRoom extends DurableObject<Env> {
       // a direct result of a real `MatchEnded` event (the engine's own
       // sim invariants assert this) — but there is nothing sane to
       // persist without one, so bail rather than write a malformed row.
+      // FINDING N4: still releases the claim and re-arms the alarm — a
+      // silent `return` here used to drop the alarm entirely.
       console.error(
         `[gom-match] attemptFlush: match ${meta.matchId} is gameOver with ` +
           "no MatchEnded event in its local log; skipping flush.",
       );
+      this.releaseFlushClaim(attemptId, priorAttempts);
+      await this.scheduleNextAlarm();
       return;
     }
 
@@ -1489,8 +1662,6 @@ export class MatchRoom extends DurableObject<Env> {
       command: JSON.parse(r.json),
     }));
 
-    const priorAttempts = already?.state === "pending" ? already.attempts : 0;
-
     const writer = createSupabaseWriter(supabaseWriterConfigFromEnv(this.env));
     const result: FlushResult = await writer.flushMatch(
       record,
@@ -1499,16 +1670,28 @@ export class MatchRoom extends DurableObject<Env> {
     );
 
     if (result.ok) {
-      const timers = this.getTimers();
-      timers.flushRetryAt = null;
-      this.atomicWrite({
-        timers,
-        flushStatus: {
-          state: "succeeded",
-          flushedAt: Date.now(),
-          attempts: priorAttempts + 1,
-        },
+      const applied = this.tryCompleteFlush(attemptId, () => {
+        const timers = this.getTimers();
+        timers.flushRetryAt = null;
+        return {
+          timers,
+          flushStatus: {
+            state: "succeeded",
+            flushedAt: Date.now(),
+            attempts: priorAttempts + 1,
+          },
+        };
       });
+      if (!applied) {
+        // Finding N5: this attempt's claim was superseded (e.g. a
+        // terminal failure from a differently-raced attempt already
+        // landed) — its own successful result is discarded rather than
+        // clobbering whatever the other attempt already committed.
+        console.error(
+          `[gom-match] attemptFlush: stale attempt for match ${meta.matchId} ` +
+            "ignored a successful flush result (claim already superseded).",
+        );
+      }
       await this.scheduleNextAlarm();
       return;
     }
@@ -1517,30 +1700,35 @@ export class MatchRoom extends DurableObject<Env> {
     const terminal =
       isTerminalFailure(result) || attempts >= MAX_FLUSH_ATTEMPTS;
 
-    // FINDING 2: only `result.error` (already sanitized to `{code,
-    // message}` by `supabaseWriter.ts` — never `details`/`hint`/the raw
-    // response body, which for these tables would embed player ids and
-    // full deck contents) ever reaches a log line or `flushStatus`. Never
-    // log `result` itself or any raw response text.
+    // FINDING 2 / ROUND-3 FINDING N3: only an ALLOWLISTED {code, reason}
+    // summary (never `result.error.message`, which can itself embed row
+    // values even after `supabaseWriter.ts`'s own detail/hint stripping)
+    // ever reaches a log line or `flushStatus`. Never log `result`
+    // itself, `result.error.message`, or any raw response text.
     if (terminal) {
       const code =
         result.kind === "http" ? `HTTP_${result.status}` : "NETWORK_ERROR";
-      const timers = this.getTimers();
-      timers.flushRetryAt = null;
-      this.atomicWrite({
-        timers,
-        flushStatus: {
-          state: "failed",
-          code,
-          attempts,
-          lastError: result.error,
-        },
+      const summary = summarizeFlushError(result.error);
+      const applied = this.tryCompleteFlush(attemptId, () => {
+        const timers = this.getTimers();
+        timers.flushRetryAt = null;
+        return {
+          timers,
+          flushStatus: { state: "failed", code, attempts, lastError: summary },
+        };
       });
-      console.error(
-        `[gom-match] Supabase flush permanently failed for match ` +
-          `${meta.matchId} after ${attempts} attempt(s): ${result.error.code} ` +
-          `${result.error.message}`,
-      );
+      if (applied) {
+        console.error(
+          `[gom-match] Supabase flush permanently failed for match ` +
+            `${meta.matchId} after ${attempts} attempt(s): ${summary.code} ` +
+            `(${summary.reason})`,
+        );
+      } else {
+        console.error(
+          `[gom-match] attemptFlush: stale attempt for match ${meta.matchId} ` +
+            "ignored a permanent-failure result (claim already superseded).",
+        );
+      }
       await this.scheduleNextAlarm();
       return;
     }
@@ -1549,14 +1737,24 @@ export class MatchRoom extends DurableObject<Env> {
       FLUSH_MAX_BACKOFF_MS,
       FLUSH_BASE_BACKOFF_MS * 2 ** (attempts - 1),
     );
-    console.error(
-      `[gom-match] Supabase flush attempt ${attempts} failed for match ` +
-        `${meta.matchId}: ${result.error.code} ${result.error.message}. ` +
-        `Retrying in ${backoff}ms.`,
-    );
-    const timers = this.getTimers();
-    timers.flushRetryAt = Date.now() + backoff;
-    this.atomicWrite({ timers, flushStatus: { state: "pending", attempts } });
+    const summary = summarizeFlushError(result.error);
+    const applied = this.tryCompleteFlush(attemptId, () => {
+      const timers = this.getTimers();
+      timers.flushRetryAt = Date.now() + backoff;
+      return { timers, flushStatus: { state: "pending", attempts } };
+    });
+    if (applied) {
+      console.error(
+        `[gom-match] Supabase flush attempt ${attempts} failed for match ` +
+          `${meta.matchId}: ${summary.code} (${summary.reason}). ` +
+          `Retrying in ${backoff}ms.`,
+      );
+    } else {
+      console.error(
+        `[gom-match] attemptFlush: stale attempt for match ${meta.matchId} ` +
+          "ignored a transient-failure result (claim already superseded).",
+      );
+    }
     await this.scheduleNextAlarm();
   }
 
