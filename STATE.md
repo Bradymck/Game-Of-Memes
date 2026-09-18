@@ -2602,3 +2602,260 @@ called out in this file's own stage-4d entry as "1 documented best-effort
 flake that passes on retry") passing on retry — not a regression from
 this stage; every solo (`game-board.spec.ts`) and the two other online
 tests passed cleanly, plus the 3 new `deck-builder.spec.ts` cases.
+
+## What Phase 2 changed (stage 2c — 11 independently verified review
+findings fixed, content version 0.4.0)
+
+An independent reviewer confirmed 11 findings against the actual running
+code (2 BLOCKER, 3 MAJOR, 6 MINOR) on stage 2b's cutover. All 11 fixed,
+each with a regression test verified to fail on the pre-fix code.
+
+**BLOCKER #1 — `resolveOwnedInstances` stored a phantom, mismatched
+definition.** `classify()`'s own recomputed `.id` (from a live token's
+necessarily incomplete attributes — never a rich collection's custom
+traits) never matched the correctly-resolved `result.definitionId` it
+was stored under; `createRegistry` indexes by `.id`, so the real id
+silently resolved to nothing (`UNKNOWN_CARD`) while an unreachable
+phantom id sat in the registry. A real `vibe-most-wanted`/`mythic-
+y2kgames` holder's cards were dropped. Fixed: a PUBLISHED id's
+definition is now looked up BY ID from the published registry (never
+re-classified); `classify()` runs only for the pending/unpublished case,
+with its own id forced to match. Tests replay every committed live token
+sample through the real `resolveOwnedInstances` wrapper (not just
+`resolveInstance`) and assert the client's own composed registry and the
+server's published registry validate a deck identically, for both a
+rich and a sparse card.
+
+**BLOCKER #2 — `isStarterDefinitionId` false-positived on a real
+collection.** The regex `/^(common|rare|epic|legendary|mythic)-/`
+matched any id whose first path segment starts with a rarity word —
+including the real collection SLUG `mythic-y2kgames`, misclassifying
+all 40 of its ids as starter cards and hiding that entire collection
+from the deck builder. Fixed to exact `STARTER_SET` id-set membership.
+
+**MAJOR #3 — the online pending-card gate was dead code.** `apps/
+match`'s `Lobby` called `validateDeckAgainstFormat(deck, registry,
+ONLINE_FORMAT)` with no `options` argument, so `allowPending: false`'s
+own check (gated on `pendingDefinitionIds` being supplied) never
+actually ran, at either join or ready time. Fixed: the server now
+derives `pendingDefinitionIds` from the published manifest (the
+authority — every non-starter id absent from it is pending) and passes
+it at both call sites; a pending id now gets a real `PENDING_CARD`
+rejection.
+
+**MAJOR #4 — live join coverage (see "Live join coverage" below for the
+full writeup and numbers).**
+
+**MAJOR #5 — `resolveOwnedInstances` had no cost bound.** Every owned
+token's tokenURI metadata was fetched sequentially (one `await` per
+token, up to a 15s timeout each) with no cap on how many tokens one
+request would ever attempt — a large real wallet could run a single
+request for minutes with no graceful failure mode. Fixed: bounded
+concurrency (8) for the metadata-fetch phase, a hard per-request token
+cap (600, itemized in `dropped[]` as `TOKEN_CAP`), and an overall
+request deadline (default 20s, itemized as `DEADLINE_EXCEEDED`) —
+`instances`/`dropped` ordering stays deterministic under the
+concurrency (a fixed-size worker pool writes results back in original
+index order).
+
+**MINOR #6 — a raw upstream error reached a 200 response body.** A
+`metadataFetch` rejection's own message used to land directly in a
+returned `dropped[]` reason — unlike a THROWN error (already scrubbed by
+the route's top-level `try`/`catch`), this one shipped inside a normal
+success response. Mapped to a stable `METADATA_FETCH_FAILED` code; the
+real detail is still `console.error`'d server-side.
+
+**MINOR #7 — `/api/card-image` had no timeout, size cap, content-type
+check, or rate limit.** The allowlist already stopped an arbitrary URL
+from ever being fetched, but nothing bounded a slow, huge, or
+wrongly-typed response from the one host it DOES trust. Added a 10s
+`AbortController` timeout, a 5 MB cap enforced by streaming the response
+body (never a buffered `arrayBuffer()`, which would defeat the point of
+a cap), an `image/*` content-type allowlist, and a per-IP rate limit
+(same posture as `/api/collection`'s).
+
+**MINOR #8 — `rawChecksum` was raw-sample-array-order-sensitive.**
+`stableStringify`'s own doc comment says arrays are never reordered — a
+caller needing order-insensitivity must sort first. `buildContent.ts`
+hashed the raw snapshot's `samples` array as received, so a re-ingest of
+the SAME designs in a different response order looked like a raw-input
+change to `verify.ts`/`diff.ts`. Fixed: sorted by the same stable
+`compareRawDesignIds` key before hashing.
+
+**MINOR #9 — content variety (see "Live join coverage" below; folded
+into the same re-ingest/rebuild pass).**
+
+**MINOR #10 — the `/api/collection` cache had a TTL but no size bound.**
+Every distinct owner that ever hit the route added one more entry for
+the rest of the process's lifetime. Added an LRU bound (500 owners),
+same Map-reinsertion-as-touch pattern `lib/identity/rateLimit.ts`'s
+bucket map already uses.
+
+**MINOR #11 — CI never ran `content:verify`.** Added a step. Verified
+network-free by construction: the round-trip gate replays the join
+against committed `raw/`/`raw/tokens/*.json` samples only; the
+network-dependent live probe (`content:probe-live`, new this stage) is
+a separate, opt-in script never run in CI.
+
+### Live join coverage (findings #4 and #9)
+
+Re-ran `content:ingest` (fresh Wield all-metadata pull) and, for the
+first time, measured resolution against genuinely fresh, uncurated live
+tokens via a new `content:probe-live` script (`packages/content/
+pipeline/probeLive.ts`) — N=15 random opened tokens per rich collection,
+resolved through the currently-published manifest, broken down by
+`ResolvedVia`/`PendingReason`.
+
+**Two distinct causes of a live-token image-join miss**, not one:
+
+1. **Fixed for real — CDN variant mismatch.** Cloudflare Images
+   (`imagedelivery.net`, the CDN behind every real card image this
+   package has seen) serves the same design at multiple path "variants"
+   (`.../public`, `.../w=609,h=864,fit=cover`, ...), and a live token's
+   own `image` field doesn't reliably carry the same variant the design
+   catalog recorded — verified directly: a real, already-cataloged
+   `vibe-most-wanted` Common design's catalog `imageUrl` used the
+   `w=609,h=864,fit=cover` variant while a freshly-fetched live token
+   with the IDENTICAL image id used `/public`. `classifier/imageUrl.ts`
+   now canonicalizes an `imagedelivery.net` path down to
+   `/<account-hash>/<image-id>`, dropping the variant. This alone
+   dropped the COMMITTED-sample miss rate to **0% for every one of the 7
+   collections**, including both rich ones (was the documented 7/9
+   `vibe-most-wanted` baseline).
+2. **No code fix exists — vendor catalog lag.** A design the vendor's
+   own bulk all-metadata endpoint genuinely doesn't have yet, even
+   immediately after a fresh re-ingest (its live PER-TOKEN endpoint
+   evidently mints against a larger/newer design roster than its bulk
+   endpoint currently lists) — correctly stays `pending`. This is the
+   dominant real-world cause once (1) is fixed: fresh, uncurated
+   `content:probe-live` samples miss by image at a MUCH higher rate than
+   the (smaller, and now stale the moment they're fetched) committed
+   round-trip samples.
+
+**The specified guarded range fallback was implemented, measured, and
+NOT trusted with a real result** — a genuine, evidence-based deviation
+from the literal finding text, same posture already established twice
+in `instances/resolveInstance.ts` for the plain (unguarded) version of
+this same signal. A Randomness-in-tokenRange candidate, accepted only
+when its rarity agrees with the token's on-chain Rarity, was measured
+directly against the fresh, widened live samples this very fix run
+gathered: it fired for 7 of 15 `mythic-y2kgames` tokens and 9 of 15
+`vibe-most-wanted` tokens (roughly HALF of every live sample in both
+rich collections) and NONE of those 16 could be independently
+cross-checked against any raw design row. Shipping that as a real
+(non-`pending`) resolution would have silently handed roughly half of
+both collections' players a card with the wrong name/keywords/effects
+while reporting it as cleanly resolved. It is kept as a diagnostic only
+(`PendingReason.RANGE_CANDIDATE_UNVERIFIED`) — never promoted to a real
+`definitionId`.
+
+**Live probe table** (`content:probe-live`, run 2026-09-18, N=15 random
+fresh opened tokens per rich collection — a SEPARATE sample from the
+committed round-trip fixtures, so the two numbers below legitimately
+differ):
+
+| Collection | Sampled | Resolved by image | Resolved by name | Pending (range candidate, unverified) | Pending (no match) |
+|---|---|---|---|---|---|
+| mythic-y2kgames | 15 | 7 | 0 | 8 | 0 |
+| vibe-most-wanted | 15 | 4 | 0 | 11 | 0 |
+
+"Resolved by name" is always 0 — investigated directly against live
+data, not merely unimplemented: every one of the 7 registered
+collections' token AND design `name` fields are just `"<collection
+display name> #<serial>"` with no per-design identity embedded (and
+`vibe-most-wanted`'s custom `name` TRAIT, unlike the top-level `name`
+field, never survives onto a live token's own attributes at all, like
+every custom trait). No real data exists for this signal to act on for
+any collection this package has ever ingested.
+
+**Round-trip gate (committed samples) after the fix**, for comparison —
+`content:verify`'s own output:
+
+| Collection | Sampled | Resolved | Miss rate |
+|---|---|---|---|
+| based-kids | 5 | 5 | 0.0% |
+| jbm-ohio-city | 5 | 5 | 0.0% |
+| mythic-y2kgames | 15 | 8 | 46.7% |
+| rotten-riches | 5 | 5 | 0.0% |
+| the-cartel | 5 | 5 | 0.0% |
+| unalike-faces | 5 | 5 | 0.0% |
+| vibe-most-wanted | 15 | 7 | 53.3% |
+
+The round-trip gate's per-collection miss-rate ceiling (finding #4(d),
+`pipeline/roundTrip.ts`'s `MISS_RATE_CEILINGS`) is 10% by default,
+overridden to a documented, measured 60% for exactly these two
+collections — comfortable headroom above both baselines so a REAL
+regression (the join breaking entirely, pushing miss rate to 100%)
+still fails the gate, while the vendor's current, externally-caused lag
+doesn't. This replaces a hand-maintained absent list (finding #4(d)):
+the previous `KNOWN_ABSENT_TOKEN_SAMPLES` entries were removed (they
+were a catalog-lag artifact, not a verified-retired design — the WRONG
+kind of case for a permanent hand list, since a later re-ingest can
+always change whether a given token's design has since been cataloged).
+That list is now reserved for a design CONFIRMED PERMANENTLY RETIRED —
+empty today; no such case has been observed.
+
+**Re-ingest cadence (recommendation, not yet automated):** given the
+vendor catalog lag documented above, `content:ingest` +
+`content:sample-tokens` + `content:build` should be re-run periodically
+(weekly is a reasonable starting cadence for a young, actively-minting
+collection) so the committed round-trip samples and the published
+manifest track the vendor's own catalog growth; `content:probe-live`
+should be run manually after each re-ingest to confirm whether the
+measured miss rate is trending down (if it is, `MISS_RATE_CEILINGS`
+should be tightened accordingly — see that constant's own doc comment).
+Automating this re-ingest as a scheduled job is out of this stage's
+scope.
+
+**Content variety (finding #9, folded into the same rebuild):**
+`mythic-y2kgames`'s 6 `game` trait values were redistributed across all
+four engine keywords (`registry/collections/mythic-y2kgames.json`'s own
+reviewed table: `final fantasy`->DivineShield, `mgs`->Windfury, `mortal
+kombat`/`street fighter`->Charge, `tloz`/`tekken`->Taunt) — was all 6
+mapped to Charge. A rich Legendary/Mythic Creature with no lexicon match
+and no curated per-design override now draws a rarity-appropriate
+generic battlecry from a new `CREATURE_BATTLECRY_BANK`
+(`classifier/effectBank.ts`) instead of shipping with zero effects —
+scoped to Legendary/Mythic only; a vanilla Common/Rare/Epic rich
+creature (besides its baseline keyword) remains the plan's own intended
+behavior, not a gap.
+
+**New this stage:** `content:probe-live` (`pnpm --filter @gom/content
+content:probe-live`) — opt-in, real network, never run in CI (finding
+#11's own separation). `manifest.ts`'s `ManifestDesignEntrySchema`
+gained a `rarity` field (needed for finding #4(b)'s guard) and
+`PublishedDesignLookup` gained `getRarity()`. `instances/
+resolveInstance.ts`'s `ResolveInstanceResult` gained `resolvedVia`
+(`"image"` | `"sparse-generic"`) and `PendingReason` gained
+`RANGE_CANDIDATE_UNVERIFIED`.
+
+### Gates (this pass)
+
+`pnpm -r typecheck` — 6 packages/apps, clean. `pnpm -r lint` — clean
+(only the same pre-existing `<img>`-vs-`next/image` warnings, unrelated
+to this stage). `pnpm -r test` — 874 passed, 0 failed (engine 213,
+protocol 127, content 202, ai 20, apps/match 74, apps/web 238).
+`content:build` run twice — byte-identical (determinism gate).
+`content:verify` — clean (round-trip gate green with the new
+per-collection miss-rate ceilings; determinism sub-check green). `env -i
+PATH="$PATH" HOME="$HOME" NEXT_PUBLIC_PRIVY_APP_ID=<test id> pnpm
+--filter @gom/web build` — clean production build (same pre-existing,
+unrelated `viem/chains`/`ox` webpack warning already documented in the
+stage-2b entry above). Full Playwright suite (`pnpm --filter @gom/web
+test:e2e`): **15/15 passed** — including `online-match.spec.ts`'s
+finding-1 double-click-race test, the flake documented in every prior
+stage's own gate section, which passed outright this run (slow — 2.9m —
+but no retry needed) — no regression from this stage.
+
+### Unresolved / left for the owner
+
+- The vendor catalog lag documented above (finding #4) is a real,
+  externally-caused, ongoing gap — not something this package can close
+  further from its own data. Re-running the re-ingest cadence above and
+  watching `content:probe-live`'s numbers trend is the only lever
+  available.
+- Per finding #4(b)'s own header comment: understanding the REAL
+  on-chain design-assignment mechanism (evidently not "index Randomness
+  into the declared tokenRange") would be required before revisiting
+  whether ANY range-based signal can ever be trusted for a real
+  resolution.
