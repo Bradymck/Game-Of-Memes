@@ -410,43 +410,48 @@ describe("resolveOwnedInstances — finding #1 (BLOCKER): every returned definit
   }
 
   /** Resolves every committed sample for one collection through the real
-   * `resolveOwnedInstances` wrapper, wiring `wieldFetch`/`chain`/
-   * `metadataFetch` fakes straight off the committed fixture data (no
-   * network) but exercising every real line of production code from
-   * pagination through `classify()`/registry lookup. */
+   * `resolveOwnedInstances` wrapper, wiring `wieldFetch`/`chain` fakes
+   * straight off the committed fixture data (no network) but exercising
+   * every real line of production code from pagination through
+   * `classify()`/registry lookup. Every fixture sample carries its own
+   * real `computedMetadataId`/`metadata` (Phase 2c: the vendor's
+   * RESOLVED-design endpoint, `content:sample-tokens`), so this always
+   * exercises the PRIMARY (no-metadata-fetch) path — a real, shape-
+   * accurate stand-in for the owner listing's own `boxes[]` items, per
+   * the plan's "tests with fakes shaped like the real owner listing
+   * payload" rule. `metadataFetch`/`getTokenURIs` are still wired (never
+   * called for these samples) so this exercises the exact same input
+   * shape a real caller provides. */
   async function resolveSampleFile(file: TokenSampleFile) {
     const owner = "0xSampleOwner000000000000000000000000000";
-    const metadataByTokenId = new Map(
-      file.samples.map((s) => [s.tokenId, s.metadata]),
-    );
 
     const wieldFetch: WieldOwnerFetch = vi.fn().mockResolvedValue({
       items: file.samples.map((s) => ({
         contractAddress: file.contractAddress,
         tokenId: s.tokenId,
+        computedMetadataId: s.computedMetadataId,
+        metadata: s.metadata,
       })),
     });
     const chain: ChainReader = {
       getOwners: vi.fn().mockResolvedValue(file.samples.map(() => owner)),
-      // The exact numeric value doesn't matter to classification (only
-      // the metadata's own Rarity string does) — just needs to be > 0 so
-      // the "unopened" gate doesn't drop every sample.
-      getRarities: vi.fn().mockResolvedValue(file.samples.map(() => 1)),
-      getTokenURIs: vi
+      getRarities: vi
         .fn()
-        .mockResolvedValue(file.samples.map((s) => `sample://${s.tokenId}`)),
+        .mockResolvedValue(file.samples.map((s) => s.rarityOnChain)),
+      getTokenURIs: vi.fn().mockResolvedValue(file.samples.map(() => null)),
     };
     const metadataFetch: MetadataFetch = vi
       .fn()
-      .mockImplementation(async (uri: string) => {
-        const tokenId = uri.replace("sample://", "");
-        return metadataByTokenId.get(tokenId);
-      });
+      .mockRejectedValue(
+        new Error(
+          "metadataFetch should never be called — every fixture item carries computedMetadataId/metadata already",
+        ),
+      );
 
     const content = loadPublishedContent();
     const manifest = manifestToPublishedDesignLookup(content.manifest);
 
-    return resolveOwnedInstances({
+    const result = await resolveOwnedInstances({
       owner,
       wieldFetch,
       chain,
@@ -456,6 +461,8 @@ describe("resolveOwnedInstances — finding #1 (BLOCKER): every returned definit
       manifest,
       publishedRegistry: content.registry,
     });
+    expect(metadataFetch).not.toHaveBeenCalled();
+    return result;
   }
 
   it("resolves every committed sample (rich and sparse collections) with definitions whose .id matches the instance's definitionId", async () => {

@@ -9,7 +9,12 @@ import type { CollectionRegistryEntry } from "../registry/schema";
 import { PLACEHOLDER_CARD_IMAGE } from "../constants";
 import { getDesignOverride } from "../registry/designs/index";
 import type { NormalizedAttributes } from "./normalize";
-import { designKey, editionDisplayName, isRichDesign } from "./designKey";
+import {
+  designKey,
+  editionDisplayName,
+  isRichDesign,
+  richDesignNameSlug,
+} from "./designKey";
 import { fnv1a32 } from "./hash";
 import { pickBaselineKeyword } from "./keywordPool";
 import { pickGenericEffects, pickCreatureBattlecry } from "./effectBank";
@@ -38,24 +43,32 @@ export interface ClassifyOptions {
   displayName?: string;
   image?: string;
   /**
-   * Finding #4's content-coverage fix: appended (as `"<naturalId>-<suffix>"`)
-   * to the rich-design id `designKey` would otherwise compute, when the
-   * PIPELINE (which has full-collection context this pure function
-   * deliberately doesn't) detects that two genuinely different raw
-   * designs would otherwise collapse onto the same picked name — e.g.
-   * `mythic-y2kgames`'s real data: 40 distinct character designs share
-   * only 6 distinct `game` values, so `designKey`'s richTraitKeys-value
-   * name fallback alone would silently drop 34 of them. `pipeline/
-   * buildContent.ts`'s `groupSamplesByDesignKey` is the only caller that
-   * ever sets this (from each raw sample's own stable Wield design id,
-   * never from a tokenId) — never set for a sparse design (collapsing by
-   * rarity is the correct, intended behavior there) and never needed for
-   * a collection whose rich identity is already unique per design (e.g.
-   * `vibe-most-wanted`'s real `name` trait, verified pairwise-distinct).
-   * Absent by default so `classify(normalized, registryEntry)`'s literal
-   * two-argument shape keeps producing the plain, unsuffixed id.
+   * Phase 2c: the vendor's own resolved design identity
+   * (`vendor/objectId.ts`'s hex form) — required whenever this design
+   * resolves rich (see `designKey.ts`'s `DesignKeyOptions.computedMetadataId`
+   * doc comment for why this replaced the old name-collision suffix
+   * entirely: identity is never a function of a picked name anymore).
    */
-  designIdSuffix?: string;
+  computedMetadataId?: string;
+  /**
+   * Phase 2c: forces the rich/sparse decision for this call instead of
+   * recomputing `isRichDesign` from `normalized` alone. Set by the
+   * owned/pending-token resolution path
+   * (`chain/resolveOwnedInstances.ts`, `apps/match`'s
+   * `resolvePending.ts`) to the COLLECTION's own registry-level rich flag
+   * (`richTraitKeys.length > 0`, or an `editionOverride`) — ground truth:
+   * a rich collection's vendor-resolved metadata can legitimately come
+   * back with an empty `traits[]` for a token whose full design
+   * description the vendor hasn't backfilled yet, and that token must
+   * still classify as a Creature of the collection's rich kind (keyed by
+   * its own `computedMetadataId`, with only the rarity keyword pool)
+   * rather than being silently demoted into the sparse rarity-generic
+   * bucket. `undefined` (the ingest/build-time default) lets this
+   * function fall back to the real per-sample `isRichDesign` check, which
+   * is correct there because a catalog/observed design row always
+   * carries its own real traits.
+   */
+  richOverride?: boolean;
 }
 
 /**
@@ -190,11 +203,12 @@ export function classify(
       `classify: normalized attributes have no recognized Rarity (collection "${registryEntry.collectionSlug}")`,
     );
   }
-  const naturalId = designKey(normalized, registryEntry, opts.displayName);
-  const id = opts.designIdSuffix
-    ? `${naturalId}-${opts.designIdSuffix}`
-    : naturalId;
-  const rich = isRichDesign(normalized, registryEntry);
+  const rich = opts.richOverride ?? isRichDesign(normalized, registryEntry);
+  const id = designKey(normalized, registryEntry, {
+    displayName: opts.displayName,
+    computedMetadataId: opts.computedMetadataId,
+    rich,
+  });
   const rarity = effectiveRarity(normalized, registryEntry, normalized.rarity);
 
   const type: CardType =
@@ -231,18 +245,22 @@ export function classify(
       pushUniqueKeyword(keywords, keyword);
     effects.push(...lexiconMatch.effects);
 
-    // (b) finding #3's OPTIONAL reviewed per-design table, keyed on the
-    // design's own picked NAME (the NATURAL id's final path segment —
-    // deliberately `naturalId`, not `id`: a pipeline-assigned
-    // `designIdSuffix` disambiguates two designs that collapsed onto the
-    // same picked name, finding #4, and must never change which
-    // per-design table entry a lookup resolves to). The only sound way to
-    // give one specific character a curated mechanic when the
-    // collection's other rich trait (e.g. `vibe-most-wanted`'s `crime`)
-    // is free-form prose no closed dictionary could cover. Never used to
-    // derive the design's identity/id — only additional keywords/effects
-    // layered on top of (a) and the rarity keyword pool.
-    const nameSlug = naturalId.slice(registryEntry.collectionSlug.length + 1);
+    // (b) the OPTIONAL reviewed per-design table, keyed on the design's
+    // own picked NAME SLUG (`richDesignNameSlug` — the same slug
+    // `designKey` embeds in `id`, MINUS the `computedMetadataId` suffix:
+    // this table is curated by a human reading design NAMES, and two
+    // designs sharing a name intentionally share one override entry).
+    // The only sound way to give one specific character a curated
+    // mechanic when the collection's other rich trait (e.g.
+    // `vibe-most-wanted`'s `crime`) is free-form prose no closed
+    // dictionary could cover. Never used to derive the design's
+    // identity/id — only additional keywords/effects layered on top of
+    // (a) and the rarity keyword pool.
+    const nameSlug = richDesignNameSlug(
+      normalized,
+      registryEntry,
+      opts.displayName,
+    );
     const override = getDesignOverride(registryEntry.collectionSlug, nameSlug);
     if (override) {
       for (const keyword of override.keywords ?? [])

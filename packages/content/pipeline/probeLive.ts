@@ -1,85 +1,88 @@
 /**
- * `content:probe-live` — finding #4(a): an opt-in, NETWORK-DEPENDENT
- * script (never run by CI/`content:verify` — see finding #11's own doc
- * comment on that separation) that measures REAL live-token join
- * coverage against whatever content is currently published, independent
- * of the committed `raw/tokens/<slug>.json` fixtures the round-trip gate
- * replays. Answers a different question than the round-trip gate: "how
- * well does the join actually perform against tokens nobody hand-picked
- * or committed" — the round-trip gate can only ever be as honest as its
- * own fixture selection, so this exists to spot-check against fresh,
- * uncurated reality on demand (a re-ingest cadence document in
- * `STATE.md` names when to actually run this).
+ * `content:probe-live` — an opt-in, NETWORK-DEPENDENT script (never run
+ * by CI/`content:verify` — the network-free round-trip gate replays
+ * against committed `raw/tokens/<slug>.json` fixtures only) that measures
+ * REAL live-token resolution coverage against whatever content is
+ * currently published, independent of the committed fixtures. Answers a
+ * different question than the round-trip gate: "how well does resolution
+ * actually perform against tokens nobody hand-picked or committed."
  *
- * For each RICH classifiable collection (`richTraitKeys.length > 0` —
- * sparse collections always resolve via their own deterministic generic
- * id and have nothing interesting to probe): fetches N=15 RANDOM opened
- * (non-`"Unopened"`) tokens via Wield's PUBLIC per-token metadata
- * endpoint (no API key — same endpoint `sampleTokens.ts` uses), resolves
- * each through `resolveInstance` against `loadPublishedContent()`'s
- * CURRENT published manifest, and prints a per-collection breakdown by
- * `ResolvedVia` (`image` / `range` / pending) plus a token-level-name
- * column — always 0 today; see `instances/resolveInstance.ts`'s finding
- * #4(b) doc comment for why a name-based secondary match was
- * investigated against real live data and found inapplicable to any of
- * the 7 registered collections, not merely unimplemented.
+ * PHASE 2C: measures resolution by `computedMetadataId` (the vendor's
+ * per-token RESOLVED-design endpoint,
+ * `GET /vibe/boosterbox/?contractAddress=...&tokenId=...
+ * &chainId=8453&includeMetadata=true`, API-KEY required) — replacing the
+ * pre-Phase-2c image-URL-join probe entirely. For each RICH classifiable
+ * collection: fetches N=15 RANDOM real tokens (skipping unopened/rarity-0
+ * ones), resolves each through `instances/resolveInstance.ts` against
+ * `loadPublishedContent()`'s CURRENT published manifest, and reports how
+ * many resolved to a PUBLISHED (non-pending) definition vs. `pending`
+ * (a real design `content:ingest`/`content:scan-tokens` hasn't captured
+ * into the published manifest yet — never "the join is wrong", since
+ * there is no join left to be wrong).
  */
 import { COLLECTION_REGISTRY, isClassifiable } from "../src/registry/index";
 import type { CollectionRegistryEntry } from "../src/registry/schema";
+import { objectIdBufferToHex } from "../src/vendor/objectId";
 import { resolveInstance } from "../src/instances/resolveInstance";
 import { loadPublishedContent } from "../src/publishedContent";
 import { manifestToPublishedDesignLookup } from "../src/manifest";
 
-const METADATA_BASE_URL = "https://build.wield.xyz/vibe/boosterbox/metadata";
+const BOOSTERBOX_URL = "https://build.wield.xyz/vibe/boosterbox/";
 const FETCH_TIMEOUT_MS = 15_000;
 const SAMPLES_PER_COLLECTION = 15;
 const MAX_UPPER_BOUND = 200_000;
 
-async function fetchTokenMetadata(
-  slug: string,
+interface WieldObjectId {
+  buffer?: Record<string, number>;
+}
+interface WieldTrait {
+  key?: unknown;
+  value?: unknown;
+}
+interface WieldBoosterBox {
+  rarity?: unknown;
+  computedMetadataId?: WieldObjectId | string;
+  metadata?: {
+    name?: unknown;
+    imageUrl?: unknown;
+    traits?: WieldTrait[];
+    wear?: unknown;
+    foil?: unknown;
+  };
+}
+
+async function fetchBoosterBox(
+  contractAddress: string,
   tokenId: number,
-): Promise<Record<string, unknown> | undefined> {
-  const url = `${METADATA_BASE_URL}/${slug}/${tokenId}`;
+  apiKey: string,
+): Promise<WieldBoosterBox | undefined> {
+  const url = new URL(BOOSTERBOX_URL);
+  url.searchParams.set("contractAddress", contractAddress);
+  url.searchParams.set("tokenId", String(tokenId));
+  url.searchParams.set("chainId", "8453");
+  url.searchParams.set("includeMetadata", "true");
   try {
-    const response = await fetch(url, {
+    const response = await fetch(url.toString(), {
+      headers: { "API-KEY": apiKey },
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
     if (!response.ok) return undefined;
-    const body: unknown = await response.json();
-    if (typeof body !== "object" || body === null || !("attributes" in body)) {
-      return undefined;
-    }
-    return body as Record<string, unknown>;
+    const body = (await response.json()) as { boosterBox?: WieldBoosterBox };
+    return body.boosterBox;
   } catch {
     return undefined;
   }
 }
 
-function extractRarity(metadata: Record<string, unknown>): string | undefined {
-  const attributes = metadata.attributes;
-  if (!Array.isArray(attributes)) return undefined;
-  for (const attr of attributes) {
-    if (
-      attr &&
-      typeof attr === "object" &&
-      (attr as Record<string, unknown>).trait_type === "Rarity"
-    ) {
-      const value = (attr as Record<string, unknown>).value;
-      return typeof value === "string" ? value : undefined;
-    }
-  }
-  return undefined;
-}
-
-/** Same exponential-probe approach as `sampleTokens.ts` — doesn't need to
- * be exact, only roughly right so random picks land in the real token id
- * space instead of mostly 404ing. */
-async function findApproxUpperBound(slug: string): Promise<number> {
+async function findApproxUpperBound(
+  contractAddress: string,
+  apiKey: string,
+): Promise<number> {
   let lastGood = 1;
   let probe = 1;
   while (probe <= MAX_UPPER_BOUND) {
-    const metadata = await fetchTokenMetadata(slug, probe);
-    if (!metadata) break;
+    const box = await fetchBoosterBox(contractAddress, probe, apiKey);
+    if (!box) break;
     lastGood = probe;
     probe *= 4;
   }
@@ -90,48 +93,44 @@ function randomInt(maxInclusive: number): number {
   return 1 + Math.floor(Math.random() * maxInclusive);
 }
 
+function mapTraits(raw: WieldTrait[] | undefined): { key: string; value: string }[] {
+  if (!Array.isArray(raw)) return [];
+  const traits: { key: string; value: string }[] = [];
+  for (const entry of raw) {
+    if (typeof entry.key !== "string" || typeof entry.value !== "string") {
+      continue;
+    }
+    traits.push({ key: entry.key, value: entry.value });
+  }
+  return traits;
+}
+
 interface ProbeCollectionResult {
   collectionSlug: string;
   sampled: number;
-  resolvedByImage: number;
-  /** Always 0 — see `instances/resolveInstance.ts`'s finding #4(b) doc
-   * comment for why a token-level-name secondary match was investigated
-   * against real live data and found to have no real data to act on for
-   * any of the 7 registered collections (never merely unimplemented). */
-  resolvedByName: number;
-  /** Finding #4(b)'s guarded range fallback NEVER becomes a real
-   * resolution (see `resolveInstance.ts`'s header comment) — this counts
-   * tokens where a rarity-agreeing range candidate existed but was
-   * correctly left `pending` rather than trusted, so the honest
-   * live-coverage gap is visible without silently reporting a likely-
-   * wrong resolution as a win. */
-  pendingWithRangeCandidate: number;
-  /** No image match and no rarity-agreeing range candidate either — a
-   * genuine, uncataloged or unrecoverable design. */
-  pendingNoMatch: number;
+  resolvedPublished: number;
+  pendingNoMetadata: number;
+  pendingNotPublished: number;
 }
 
 async function probeCollection(
   entry: CollectionRegistryEntry,
+  apiKey: string,
 ): Promise<ProbeCollectionResult> {
-  const upperBound = await findApproxUpperBound(entry.collectionSlug);
+  const upperBound = await findApproxUpperBound(entry.contractAddress, apiKey);
   const content = loadPublishedContent();
   const manifest = manifestToPublishedDesignLookup(content.manifest);
 
   const result: ProbeCollectionResult = {
     collectionSlug: entry.collectionSlug,
     sampled: 0,
-    resolvedByImage: 0,
-    resolvedByName: 0,
-    pendingWithRangeCandidate: 0,
-    pendingNoMatch: 0,
+    resolvedPublished: 0,
+    pendingNoMetadata: 0,
+    pendingNotPublished: 0,
   };
 
   const seen = new Set<number>();
   let attempts = 0;
-  // Generous attempt budget: random picks can repeatedly land on
-  // Unopened/404 candidates before finding SAMPLES_PER_COLLECTION real
-  // opened tokens, especially for a young collection.
   const maxAttempts = SAMPLES_PER_COLLECTION * 40;
 
   while (result.sampled < SAMPLES_PER_COLLECTION && attempts < maxAttempts) {
@@ -140,36 +139,46 @@ async function probeCollection(
     if (seen.has(candidate)) continue;
     seen.add(candidate);
 
-    const metadata = await fetchTokenMetadata(entry.collectionSlug, candidate);
-    if (!metadata) continue;
-    const rarity = extractRarity(metadata);
-    if (!rarity || rarity.toLowerCase() === "unopened") continue;
+    const box = await fetchBoosterBox(entry.contractAddress, candidate, apiKey);
+    if (!box) continue;
+    const rarityOnChain = typeof box.rarity === "number" ? box.rarity : 0;
+    if (rarityOnChain <= 0) continue; // unopened
 
     const resolved = resolveInstance({
-      rawTokenUriJson: metadata,
       contractAddress: entry.contractAddress,
       chainId: 8453,
       tokenId: String(candidate),
+      rarityOnChain,
+      computedMetadataId: box.computedMetadataId
+        ? objectIdBufferToHex(box.computedMetadataId)
+        : undefined,
+      metadata: {
+        name:
+          typeof box.metadata?.name === "string" ? box.metadata.name : undefined,
+        imageUrl:
+          typeof box.metadata?.imageUrl === "string"
+            ? box.metadata.imageUrl
+            : undefined,
+        traits: mapTraits(box.metadata?.traits),
+        wear:
+          typeof box.metadata?.wear === "string" ? box.metadata.wear : undefined,
+        foil:
+          typeof box.metadata?.foil === "string" ? box.metadata.foil : undefined,
+      },
       registryEntry: entry,
       contentVersion: content.contentVersion,
       manifest,
     });
 
     result.sampled++;
-    if (!resolved.ok) {
-      // A resolveInstance FAILURE (malformed metadata, unopened) isn't
-      // "pending" — it's excluded from the classifier entirely. Real
-      // opened tokens practically never hit this once `rarity` above is
-      // already a real value, but stay honest rather than silently
-      // dropping it from every bucket.
-      continue;
-    }
-    if (resolved.pendingReason === "RANGE_CANDIDATE_UNVERIFIED") {
-      result.pendingWithRangeCandidate++;
-    } else if (resolved.pendingReason === "NO_DESIGN_MATCH") {
-      result.pendingNoMatch++;
-    } else if (resolved.resolvedVia === "image") {
-      result.resolvedByImage++;
+    if (!resolved.ok) continue; // malformed — excluded from every bucket
+
+    if (resolved.pendingReason === "NO_METADATA") {
+      result.pendingNoMetadata++;
+    } else if (!manifest.has(resolved.definitionId)) {
+      result.pendingNotPublished++;
+    } else {
+      result.resolvedPublished++;
     }
   }
 
@@ -179,20 +188,29 @@ async function probeCollection(
 function printTable(results: ProbeCollectionResult[]): void {
   console.log("\ncontent:probe-live results (live, uncurated tokens):");
   console.log(
-    "  collection            sampled  by-image  by-name  pending(range-cand)  pending(no-match)",
+    "  collection            sampled  published  pending(not-yet-published)  pending(no-metadata)",
   );
   for (const r of results) {
     console.log(
       `  ${r.collectionSlug.padEnd(22)} ${String(r.sampled).padStart(7)}  ${String(
-        r.resolvedByImage,
-      ).padStart(8)}  ${String(r.resolvedByName).padStart(7)}  ${String(
-        r.pendingWithRangeCandidate,
-      ).padStart(19)}  ${String(r.pendingNoMatch).padStart(18)}`,
+        r.resolvedPublished,
+      ).padStart(9)}  ${String(r.pendingNotPublished).padStart(26)}  ${String(
+        r.pendingNoMetadata,
+      ).padStart(19)}`,
     );
   }
 }
 
 async function main(): Promise<void> {
+  const apiKey = process.env.WIELD_API_KEY;
+  if (!apiKey) {
+    console.error(
+      "content:probe-live: WIELD_API_KEY is required (the resolved-design endpoint needs it) — nothing to do.",
+    );
+    process.exitCode = 1;
+    return;
+  }
+
   const richCollections = COLLECTION_REGISTRY.filter(
     (entry) => isClassifiable(entry.policy) && entry.richTraitKeys.length > 0,
   );
@@ -208,7 +226,7 @@ async function main(): Promise<void> {
     console.log(
       `${entry.collectionSlug}: probing ${SAMPLES_PER_COLLECTION} random live opened tokens...`,
     );
-    results.push(await probeCollection(entry));
+    results.push(await probeCollection(entry, apiKey));
   }
 
   printTable(results);

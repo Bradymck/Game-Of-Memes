@@ -1,163 +1,130 @@
+import type { CardDefinition, Rarity } from "@gom/engine";
 import type { CollectionRegistryEntry } from "../registry/schema";
 import type { CardInstance } from "../schema";
 import { CardInstanceSchema } from "../schema";
 import { PLACEHOLDER_CARD_IMAGE } from "../constants";
 import { normalizeAttributes } from "../classifier/normalize";
-import { designKey } from "../classifier/designKey";
-import { canonicalizeImageUrl, imageUrlHostname } from "../classifier/imageUrl";
+import type { NormalizedAttributes } from "../classifier/normalize";
+import { designKey, isRichDesign } from "../classifier/designKey";
+import { classify } from "../classifier/classify";
+import { rarityFromOnChainValue } from "../baseStats";
 import type { PublishedDesignLookup } from "../manifest";
 import { EMPTY_PUBLISHED_DESIGN_LOOKUP } from "../manifest";
 
 /**
- * `instances/`: builds a `CardInstance` (a specific owned NFT) from raw
- * tokenURI JSON, per the plan's three-layer split — a `CardInstance`
+ * `instances/`: builds a `CardInstance` (a specific owned NFT) from the
+ * vendor's own RESOLVED design metadata for that token — a `CardInstance`
  * references a `CardDefinition` (the design, produced by
  * `classifier/classify`) by `definitionId`.
  *
- * REWRITTEN (finding NEW-1, BLOCKER — verified live): this used to
- * recompute `definitionId` by calling `designKey` directly on the live
- * tokenURI's own normalized attributes. That's wrong for any RICH
- * collection: a tokenURI carries only the six standard attributes
- * (Rarity, Randomness, Status, Wear, Wear Value, Foil), never a
- * collection's custom traits, so `designKey`/`isRichDesign` always saw a
- * design with zero custom traits and fell through to the SPARSE
- * `"<slug>/<rarity>-generic"` shape — a definition that usually doesn't
- * even exist for a rich collection (verified: 94 of 123 real definitions,
- * every `mythic-y2kgames`/`vibe-most-wanted` token, were unreachable this
- * way).
+ * PHASE 2C REWRITE — ROOT CAUSE CORRECTED, NOT A LAG.
  *
- * The fix: the manifest's join index (`pipeline/joinIndex.ts`, built once
- * at `content:build` time from the same raw designs the classifier
- * already sees) maps a design's `imageUrl` — which DOES survive onto
- * every live token, byte-identical, as the token's own `image` — back to
- * the `CardDefinition.id` that design classified into. `resolveInstance`
- * consults it as the PRIMARY signal:
+ * An earlier version of this file (and `chain/resolveOwnedInstances.ts`)
+ * joined a live token back to its design by canonicalized IMAGE URL,
+ * against a join index built at `content:build` time from the vendor's
+ * bulk `all-metadata` design catalog. That was diagnosed, at the time, as
+ * a "vendor catalog LAG" — the bulk endpoint being measurably behind its
+ * own per-token endpoint, expected to narrow with a re-ingest cadence.
  *
- *   1. Canonicalize the token's own image and look it up
- *      (`manifest.matchByImage`). TRUSTED UNCONDITIONALLY when found —
- *      per the verified ground truth ("the image URL matches exactly one
- *      design row") and re-confirmed here: no two designs in any of the 7
- *      real collections ever share a canonical image.
- *   2. If the image doesn't match anything (a real, observed case — see
- *      the `tokenRange`/`Randomness` note below for why this happens),
- *      only a SPARSE collection (`richTraitKeys` empty — every design in
- *      it collapses to one definition per rarity regardless of which
- *      specific raw design a token actually is) may fall back to
- *      computing the generic id directly from the token's own Rarity via
- *      `designKey` — and only once the token's image at least resolves to
- *      a host this collection's own real designs are known to be served
- *      from (`manifest.isKnownImageHost` — "still verify the image
- *      belongs to that collection"). A RICH collection with no image
- *      match resolves as `pending` with `pendingReason:
- *      "NO_DESIGN_MATCH"` — there is no safe fallback for identifying
- *      WHICH specific character/design a token got without its image.
+ * An independent reviewer verified against the LIVE API that this
+ * diagnosis was wrong: the creators REPUBLISHED their card sets. A live
+ * token's own `computedMetadataId` can point at a design the bulk
+ * `all-metadata` catalog no longer lists AT ALL — not because the catalog
+ * hasn't caught up yet, but because that design was RETIRED and replaced.
+ * This is catalog REPLACEMENT, not lag, and it does not self-heal with a
+ * re-ingest: `includeInactive=true` on the bulk endpoint changes nothing
+ * (verified live). An image-keyed join therefore misses ~50% of a rich
+ * collection's real live tokens PERMANENTLY, no matter how often
+ * `content:ingest` reruns.
  *
- * DEVIATION FROM THE ORIGINAL FIX RECIPE, WITH EVIDENCE (read before
- * "fixing" this back): the finding also specified a second join key —
- * `tokenRange` interval containment of the token's own `Randomness`
- * value — used as a co-equal signal that must AGREE with the image match
- * (disagreement -> pending). Running this fix for real against live
- * token samples falsified the premise that a token's own `Randomness`
- * value indexes DIRECTLY into its design's declared `tokenRange`: on
- * `mythic-y2kgames` (the one collection where a wrong per-design match is
- * actually visible, since sparse collapsing can't mask it), the image
- * match and the range match AGREED on 0 of 5 real samples, despite that
- * collection's ranges verifiably partitioning `0..999,999` with no
- * gaps/overlaps. Whatever on-chain mechanism actually assigns a design to
- * a minted token, it evidently isn't "look up my own Randomness value in
- * the declared weight table" — so a range hit is NEVER trusted enough to
- * VETO a confirmed image match, and (finding #4(b), below) is trusted as
- * a FALLBACK only behind an additional, independent guard.
+ * The fix is not a better join — it's not needing one. The vendor exposes
+ * the RESOLVED design directly, per token:
  *
- * FINDING #4(b) (MAJOR, verified live): re-running `content:ingest` and
- * probing fresh live tokens surfaced two DISTINCT causes of a real
- * `vibe-most-wanted` image-join miss, not one — (1) the vendor's CDN
- * serves the SAME image at multiple path "variants" and a live token's
- * `image` doesn't reliably carry the same variant the design catalog
- * recorded (fixed for real: `classifier/imageUrl.ts`'s
- * `canonicalizeImageUrl` now drops the variant segment for
- * `imagedelivery.net` URLs), and (2) a design the catalog genuinely
- * doesn't have yet (a brand-new mint the vendor hasn't listed in the
- * all-metadata endpoint at all, even after a fresh ingest) — there is no
- * safe way to resolve (2) from any data this package has, and it
- * correctly stays `pending`. Real tokenURI `name` fields were also
- * checked directly against live data for the "secondary match on
- * token-level name" the finding also specified: every one of the 7 real
- * collections' token AND design names are just `"<collection display
- * name> #<serial>"` with no per-design identity embedded at all (unlike
- * `vibe-most-wanted`'s CUSTOM `name` trait, which — like every custom
- * trait — never survives onto a live token's own attributes to begin
- * with), so a name-based secondary match has no real data to act on for
- * any collection this package has ever ingested; not implemented, to
- * avoid shipping an inert code path with no way to verify it's correct.
+ *   `GET /vibe/boosterbox/?contractAddress=<addr>&tokenId=<id>
+ *        &chainId=8453&includeMetadata=true` (API-KEY header) ->
+ *   `boosterBox.computedMetadataId` (a MongoDB ObjectId; STABLE per
+ *   design, survives a republish) and `boosterBox.metadata` (name,
+ *   description, imageUrl, unopenedImageUrl, traits[], wear, foil).
  *
- * SECOND DEVIATION, WITH NEW EVIDENCE (read before "fixing" this back
- * too — same posture as the first deviation above, same file): the
- * finding also specified a GUARDED range fallback — accept a
- * Randomness-in-tokenRange hit as a real resolution once its rarity
- * agrees with the token's own on-chain Rarity. Implemented and then
- * DIRECTLY MEASURED against the fresh, widened (finding #4(c)) live
- * samples this same fix run gathered: with the canonicalization fix
- * above already in place (so a real image-match miss is now genuinely
- * "no cataloged design has this image", not a variant artifact), the
- * rarity-guarded range fallback fired for 7 of 15 fresh `mythic-y2kgames`
- * tokens and 9 of 15 fresh `vibe-most-wanted` tokens — roughly HALF of
- * every live sample in both rich collections — and NONE of those 16
- * range-selected designs could be independently cross-checked against
- * any raw design row (the round-trip gate's own name cross-check
- * reported "cannot cross-check name" for every one; see `__tests__/
- * roundTrip.test.ts`). Combined with the 0-of-5 disagreement already
- * documented above, this is now strong, repeated, live evidence that
- * whatever assigns a design to a minted token doesn't correspond to
- * "index my own Randomness into the declared tokenRange table" at ALL —
- * a rarity match this common (14 Common designs alone in `mythic-
- * y2kgames`'s 40) is easily explained by coincidence, not correctness.
- * SHIPPING this as a real (non-`pending`) resolution would silently hand
- * roughly half of both rich collections' players a card with the wrong
- * name/keywords/effects while reporting it as cleanly resolved — worse
- * than the honest `pending` it replaces.
+ * The SAME `computedMetadataId` + `metadata` pair rides along on every
+ * item of the owner listing (`GET /vibe/boosterbox/owner/{owner}
+ * ?chainId=8453&includeMetadata=true` — note the `includeMetadata=true`
+ * param, which the pre-Phase-2c owner-fetch was missing and which is
+ * REQUIRED for these fields to appear at all; verified live against a
+ * real holder), so `chain/resolveOwnedInstances.ts` never needs a second
+ * network call per owned token.
  *
- * The guard is therefore kept as a DIAGNOSTIC ONLY: a rarity-agreeing
- * range candidate is computed and reported (`PendingReason` gains
- * `RANGE_CANDIDATE_UNVERIFIED`, distinct from a plain `NO_DESIGN_MATCH`,
- * and `pipeline/probeLive.ts` breaks it out as its own bucket) but NEVER
- * used as `definitionId` — the instance still resolves `pending` exactly
- * as it did before this fix existed. Revisiting this requires
- * understanding the REAL on-chain assignment mechanism first, not a
- * different guard on the same disproven signal.
+ * `classifier/designKey.ts`'s rich-design id is now keyed DIRECTLY on
+ * `computedMetadataId` (`"<slug>/<designSlug>-<hex8>"`) — a pure function
+ * of the vendor's own resolved metadata, needing no lookup table at all.
+ * Every join-index mechanism this file used to depend on (`imageIndex`,
+ * `rangeIndex`/the Randomness-in-tokenRange fallback, `knownImageHosts`,
+ * `PendingReason.RANGE_CANDIDATE_UNVERIFIED`, `ResolvedVia: "image"`) is
+ * REMOVED — see `manifest.ts`'s header comment for the schema side of
+ * this. A rich design's own `imageUrl` is kept only as a SECONDARY,
+ * display-only hint (`manifest.ts`'s `sourceImageUrl`), never consulted
+ * for identity.
+ *
+ * The only remaining `pending` case for a design match failure is
+ * `NO_METADATA`: a token whose owner-listing item lacked
+ * `computedMetadataId`/resolved `metadata` entirely (the on-chain-tokenURI
+ * fallback path — see `chain/resolveOwnedInstances.ts`'s header comment
+ * for when this triggers) and whose collection is rich, so there is no
+ * vendor-resolved identity to key a design off of at all. A SPARSE
+ * collection never hits this — its id is the rarity alone, which the
+ * fallback's own verified on-chain rarity always supplies.
  *
  * Per the plan's "Art" rule ("the game renders only images pinned into a
  * published content snapshot ... `pending` cards render placeholder art
  * until the next publish. No third-party image URL is ever rendered live
- * to an opponent."), the NFT's own raw tokenURI `image` field is
- * deliberately NEVER used as `instanceArt.image` — only the manifest's
- * recorded source image URL (once published) or the shared placeholder;
- * the raw image is read ONLY as a join-index lookup key, never surfaced.
- *
- * HONESTY NOTE (finding #6, unchanged by this rewrite): "the manifest's
- * recorded source image URL" is NOT pinned art — see `manifest.ts`'s own
- * doc comments. True asset re-hosting is Phase 6, tracked in `STATE.md`.
+ * to an opponent."), a token's own raw resolved `imageUrl` is deliberately
+ * NEVER used as `instanceArt.image` here — only the manifest's recorded
+ * source image URL (once published) or the shared placeholder.
  */
 
-export interface RawTokenMetadata {
-  name?: unknown;
-  image?: unknown;
-  imageUrl?: unknown;
-  attributes?: unknown;
+export interface ResolvedTokenMetadata {
+  name?: string;
+  imageUrl?: string;
+  /** Creator custom traits, `{key, value}[]` — the SAME shape the bulk
+   * `all-metadata` catalog's `traits` field uses (verified identical on
+   * the per-token/owner-listing `metadata.traits` shape too). Empty for a
+   * sparse design, or for a rich design the vendor hasn't fully described
+   * yet (see `ClassifyOptions.richOverride`'s doc comment for why that
+   * does NOT demote the token to sparse). */
+  traits: readonly { key: string; value: string }[];
+  wear?: string;
+  foil?: string;
 }
 
 export interface ResolveInstanceInput {
-  rawTokenUriJson: unknown;
   contractAddress: string;
   chainId: 8453;
   tokenId: string;
+  /**
+   * The on-chain rarity value exactly as `ChainReader.getRarities`/the
+   * vendor's own numeric `rarity` field return it (0-5; 0 = unopened/not
+   * yet assigned) — never a pre-mapped `Rarity` enum. This is the ONE
+   * place "0 means not opened yet" is enforced, so every caller (owned-
+   * token resolution, the round-trip gate, the match server's pending-
+   * card verification) gets the identical `UNOPENED` check instead of
+   * three drifting reimplementations of it.
+   */
+  rarityOnChain: number;
+  /**
+   * The vendor's own resolved design identity for this token
+   * (`vendor/objectId.ts`'s hex form) — `undefined` ONLY for the
+   * on-chain-tokenURI fallback path (see `chain/resolveOwnedInstances.ts`'s
+   * header comment for when the owner-listing item lacks this).
+   */
+  computedMetadataId?: string;
+  metadata: ResolvedTokenMetadata;
   registryEntry: CollectionRegistryEntry;
   contentVersion: string;
-  /** What's currently published — controls `pending`/pinned art AND is
-   * the join index's own source of truth. Defaults to "nothing published
-   * yet" so a caller who hasn't run `content:build`/`content:publish`
-   * still gets a valid (all-placeholder, all-`pending`) result instead of
-   * a required argument they don't have yet. */
+  /** What's currently published — controls `pending`/pinned art. Defaults
+   * to "nothing published yet" so a caller who hasn't run
+   * `content:build`/`content:publish` still gets a valid (all-placeholder,
+   * all-`pending`) result instead of a required argument they don't have
+   * yet. */
   manifest?: PublishedDesignLookup;
 }
 
@@ -165,47 +132,33 @@ export interface ResolveInstanceInput {
  * with NO real definition behind it — distinct from the pre-existing,
  * unlabeled `pending` meaning ("this real definitionId just isn't in the
  * published manifest yet"), which leaves `pendingReason` unset.
- * `NO_DESIGN_MATCH` — no image match and no (rarity-agreeing) range
- * candidate either. `RANGE_CANDIDATE_UNVERIFIED` (finding #4(b)'s second
- * deviation, see this file's header comment) — a range candidate WAS
- * found and its rarity DID agree, but live measurement showed that
- * signal alone is right well under half the time, so it's surfaced
- * separately rather than silently trusted; `pipeline/probeLive.ts` and
- * `resolveOwnedInstances`'s `dropped[]` can both tell this apart from a
- * true no-match. */
-export type PendingReason = "NO_DESIGN_MATCH" | "RANGE_CANDIDATE_UNVERIFIED";
+ * `NO_METADATA` — a rich collection's token had no vendor-resolved
+ * `computedMetadataId` available at all (the on-chain-tokenURI fallback
+ * path, which never carries one) — there is no safe way to identify WHICH
+ * design this is without it. */
+export type PendingReason = "NO_METADATA";
 
-/** Finding #4(a): which signal actually resolved this instance's
- * `definitionId` — surfaced so `pipeline/probeLive.ts`'s live coverage
- * report (and any future observability) can break down resolution by
- * mechanism instead of only pass/fail. `"image"` — the join index's
- * canonical-image match (the primary, most-trusted signal). `"sparse-
- * generic"` — a sparse collection's own deterministic rarity-generic id
- * (always correct by construction, no join needed). There is no
- * `"range"` member: finding #4(b)'s range fallback never becomes a real
- * resolution — see `PendingReason.RANGE_CANDIDATE_UNVERIFIED` above. */
-export type ResolvedVia = "image" | "sparse-generic";
+/** Which signal produced this instance's `definitionId` — `"vendor"`: a
+ * rich design keyed directly on its own `computedMetadataId`.
+ * `"sparse-generic"`: a sparse collection's own deterministic
+ * rarity-generic id (always correct by construction, needs no vendor
+ * identity at all). */
+export type ResolvedVia = "vendor" | "sparse-generic";
 
 export interface ResolveInstanceResult {
   ok: true;
   instance: CardInstance;
   definitionId: string;
-  /** Set only for the NEW-1 join-index failure mode described above —
-   * absent for every other resolution, including the pre-existing
-   * "correctly resolved, just not published yet" pending case. */
+  /** Set only for the `NO_METADATA` failure mode described above — absent
+   * for every other resolution, including the pre-existing "correctly
+   * resolved, just not published yet" pending case. */
   pendingReason?: PendingReason;
   /** Absent when `pendingReason` is set (a pending sentinel id was never
    * "resolved via" anything). */
   resolvedVia?: ResolvedVia;
 }
 
-/** Finding NEW-4: `resolveInstance` no longer collapses every rejection
- * into one untyped string reason — a caller (and `resolveOwnedInstances`,
- * which forwards this into `DroppedOwnedItem`) can now tell "this is a
- * normal, expected not-yet-revealed pack" (`UNOPENED`) apart from "this
- * metadata is actually malformed" (`NO_RARITY`/`MALFORMED_METADATA`). */
-export type ResolveInstanceFailureCode =
-  "UNOPENED" | "NO_RARITY" | "MALFORMED_METADATA";
+export type ResolveInstanceFailureCode = "UNOPENED" | "MALFORMED_METADATA";
 
 export interface ResolveInstanceFailure {
   ok: false;
@@ -213,7 +166,7 @@ export interface ResolveInstanceFailure {
   reason: string;
 }
 
-const NO_DESIGN_MATCH_SUFFIX = "pending-no-design-match";
+const NO_METADATA_SUFFIX = "pending-no-metadata";
 
 function pendingSentinelId(collectionSlug: string, suffix: string): string {
   // Deliberately namespaced so it can never collide with a real generated
@@ -224,129 +177,199 @@ function pendingSentinelId(collectionSlug: string, suffix: string): string {
   return `${collectionSlug}/${suffix}`;
 }
 
-function extractRawImage(meta: RawTokenMetadata): string | undefined {
-  if (typeof meta.image === "string" && meta.image.length > 0) {
-    return meta.image;
+/** Adapts a `ResolvedTokenMetadata` (custom `traits` plus cosmetic
+ * `wear`/`foil`) plus the on-chain-verified rarity into the synthetic
+ * `{trait_type, value}[]` attribute list `classifier/normalize.ts`
+ * already knows how to sanitize/split — the same adapter shape
+ * `pipeline/buildContent.ts`'s `designSampleToAttributes` uses for
+ * catalog rows. Exported so `chain/resolveOwnedInstances.ts` builds the
+ * IDENTICAL `NormalizedAttributes` this function used when it separately
+ * needs to `classify()` a pending design — both paths must normalize the
+ * exact same way for `classify()`'s own id computation to agree with
+ * `ResolveInstanceResult.definitionId` by construction, never by a
+ * forced-id patch after the fact. */
+export function toSyntheticAttributes(
+  rarity: Rarity,
+  metadata: Pick<ResolvedTokenMetadata, "traits" | "wear" | "foil">,
+): { trait_type: string; value: string }[] {
+  const attributes: { trait_type: string; value: string }[] = [
+    { trait_type: "Rarity", value: rarity },
+  ];
+  if (metadata.wear !== undefined) {
+    attributes.push({ trait_type: "Wear", value: metadata.wear });
   }
-  // Defensive: some tokenURI responses may carry only one of the two
-  // (verified live that both are present and identical on every real
-  // sample fetched during this fix, but the schema for either field is
-  // optional upstream).
-  if (typeof meta.imageUrl === "string" && meta.imageUrl.length > 0) {
-    return meta.imageUrl;
+  if (metadata.foil !== undefined) {
+    attributes.push({ trait_type: "Foil", value: metadata.foil });
   }
-  return undefined;
+  for (const trait of metadata.traits) {
+    attributes.push({ trait_type: trait.key, value: trait.value });
+  }
+  return attributes;
 }
 
 /**
- * Pure (no fetch — `rawTokenUriJson` is already-fetched tokenURI JSON) and
- * synchronous. Returns a discriminated `{ok}` result rather than throwing
- * on malformed metadata, mirroring `adapters/legacyCards.ts`'s "drop and
- * report, never crash a whole batch over one bad token" posture — a
- * caller resolving hundreds of tokens for a wallet must be able to
- * collect every failure and still return the rest.
+ * Whether this token classifies rich — the COLLECTION's own registry
+ * decision (`richTraitKeys.length > 0`, e.g. `mythic-y2kgames`/
+ * `vibe-most-wanted`) OR'd with the per-token signal (`isRichDesign`,
+ * which independently catches an `editionOverride` design via its OWN
+ * trait value — e.g. `rotten-riches`' 5 real one-of-ones). Deliberately
+ * NOT `registryEntry.editionOverride !== undefined` alone at the
+ * collection level: `rotten-riches` HAS an `editionOverride` configured
+ * but is otherwise a genuinely sparse 1000-design collection — treating
+ * "this collection has an editionOverride configured" as "every token in
+ * it is rich" would wrongly force all ~995 non-edition rotten-riches
+ * tokens down the vendor-identity path they have no need for (verified
+ * live: this exact bug produced a 100% round-trip miss rate for
+ * rotten-riches before this fix, since `isCollectionOrTokenRich` returned
+ * `true` for every token regardless of whether it actually carried the
+ * `Edition` trait). `isRichDesign` already checks `hasEditionOverride`
+ * per-token, which is the correct, narrower signal.
+ *
+ * Exported so `chain/resolveOwnedInstances.ts` can `classify()` a pending
+ * design with the IDENTICAL rich/sparse decision this function makes
+ * below — see `toSyntheticAttributes`'s doc comment for why that
+ * identity matters.
+ */
+export function isCollectionOrTokenRich(
+  normalized: NormalizedAttributes,
+  registryEntry: CollectionRegistryEntry,
+): boolean {
+  const collectionIsRich = registryEntry.richTraitKeys.length > 0;
+  return collectionIsRich || isRichDesign(normalized, registryEntry);
+}
+
+/**
+ * Classifies a verified, resolved token into its full `CardDefinition` —
+ * used ONLY for a design that `resolveInstance` found is NOT YET
+ * published (a pending id): there is no manifest entry to look up, so
+ * this synthesizes the definition the same way `pipeline/buildContent.ts`
+ * would once the design eventually gets ingested/observed.
+ *
+ * Exported (not left as private inlined logic) so every caller that ever
+ * needs to build a pending design's `CardDefinition` — `chain/
+ * resolveOwnedInstances.ts` (a wallet's own `/api/collection` read) and
+ * `apps/match`'s `resolvePending.ts` (the match server's independent
+ * re-derivation of a claimed pending card) — normalizes and classifies
+ * IDENTICALLY. This is what makes "the client's claimed definitionId
+ * equals the server-derived id" a meaningful check rather than two
+ * subtly-different reimplementations that could disagree on a real
+ * design: both callers pass the SAME `(rarityOnChain, computedMetadataId,
+ * metadata, registryEntry)` through this one function.
+ *
+ * Deliberately takes the same shape `ResolveInstanceInput` does (minus
+ * `contractAddress`/`chainId`/`tokenId`/`contentVersion`/`manifest`,
+ * which this pure classification step doesn't need) rather than a
+ * `ResolveInstanceResult`, so a caller can call this even when it hasn't
+ * (or doesn't need to) call `resolveInstance` itself first.
+ *
+ * `computedMetadataId: undefined` (the `NO_METADATA` pending case — a
+ * rich collection's on-chain-tokenURI fallback token, with no vendor
+ * identity available at all) never forces the rich path here, even for a
+ * collection whose registry says it's rich — there is no id to key a
+ * rich `CardDefinition` on. This falls back to a sparse-generic-shaped
+ * placeholder instead of throwing; the caller (`chain/
+ * resolveOwnedInstances.ts`) OVERWRITES this placeholder's `.id` with
+ * `resolveInstance`'s own `pendingSentinelId` afterward regardless (the
+ * one case where this function's own id computation can never
+ * independently reproduce `resolveInstance`'s result — every other case
+ * agrees by construction).
+ */
+export function classifyResolvedToken(input: {
+  rarityOnChain: number;
+  computedMetadataId?: string;
+  metadata: ResolvedTokenMetadata;
+  registryEntry: CollectionRegistryEntry;
+}): CardDefinition {
+  const rarity = rarityFromOnChainValue(input.rarityOnChain);
+  const normalized = normalizeAttributes(
+    toSyntheticAttributes(rarity, input.metadata),
+  );
+  const rich =
+    input.computedMetadataId !== undefined &&
+    isCollectionOrTokenRich(normalized, input.registryEntry);
+  return classify(normalized, input.registryEntry, {
+    displayName: input.metadata.name,
+    image: input.metadata.imageUrl,
+    computedMetadataId: input.computedMetadataId,
+    richOverride: rich,
+  });
+}
+
+/**
+ * Pure and synchronous — every network/chain call (the owner listing, the
+ * on-chain ownership/rarity verification, the vendor per-token resolved-
+ * metadata fetch) is the caller's job (`chain/resolveOwnedInstances.ts`,
+ * `apps/match`'s `resolvePending.ts`, `pipeline/roundTrip.ts`'s replay).
+ * Returns a discriminated `{ok}` result rather than throwing on malformed
+ * input, mirroring `adapters/legacyCards.ts`'s "drop and report, never
+ * crash a whole batch over one bad token" posture.
  */
 export function resolveInstance(
   input: ResolveInstanceInput,
 ): ResolveInstanceResult | ResolveInstanceFailure {
-  const raw = input.rawTokenUriJson;
-  if (typeof raw !== "object" || raw === null) {
+  if (!Number.isInteger(input.rarityOnChain)) {
     return {
       ok: false,
       code: "MALFORMED_METADATA",
-      reason: "tokenURI JSON is not an object",
+      reason: `on-chain rarity value is not an integer (got ${input.rarityOnChain})`,
     };
   }
-  const meta = raw as RawTokenMetadata;
-  const normalized = normalizeAttributes(
-    Array.isArray(meta.attributes) ? meta.attributes : undefined,
-  );
-
-  // Finding NEW-4: reject an unopened pack explicitly, BEFORE it ever
-  // reaches the join index. This matters more than it looks: an unopened
-  // token's `Randomness` is `0` (verified live), which — once the join
-  // index's range matching exists at all — would otherwise silently match
-  // whatever real design happens to occupy weight `0` in this collection,
-  // producing a fabricated "resolved" card for a pack nobody has opened.
-  if (normalized.rarityRaw === "unopened") {
+  if (input.rarityOnChain <= 0) {
     return {
       ok: false,
       code: "UNOPENED",
-      reason: 'token Rarity is "Unopened" — not a playable card yet',
-    };
-  }
-  if (!normalized.rarity) {
-    return {
-      ok: false,
-      code: "NO_RARITY",
-      reason: "tokenURI metadata has no recognized Rarity attribute",
+      reason: "on-chain rarity is 0 — not opened/assigned yet",
     };
   }
 
-  const displayName = typeof meta.name === "string" ? meta.name : undefined;
+  let rarity: Rarity;
+  try {
+    rarity = rarityFromOnChainValue(input.rarityOnChain);
+  } catch {
+    return {
+      ok: false,
+      code: "MALFORMED_METADATA",
+      reason: `on-chain rarity value ${input.rarityOnChain} has no recognized Rarity mapping`,
+    };
+  }
+
+  const normalized = normalizeAttributes(
+    toSyntheticAttributes(rarity, input.metadata),
+  );
+
   const manifest = input.manifest ?? EMPTY_PUBLISHED_DESIGN_LOOKUP;
   const slug = input.registryEntry.collectionSlug;
 
-  const rawImage = extractRawImage(meta);
-  const canonicalImage = rawImage ? canonicalizeImageUrl(rawImage) : undefined;
-
-  const imageMatch = canonicalImage
-    ? manifest.matchByImage(slug, canonicalImage)
-    : undefined;
+  // Ground truth: "the collection's registry entry decides rich vs
+  // sparse" for the owned/pending-token path — a rich collection's
+  // resolved metadata can legitimately have an empty `traits[]` for a
+  // token the vendor hasn't fully described yet, and that must still
+  // classify as a Creature of the collection's rich kind, never fall
+  // through to the sparse bucket just because this one token's traits
+  // are thin. Monotonic with the per-token check: never demotes a design
+  // `isRichDesign` already recognizes as rich.
+  const rich = isCollectionOrTokenRich(normalized, input.registryEntry);
 
   let definitionId: string;
   let pendingReason: PendingReason | undefined;
   let resolvedVia: ResolvedVia | undefined;
 
-  if (imageMatch) {
-    // Trusted unconditionally when found — see this file's own doc
-    // comment for the live-data evidence behind NOT also gating this on
-    // a Randomness/tokenRange agreement check.
-    definitionId = imageMatch;
-    resolvedVia = "image";
+  if (!rich) {
+    definitionId = designKey(normalized, input.registryEntry, { rich: false });
+    resolvedVia = "sparse-generic";
+  } else if (input.computedMetadataId) {
+    definitionId = designKey(normalized, input.registryEntry, {
+      displayName: input.metadata.name,
+      computedMetadataId: input.computedMetadataId,
+      rich: true,
+    });
+    resolvedVia = "vendor";
   } else {
-    // No image match. Only a sparse collection may fall back to its own
-    // rarity-generic id — and only once the token's image at least looks
-    // like it came from this collection's real vendor host (defends
-    // against a malformed/hostile tokenURI response whose image doesn't
-    // match ANY known design, riding a plausible Rarity string into a
-    // fabricated match).
-    const isSparseCollection = input.registryEntry.richTraitKeys.length === 0;
-    const host = canonicalImage ? imageUrlHostname(canonicalImage) : undefined;
-    const hostVerified =
-      host !== undefined && manifest.isKnownImageHost(slug, host);
-
-    if (isSparseCollection && hostVerified) {
-      definitionId = designKey(normalized, input.registryEntry, displayName);
-      resolvedVia = "sparse-generic";
-    } else {
-      // Finding #4(b), SECOND DEVIATION (see this file's header comment
-      // for the live measurement behind this): a rarity-agreeing range
-      // candidate is still computed — it's genuine, useful diagnostic
-      // signal — but is deliberately NEVER promoted to a real
-      // `definitionId`. Direct measurement against fresh live samples
-      // showed it agrees with a verified image match well under half the
-      // time even after this guard, which makes it actively less
-      // trustworthy than the honest `pending` it would otherwise
-      // replace.
-      const rangeCandidate =
-        !isSparseCollection &&
-        normalized.randomness !== undefined &&
-        manifest.isRangeIndexTrusted(slug)
-          ? manifest.matchByRandomness(slug, normalized.randomness)
-          : undefined;
-      const rangeCandidateRarity = rangeCandidate
-        ? manifest.getRarity(rangeCandidate)
-        : undefined;
-      const rangeCandidateRarityAgrees =
-        rangeCandidate !== undefined &&
-        rangeCandidateRarity === normalized.rarity;
-
-      definitionId = pendingSentinelId(slug, NO_DESIGN_MATCH_SUFFIX);
-      pendingReason = rangeCandidateRarityAgrees
-        ? "RANGE_CANDIDATE_UNVERIFIED"
-        : "NO_DESIGN_MATCH";
-    }
+    // Rich collection, no vendor-resolved identity available at all (the
+    // on-chain-tokenURI fallback path) — there is no safe way to name
+    // which design this token is.
+    definitionId = pendingSentinelId(slug, NO_METADATA_SUFFIX);
+    pendingReason = "NO_METADATA";
   }
 
   const published = manifest.has(definitionId);
@@ -361,13 +384,16 @@ export function resolveInstance(
     tokenId: input.tokenId,
     definitionId,
     contentVersion: input.contentVersion,
+    ...(input.computedMetadataId
+      ? { computedMetadataId: input.computedMetadataId }
+      : {}),
     ...(normalized.wear ? { wear: normalized.wear } : {}),
     ...(normalized.foil && normalized.foil.toLowerCase() !== "none"
       ? { foil: true }
       : {}),
     instanceArt: {
       image,
-      name: displayName ?? definitionId,
+      name: input.metadata.name ?? definitionId,
     },
     ...(published ? {} : { pending: true }),
   };

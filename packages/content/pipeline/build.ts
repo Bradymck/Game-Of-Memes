@@ -25,7 +25,7 @@ import {
   type RawSnapshot,
 } from "../src/pipeline/rawSnapshot";
 
-const CONTENT_VERSION = process.env.GOM_CONTENT_VERSION ?? "0.4.0";
+const CONTENT_VERSION = process.env.GOM_CONTENT_VERSION ?? "0.5.0";
 
 function loadRawSnapshots(rawDir: string): Record<string, RawSnapshot> {
   const snapshots: Record<string, RawSnapshot> = {};
@@ -43,12 +43,19 @@ function loadRawSnapshots(rawDir: string): Record<string, RawSnapshot> {
 function main(): void {
   const packageRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
   const rawDir = join(packageRoot, "raw");
+  const observedDir = join(rawDir, "observed");
   const generatedDir = join(packageRoot, "generated");
   mkdirSync(generatedDir, { recursive: true });
 
   const rawSnapshots = loadRawSnapshots(rawDir);
+  // Phase 2c: `raw/observed/<slug>.json` (`content:scan-tokens`) — the
+  // union half of `buildContent.ts`'s catalog + observed rule. Absent
+  // entirely (no `raw/observed/` dir yet) is fine — every collection
+  // just builds from the catalog alone.
+  const observedSnapshots = loadRawSnapshots(observedDir);
   const { generatedBySlug, manifest } = buildContent({
     rawSnapshots,
+    observedSnapshots,
     registry: COLLECTION_REGISTRY,
     contentVersion: CONTENT_VERSION,
   });

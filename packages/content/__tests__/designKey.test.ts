@@ -66,7 +66,9 @@ describe("designKey — sparse collapsing", () => {
         { trait_type: "Rarity", value: "Common" },
         { trait_type: "Randomness", value: i },
       ]);
-      ids.add(designKey(normalized, entry, `Test Sparse #${i}`));
+      ids.add(
+        designKey(normalized, entry, { displayName: `Test Sparse #${i}` }),
+      );
     }
     expect(ids.size).toBe(1);
     expect([...ids][0]).toBe("test-sparse/common-generic");
@@ -100,35 +102,66 @@ describe("designKey — sparse collapsing", () => {
   });
 });
 
-describe("designKey — rich distinctness", () => {
-  it("gives two different rich names distinct ids", () => {
-    const entry = richEntry();
-    const sonic = designKey(
-      normalizeAttributes([
-        { trait_type: "Rarity", value: "Rare" },
-        { trait_type: "game", value: "Sonic" },
-      ]),
-      entry,
+describe("designKey — rich identity is computedMetadataId, not a picked name", () => {
+  const rareSonic = normalizeAttributes([
+    { trait_type: "Rarity", value: "Rare" },
+    { trait_type: "game", value: "Sonic" },
+  ]);
+
+  it("throws when a rich design has no computedMetadataId", () => {
+    expect(() => designKey(rareSonic, richEntry(), { rich: true })).toThrow(
+      /requires a computedMetadataId/,
     );
-    const mario = designKey(
-      normalizeAttributes([
-        { trait_type: "Rarity", value: "Rare" },
-        { trait_type: "game", value: "Mario" },
-      ]),
-      entry,
-    );
-    expect(sonic).not.toBe(mario);
   });
 
-  it("is stable/deterministic for the same normalized attributes", () => {
+  it("embeds the FULL computedMetadataId as the id suffix (not a truncated prefix — see designKey.ts's EVIDENCE-BASED DEVIATION doc comment: a truncated prefix collided in practice at real scale)", () => {
+    const id = designKey(rareSonic, richEntry(), {
+      computedMetadataId: "69815149652fe76ed43ccf50",
+      rich: true,
+    });
+    expect(id).toBe("test-rich/sonic-69815149652fe76ed43ccf50");
+  });
+
+  it("two DIFFERENT designs sharing the SAME picked name get DISTINCT ids (ground truth: 40 of 54 vibe-most-wanted catalog names are duplicates)", () => {
+    const a = designKey(rareSonic, richEntry(), {
+      computedMetadataId: "aaaaaaaaaaaaaaaaaaaaaaaa",
+      rich: true,
+    });
+    const b = designKey(rareSonic, richEntry(), {
+      computedMetadataId: "bbbbbbbbbbbbbbbbbbbbbbbb",
+      rich: true,
+    });
+    expect(a).not.toBe(b);
+    expect(a).toBe("test-rich/sonic-aaaaaaaaaaaaaaaaaaaaaaaa");
+    expect(b).toBe("test-rich/sonic-bbbbbbbbbbbbbbbbbbbbbbbb");
+  });
+
+  it("two designs whose computedMetadataId shares only an 8-hex-char PREFIX still get distinct ids (the real mythic-y2kgames collision this deviation fixes)", () => {
+    const a = designKey(rareSonic, richEntry(), {
+      computedMetadataId: "69237c1e932ae73b62f45abf",
+      rich: true,
+    });
+    const b = designKey(rareSonic, richEntry(), {
+      computedMetadataId: "69237c1e932ae73b62f45ad3",
+      rich: true,
+    });
+    expect(a).not.toBe(b);
+  });
+
+  it("is stable/deterministic for the same normalized attributes + computedMetadataId", () => {
     const entry = richEntry();
     const normalized = normalizeAttributes([
       { trait_type: "Rarity", value: "Legendary" },
       { trait_type: "crime", value: "arson" },
       { trait_type: "name", value: "Ricky" },
     ]);
-    const a = designKey(normalized, entry, "JBM: OHIO CITY #5");
-    const b = designKey(normalized, entry, "JBM: OHIO CITY #5");
+    const opts = {
+      displayName: "JBM: OHIO CITY #5",
+      computedMetadataId: "69815149652fe76ed43ccf50",
+      rich: true,
+    } as const;
+    const a = designKey(normalized, entry, opts);
+    const b = designKey(normalized, entry, opts);
     expect(a).toBe(b);
   });
 
@@ -143,40 +176,19 @@ describe("designKey — rich distinctness", () => {
       { trait_type: "game", value: "Sonic" },
       { trait_type: "name", value: "Ricky" },
     ]);
-    const id = designKey(normalized, entry, "JBM: OHIO CITY #7");
+    const id = designKey(normalized, entry, {
+      displayName: "JBM: OHIO CITY #7",
+      computedMetadataId: "69815149652fe76ed43ccf50",
+      rich: true,
+    });
     expect(id).toContain("ricky");
     expect(id).not.toContain("jbm");
     expect(id).not.toContain("sonic");
   });
 
-  it("two rich designs with the same name but different other custom traits now COLLAPSE to the same id (finding #3)", () => {
-    // REWRITTEN: this used to assert the OPPOSITE — that a fingerprint of
-    // every custom trait value kept these two designs distinct. That
-    // fingerprint approach broke on `vibe-most-wanted`'s real data:
-    // `crime` there is 51 DISTINCT FREE-FORM SENTENCES across 54 designs
-    // (verified live), so folding it into a design's IDENTITY would
-    // fragment what is really one character/design into many ids the
-    // moment its flavor text so much as varies. Rich identity is the
-    // picked NAME alone now — two rows sharing a name are, by this
-    // collection's own reviewed convention, the SAME design.
+  it("`rich: false` always produces the sparse rarity-generic id, even for a design with rich-looking custom traits", () => {
     const entry = richEntry();
-    const a = designKey(
-      normalizeAttributes([
-        { trait_type: "Rarity", value: "Common" },
-        { trait_type: "name", value: "Ricky" },
-        { trait_type: "crime", value: "arson" },
-      ]),
-      entry,
-    );
-    const b = designKey(
-      normalizeAttributes([
-        { trait_type: "Rarity", value: "Common" },
-        { trait_type: "name", value: "Ricky" },
-        { trait_type: "crime", value: "forgery" },
-      ]),
-      entry,
-    );
-    expect(a).toBe(b);
-    expect(a).toBe("test-rich/ricky");
+    const id = designKey(rareSonic, entry, { rich: false });
+    expect(id).toBe("test-rich/rare-generic");
   });
 });

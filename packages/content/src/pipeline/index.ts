@@ -27,20 +27,23 @@ export type {
   RawTokenRange,
 } from "./rawSnapshot";
 
-export { buildCollectionJoinIndex } from "./joinIndex";
-export type { SampleDefinitionPair } from "./joinIndex";
-
 export {
   TokenSampleFileSchema,
   TokenSampleSchema,
+  ResolvedTokenMetadataFixtureSchema,
   parseTokenSampleFile,
 } from "./tokenSample";
-export type { TokenSample, TokenSampleFile } from "./tokenSample";
+export type {
+  TokenSample,
+  TokenSampleFile,
+  ResolvedTokenMetadataFixture,
+} from "./tokenSample";
 
-export { verifyRoundTrip } from "./roundTrip";
+export { verifyRoundTrip, MISS_RATE_CEILINGS } from "./roundTrip";
 export type {
   RoundTripIssue,
   RoundTripResult,
+  RoundTripCollectionStats,
   KnownAbsentEntry,
   VerifyRoundTripInput,
 } from "./roundTrip";

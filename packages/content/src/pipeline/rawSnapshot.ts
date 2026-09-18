@@ -77,15 +77,16 @@ export const RawSnapshotSchema = z.object({
   contractAddress: z.string().min(1),
   chainId: z.literal(8453),
   /** `"live"` = a real `pipeline/ingest.ts` run against Wield's
-   * all-metadata endpoint; `"fixture"` = committed fixture data used only
-   * when the key is missing or the endpoint is unreachable (per the HARD
-   * RULE fallback). Recorded so `build.ts`/`STATE.md` can report which
-   * collections were classified from real data vs a fixture without
-   * guessing from file provenance. Every one of the 7 registered
-   * collections classified `"live"` as of this rewrite — the fixture path
-   * exists purely as a defensive fallback for a future run, not because
-   * any of today's committed `raw/*.json` needed it. */
-  source: z.enum(["live", "fixture"]),
+   * all-metadata (design catalog) endpoint; `"observed"` = a real
+   * `pipeline/scanTokens.ts` (`content:scan-tokens`) run recording
+   * designs seen live on real minted tokens, `raw/observed/<slug>.json`
+   * — Phase 2c's fix for the catalog-republish gap (see
+   * `pipeline/buildContent.ts`'s header comment); `"fixture"` = committed
+   * fixture data used only when the key is missing or the endpoint is
+   * unreachable (per the HARD RULE fallback). Recorded so
+   * `build.ts`/`STATE.md` can report which collections were classified
+   * from real data vs a fixture without guessing from file provenance. */
+  source: z.enum(["live", "observed", "fixture"]),
   samples: z.array(RawDesignSampleSchema),
 });
 

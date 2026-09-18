@@ -212,3 +212,124 @@ fabricated fixture (`based-kids`). This version:
   - the-cartel: 5 definition(s), checksum 719394956d25f581
   - jbm-ohio-city: 5 definition(s), checksum 3e2a95357092846d
   - rotten-riches: 9 definition(s), checksum 359af79a5ab23ce8
+
+## 0.5.0 — Phase 2c: root cause corrected (republish, not lag) — computedMetadataId identity
+
+**Ids changed again.** This is pre-release — no migration provided; saved
+decks referencing 0.4.0 ids must be rebuilt against 0.5.0.
+
+**The root cause named in 0.4.0's "Live join coverage" section was
+wrong.** An independent reviewer verified against the live API: the
+vendor's bulk `all-metadata` catalog endpoint is not lagging its own
+per-token endpoint — it only ever lists ACTIVE designs, and the creators
+REPUBLISHED their card sets, so a real, currently-held token can
+reference a design the catalog has permanently retired. `includeInactive
+=true` changes nothing (verified live). No re-ingest cadence, however
+frequent, was ever going to close that gap — it isn't a freshness
+problem.
+
+The fix is not a better join — it's not needing one. The vendor exposes
+the RESOLVED design directly, per token: `GET /vibe/boosterbox/
+?contractAddress=...&tokenId=...&includeMetadata=true` (API-KEY) ->
+`boosterBox.computedMetadataId` (a MongoDB ObjectId, stable per design,
+survives a republish) + `boosterBox.metadata` (name, imageUrl, traits,
+wear, foil). The SAME fields ride along on every owner-listing `boxes[]`
+item too, once `includeMetadata=true` is added to that request —
+verified live, and a REAL PRODUCTION BUG this stage fixed:
+`apps/web/lib/server/wieldClient.ts`'s owner-listing request was missing
+that param entirely, meaning `computedMetadataId`/`metadata` never
+reached `resolveOwnedInstances` in production, forcing every real token
+through the on-chain-tokenURI fallback (which can never identify a rich
+design) — silently defeating this whole fix before it ever shipped.
+
+  - **Identity rewrite:** a rich design's id is now
+    `"<collectionSlug>/<designSlug>-<computedMetadataId>"` — the FULL
+    vendor ObjectId, not a picked name, not an image hash, not a
+    token-range/Randomness signal (all removed — see `classifier/
+    designKey.ts`'s and `instances/resolveInstance.ts`'s header
+    comments). `designSlug` is a human-readable label only, never
+    load-bearing for uniqueness. EVIDENCE-BASED DEVIATION from the
+    plan's literal "first 8 hex chars" spec: an 8-char prefix was tried
+    first and found to COLLIDE in practice at real scale (a MongoDB
+    ObjectId's first 4 bytes are a Unix-second timestamp, and a
+    collection's designs are typically bulk-created in batches — verified
+    a real 7-way collision in `mythic-y2kgames`). A build-time-only
+    "lengthen the colliding ones" fix was tried and rejected: a client
+    computing the default short id has no way to know which ids a remote
+    build decided needed lengthening, breaking this package's own
+    "pure function, no lookup table" architecture. The full id, always,
+    is the only fix that stays pure.
+  - **Sparse collections unaffected:** still `"<collectionSlug>/
+    <rarity>-generic"`, resolved from on-chain rarity alone — no vendor
+    identity needed, ever.
+  - **Owned-token resolution (`chain/resolveOwnedInstances.ts`):** the
+    owner listing's `computedMetadataId`/`metadata` (once
+    `includeMetadata=true` is set) resolve a token SYNCHRONOUSLY, no
+    per-token network call — the on-chain tokenURI fetch (bounded
+    concurrency, deadline, token cap — all from 0.4.0's finding #5) is
+    now a FALLBACK only, reached for a malformed owner-listing row. A
+    rich collection's fallback token has no `computedMetadataId` to key
+    a real design on and correctly resolves `pending` with a new
+    `NO_METADATA` reason, rather than the removed `NO_DESIGN_MATCH`/
+    `RANGE_CANDIDATE_UNVERIFIED`.
+  - **Ingest = catalog ∪ observed:** `content:ingest` (the bulk catalog)
+    is joined with a NEW `content:scan-tokens` script — iterates the
+    vendor's per-token resolved-design endpoint over a spread of real
+    tokenIds for each rich collection (bounded, backoff, configurable
+    cap, default 600; this release scanned up to 4,000 for
+    `mythic-y2kgames` and up to 1,500 for `vibe-most-wanted`) and records
+    every distinct `computedMetadataId` observed into
+    `raw/observed/<slug>.json`. A design present ONLY in `observed`
+    (retired from the catalog, but still held by a real token) becomes a
+    real published definition this way — union rule: observed wins on a
+    conflicting name/imageUrl for the same id (a fresher, real-token
+    source beats a possibly-stale catalog row).
+  - **Coverage (this release):** `mythic-y2kgames` — 40 active catalog
+    designs + 83 union'd definitions (43 retired-but-observed designs
+    recovered); `vibe-most-wanted` — 53 active catalog designs (one
+    excluded, see below) + 196 union'd definitions (143 retired-but-
+    observed designs recovered). Round-trip gate (committed samples):
+    based-kids/jbm-ohio-city/rotten-riches/the-cartel/unalike-faces all
+    0% miss; mythic-y2kgames 2/15 resolved (86.7% miss); vibe-most-wanted
+    3/15 resolved (80.0% miss) — both within this release's own measured
+    `MISS_RATE_CEILINGS` (0.90/0.85), which replace 0.4.0's now-
+    incorrectly-reasoned overrides. `content:probe-live` (fresh, random,
+    uncurated tokens, 2026-09-18): mythic-y2kgames 0/15 published,
+    15/15 pending-not-yet-published, 0/15 no-metadata; vibe-most-wanted
+    4/15 published, 11/15 pending-not-yet-published, 0/15 no-metadata.
+    The `0` no-metadata count in both is the real headline: every single
+    fresh token's IDENTITY resolved successfully — the remaining pending
+    count is "this repo's own scan hasn't observed that specific design
+    yet," a gap this repo's own re-scan cadence (not a vendor-side wait)
+    can keep closing, unlike 0.4.0's diagnosis.
+  - **Registry exclusion (identity separation):** a `vibe-most-wanted`
+    design whose creator-authored custom `name` trait happens to equal
+    this repo owner's handle is permanently excluded from every
+    committed artifact (`registry/exclusions.ts`, reason `"reserved"`) —
+    by `computedMetadataId` for the 3 specific mints observed so far, AND
+    generically by a HASH of the normalized name-trait value (never the
+    plaintext), since the vendor's own republish mechanism minted this
+    same design under 3 different ids already and would defeat a purely
+    id-based list. Still resolves normally at runtime for a wallet that
+    owns it; never appears in `raw/`, `raw/observed/`, or `generated/`.
+  - **Server-side pending-card verification (`apps/match`):** a deck
+    entry naming a design not yet in the published manifest may now be a
+    `PendingDeckEntry {definitionId, contractAddress, tokenId}` — `Lobby.
+    ts` calls the new `content/resolvePending.ts`, which independently
+    re-derives the id from on-chain ownership (`content/chainReader.ts`)
+    + the vendor's resolved metadata (`content/wieldClient.ts`) using the
+    SAME `classifyResolvedToken` function the client itself uses, and
+    rejects the whole deck if the claim doesn't match
+    (`INVALID_DECK_CLAIM`) or can't be verified (`TOKEN_NOT_OWNED`,
+    `VENDOR_FETCH_FAILED` -> HTTP 502, `COLLECTION_NOT_CLASSIFIABLE`, or
+    `PENDING_CARD` for a claim with no token reference at all). Verified
+    definitions are shipped to BOTH clients in `welcome`/`resync` as an
+    additive `definitions` field so a pending card renders correctly for
+    either seat.
+  - based-kids: 5 definition(s), checksum 8b554b1def1e4111
+  - mythic-y2kgames: 83 definition(s), checksum d3640e6f64ebd0e7
+  - unalike-faces: 5 definition(s), checksum 3dcf4478d17baff0
+  - vibe-most-wanted: 196 definition(s), checksum aa959e72abfbe540
+  - the-cartel: 5 definition(s), checksum 719394956d25f581
+  - jbm-ohio-city: 5 definition(s), checksum 3e2a95357092846d
+  - rotten-riches: 9 definition(s), checksum 06ae06d8db6a1334

@@ -42,7 +42,7 @@ import {
 } from "../src/pipeline/tokenSample";
 import { ContentManifestSchema, type ContentManifest } from "../src/manifest";
 
-const CONTENT_VERSION = process.env.GOM_CONTENT_VERSION ?? "0.4.0";
+const CONTENT_VERSION = process.env.GOM_CONTENT_VERSION ?? "0.5.0";
 
 function loadRawSnapshots(rawDir: string): Record<string, RawSnapshot> {
   const snapshots: Record<string, RawSnapshot> = {};
@@ -81,10 +81,12 @@ function loadGeneratedFiles(dir: string): Record<string, string> {
 function main(): void {
   const packageRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
   const rawDir = join(packageRoot, "raw");
+  const observedDir = join(rawDir, "observed");
   const generatedDir = join(packageRoot, "generated");
   const tokensDir = join(rawDir, "tokens");
 
   const rawSnapshots = loadRawSnapshots(rawDir);
+  const observedSnapshots = loadRawSnapshots(observedDir);
   const generatedBySlug: Record<
     string,
     ReturnType<typeof buildContent>["generatedBySlug"][string]
@@ -109,6 +111,7 @@ function main(): void {
     generatedBySlug,
     registry: COLLECTION_REGISTRY,
     rawSnapshots,
+    observedSnapshots,
     contentVersion: CONTENT_VERSION,
   });
 
@@ -145,7 +148,6 @@ function main(): void {
         registry: COLLECTION_REGISTRY,
         manifest,
         generatedBySlug,
-        rawSnapshots,
         contentVersion: CONTENT_VERSION,
         knownAbsent: KNOWN_ABSENT_TOKEN_SAMPLES,
         missRateCeilings: MISS_RATE_CEILINGS,
@@ -184,6 +186,7 @@ function main(): void {
   try {
     const rebuilt = buildContent({
       rawSnapshots,
+      observedSnapshots,
       registry: COLLECTION_REGISTRY,
       contentVersion: CONTENT_VERSION,
     });

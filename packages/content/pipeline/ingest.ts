@@ -55,13 +55,33 @@
  * disk) and sent as the `API-KEY` header. If it's missing, or every
  * attempt against the endpoint fails, `ingestFixture` below is the
  * documented fallback.
+ *
+ * PHASE 2C GROUND TRUTH: this endpoint only ever lists ACTIVE designs —
+ * the creators REPUBLISHED their card sets, so a real, currently-minted
+ * token can reference a design this endpoint no longer returns at all.
+ * Verified live: `includeInactive=true` changes nothing (still confirmed
+ * against the real API during this rewrite). This is why
+ * `content:ingest` alone is no longer sufficient for a rich collection's
+ * full coverage — `content:scan-tokens` (`pipeline/scanTokens.ts`)
+ * observes designs directly from real minted tokens and records anything
+ * this catalog is missing into `raw/observed/<slug>.json`; see
+ * `src/pipeline/buildContent.ts`'s header comment for the union step
+ * that combines the two. This script's own job (list every ACTIVE
+ * design) is unchanged.
+ *
+ * Registry exclusions (`src/registry/exclusions.ts`) are filtered out
+ * BEFORE this script ever writes `raw/<slug>.json` — an excluded design
+ * must never appear in this repo's committed data at all, catalog
+ * included.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { COLLECTION_REGISTRY, isClassifiable } from "../src/registry/index";
+import { isExcludedDesign } from "../src/registry/exclusions";
 import type { CollectionRegistryEntry } from "../src/registry/schema";
+import { objectIdBufferToHex } from "../src/vendor/objectId";
 import {
   RawSnapshotSchema,
   type RawSnapshot,
@@ -75,12 +95,8 @@ const FETCH_TIMEOUT_MS = 20_000;
 const MAX_RETRIES = 4;
 const MAX_PAGES = 50;
 
-interface WieldObjectId {
-  buffer?: Record<string, number>;
-}
-
 interface WieldDesignRow {
-  id?: WieldObjectId | string;
+  id?: import("../src/vendor/objectId").WieldObjectId | string;
   name?: unknown;
   description?: unknown;
   imageUrl?: unknown;
@@ -101,26 +117,6 @@ interface WieldAllMetadataResponse {
   cursor?: unknown;
 }
 
-/** Turns Wield's `{buffer: {"0": n, ..., "11": n}}` MongoDB ObjectId
- * shape into the plain 24-hex-char string form — this package's own
- * `RawDesignSample.id`, used only for deterministic tie-breaking
- * (`buildContent.ts`'s `compareRawDesignIds`), never surfaced to a
- * player. Falls back to `String(id)` for anything else so a future API
- * change that returns a plain string id degrades gracefully instead of
- * throwing. */
-function objectIdToHex(id: WieldObjectId | string | undefined): string {
-  if (typeof id === "string" && id.length > 0) return id;
-  const buffer = id && typeof id === "object" ? id.buffer : undefined;
-  if (!buffer) return "";
-  const bytes: string[] = [];
-  for (let i = 0; i < 12; i++) {
-    const byte = buffer[String(i)];
-    if (typeof byte !== "number") return "";
-    bytes.push(byte.toString(16).padStart(2, "0"));
-  }
-  return bytes.join("");
-}
-
 function mapTraits(raw: WieldDesignRow["traits"]): RawTrait[] {
   if (!Array.isArray(raw)) return [];
   const traits: RawTrait[] = [];
@@ -134,7 +130,7 @@ function mapTraits(raw: WieldDesignRow["traits"]): RawTrait[] {
 }
 
 function mapDesignRow(row: WieldDesignRow): RawDesignSample | undefined {
-  const id = objectIdToHex(row.id);
+  const id = objectIdBufferToHex(row.id);
   const rarity = row.odds?.rarity;
   if (
     id.length === 0 ||
@@ -261,7 +257,8 @@ async function ingestLive(
   const rows = await fetchAllDesigns(entry.contractAddress, apiKey);
   const samples = rows
     .map(mapDesignRow)
-    .filter((s): s is RawDesignSample => s !== undefined);
+    .filter((s): s is RawDesignSample => s !== undefined)
+    .filter((s) => !isExcludedDesign(entry.collectionSlug, s.id, s.traits));
   if (samples.length === 0) return undefined;
   return {
     collectionSlug: entry.collectionSlug,

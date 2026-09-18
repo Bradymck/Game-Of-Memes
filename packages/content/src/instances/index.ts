@@ -1,9 +1,15 @@
-export { resolveInstance } from "./resolveInstance";
+export {
+  resolveInstance,
+  toSyntheticAttributes,
+  isCollectionOrTokenRich,
+  classifyResolvedToken,
+} from "./resolveInstance";
 export type {
-  RawTokenMetadata,
+  ResolvedTokenMetadata,
   ResolveInstanceInput,
   ResolveInstanceResult,
   ResolveInstanceFailure,
   ResolveInstanceFailureCode,
   PendingReason,
+  ResolvedVia,
 } from "./resolveInstance";

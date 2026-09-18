@@ -52,6 +52,14 @@ const slugArb = fc
 
 const rarityArb = fc.constantFrom(...RARITIES);
 
+// A 24-hex-char ObjectId-shaped string — Phase 2c's rich-design identity
+// key. Any value works for these determinism/order-independence
+// properties; varying it per run also confirms nothing here accidentally
+// depends on one specific fixed id.
+const computedMetadataIdArb = fc
+  .array(fc.integer({ min: 0, max: 15 }), { minLength: 24, maxLength: 24 })
+  .map((digits) => digits.map((d) => d.toString(16)).join(""));
+
 describe("classify — determinism (finding #12)", () => {
   it("the same (normalized, registryEntry, opts) always produces the same definition, for arbitrary sparse inputs", () => {
     fc.assert(
@@ -68,21 +76,22 @@ describe("classify — determinism (finding #12)", () => {
     );
   });
 
-  it("the same (normalized, registryEntry) always produces the same definition, for arbitrary rich inputs", () => {
+  it("the same (normalized, registryEntry, computedMetadataId) always produces the same definition, for arbitrary rich inputs", () => {
     fc.assert(
       fc.property(
         slugArb,
         rarityArb,
         fc.string({ minLength: 1, maxLength: 40 }),
-        (slug, rarity, name) => {
+        computedMetadataIdArb,
+        (slug, rarity, name, computedMetadataId) => {
           const entry = richEntry(slug);
           const normalized = normalizeAttributes([
             { trait_type: "Rarity", value: rarity },
             { trait_type: "name", value: name },
           ]);
           if (!normalized.custom.name) return; // sanitized down to empty — not a rich design
-          const a = classify(normalized, entry);
-          const b = classify(normalized, entry);
+          const a = classify(normalized, entry, { computedMetadataId });
+          const b = classify(normalized, entry, { computedMetadataId });
           expect(a).toEqual(b);
         },
       ),
@@ -98,7 +107,8 @@ describe("designKey — stability under attribute order permutation (finding #12
         rarityArb,
         fc.string({ minLength: 1, maxLength: 30 }),
         fc.string({ minLength: 1, maxLength: 30 }),
-        (slug, rarity, name, crime) => {
+        computedMetadataIdArb,
+        (slug, rarity, name, crime, computedMetadataId) => {
           const entry = richEntry(slug);
           const rarityAttr = { trait_type: "Rarity", value: rarity };
           const nameAttr = { trait_type: "name", value: name };
@@ -122,9 +132,9 @@ describe("designKey — stability under attribute order permutation (finding #12
 
           if (!forward.custom.name) return; // sanitized to empty — skip
 
-          const idForward = designKey(forward, entry);
-          const idReversed = designKey(reversed, entry);
-          const idShuffled = designKey(shuffled, entry);
+          const idForward = designKey(forward, entry, { computedMetadataId });
+          const idReversed = designKey(reversed, entry, { computedMetadataId });
+          const idShuffled = designKey(shuffled, entry, { computedMetadataId });
           expect(idReversed).toBe(idForward);
           expect(idShuffled).toBe(idForward);
         },
@@ -177,14 +187,15 @@ describe("lexicon — injection strings never reach a keyword/effect (finding #1
       fc.property(
         fc.constantFrom(...HOSTILE_FRAGMENTS),
         rarityArb,
-        (fragment, rarity) => {
+        computedMetadataIdArb,
+        (fragment, rarity, computedMetadataId) => {
           const entry = richEntry("hostile-classify-test");
           const normalized = normalizeAttributes([
             { trait_type: "Rarity", value: rarity },
             { trait_type: "name", value: "Hostile Name" },
             { trait_type: "crime", value: fragment },
           ]);
-          const definition = classify(normalized, entry);
+          const definition = classify(normalized, entry, { computedMetadataId });
           expect(() => CardDefinitionSchema.parse(definition)).not.toThrow();
         },
       ),

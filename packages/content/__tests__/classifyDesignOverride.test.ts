@@ -59,9 +59,13 @@ describe("classify — per-design override table (finding #3)", () => {
       { trait_type: "Rarity", value: "Common" },
       { trait_type: "name", value: "Ricky" },
     ]);
-    const definition = classify(normalized, entry);
+    const definition = classify(normalized, entry, {
+      computedMetadataId: "69815149652fe76ed43ccf50",
+    });
 
-    expect(definition.id).toBe("worked-example-override/ricky");
+    expect(definition.id).toBe(
+      "worked-example-override/ricky-69815149652fe76ed43ccf50",
+    );
     expect(definition.keywords).toContain("Windfury");
     expect(definition.effects).toContainEqual({
       trigger: { kind: "battlecry" },
@@ -75,8 +79,12 @@ describe("classify — per-design override table (finding #3)", () => {
       { trait_type: "Rarity", value: "Common" },
       { trait_type: "name", value: "Nobody In The Table" },
     ]);
-    const definition = classify(normalized, entry);
-    expect(definition.id).toBe("worked-example-override/nobody-in-the-table");
+    const definition = classify(normalized, entry, {
+      computedMetadataId: "69815149652fe76ed43ccf51",
+    });
+    expect(definition.id).toBe(
+      "worked-example-override/nobody-in-the-table-69815149652fe76ed43ccf51",
+    );
     expect(definition.effects).toEqual([]);
   });
 });

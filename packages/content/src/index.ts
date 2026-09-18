@@ -42,6 +42,11 @@ export {
   DesignOverrideEntrySchema,
   DesignOverrideTableSchema,
   parseDesignOverrideTable,
+  EXCLUDED_DESIGNS,
+  EXCLUDED_NAME_TRAIT_HASHES,
+  isExcludedDesign,
+  isExcludedDesignId,
+  isExcludedByNameTrait,
 } from "./registry/index";
 export type {
   CollectionRegistryEntry,
@@ -50,6 +55,7 @@ export type {
   InterfaceDetection,
   DesignOverrideEntry,
   DesignOverrideTable,
+  ExcludedDesign,
 } from "./registry/index";
 
 // --- Stage 2a: classifier ---------------------------------------------
@@ -59,6 +65,8 @@ export {
   sanitizeTraitString,
   designKey,
   isRichDesign,
+  richDesignNameSlug,
+  editionDisplayName,
   fnv1a32,
   toHex32,
   stableChecksum,
@@ -71,20 +79,33 @@ export {
 } from "./classifier/index";
 export type {
   ClassifyOptions,
+  DesignKeyOptions,
   NormalizedAttributes,
   RawAttribute,
   LexiconMatch,
 } from "./classifier/index";
 
+// --- Phase 2c: vendor ObjectId decoding (shared by the ingest pipeline,
+// owned-token resolution, and apps/match's server-side pending-card
+// verification) ---------------------------------------------------------
+export { objectIdBufferToHex } from "./vendor/objectId";
+export type { WieldObjectId } from "./vendor/objectId";
+
 // --- Stage 2a: instances + chain ownership resolution ------------------
-export { resolveInstance } from "./instances/index";
+export {
+  resolveInstance,
+  toSyntheticAttributes,
+  isCollectionOrTokenRich,
+  classifyResolvedToken,
+} from "./instances/index";
 export type {
-  RawTokenMetadata,
+  ResolvedTokenMetadata,
   ResolveInstanceInput,
   ResolveInstanceResult,
   ResolveInstanceFailure,
   ResolveInstanceFailureCode,
   PendingReason,
+  ResolvedVia,
 } from "./instances/index";
 
 export {
@@ -110,19 +131,14 @@ export type {
 // --- Stage 2a: manifest (published-content lookup) ----------------------
 export {
   ContentManifestSchema,
-  CollectionJoinIndexSchema,
-  JoinIndexRangeEntrySchema,
   parseContentManifest,
   manifestToPublishedDesignLookup,
-  findRangeMatch,
   EMPTY_PUBLISHED_DESIGN_LOOKUP,
 } from "./manifest";
 export type {
   ContentManifest,
   ManifestDesignEntry,
   CollectionManifestEntry,
-  CollectionJoinIndex,
-  JoinIndexRangeEntry,
   PublishedDesignLookup,
 } from "./manifest";
 
@@ -154,11 +170,12 @@ export {
   diffContent,
   verifyContent,
   stableStringify,
-  buildCollectionJoinIndex,
   parseTokenSampleFile,
   TokenSampleFileSchema,
   TokenSampleSchema,
+  ResolvedTokenMetadataFixtureSchema,
   verifyRoundTrip,
+  MISS_RATE_CEILINGS,
   KNOWN_ABSENT_TOKEN_SAMPLES,
 } from "./pipeline/index";
 export type {
@@ -173,11 +190,12 @@ export type {
   RawDesignSample,
   RawTrait,
   RawTokenRange,
-  SampleDefinitionPair,
   TokenSample,
   TokenSampleFile,
+  ResolvedTokenMetadataFixture,
   RoundTripIssue,
   RoundTripResult,
+  RoundTripCollectionStats,
   KnownAbsentEntry,
   VerifyRoundTripInput,
 } from "./pipeline/index";

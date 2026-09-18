@@ -1,28 +1,35 @@
 /**
  * `content:sample-tokens` — Node script (real network I/O; excluded from
  * this package's tsconfig, same treatment `ingest.ts`/`build.ts` get).
- * Fetches 5 REAL, live tokenURI JSON blobs per classifiable collection
- * from Wield's PUBLIC per-token metadata endpoint —
+ * Fetches real, live boosterbox records per classifiable collection from
+ * the vendor's per-token RESOLVED-design endpoint —
  *
- *   GET https://build.wield.xyz/vibe/boosterbox/metadata/<slug>/<tokenId>
+ *   GET https://build.wield.xyz/vibe/boosterbox/?contractAddress=<addr>
+ *       &tokenId=<id>&chainId=8453&includeMetadata=true
+ *   header: API-KEY: <key>
  *
- * — verified live: no API key needed (unlike `ingest.ts`'s bulk
- * all-metadata endpoint), and this is the exact shape/URL a real wallet's
- * `tokenURI()` call resolves to and `resolveInstance` is built to
- * consume. Writes `raw/tokens/<slug>.json` — the ROUND-TRIP GATE's
- * committed fixture data (`__tests__/roundTrip.test.ts`, and
- * `content:verify` via `pipeline/roundTrip.ts`'s `verifyRoundTrip`).
+ * — writing `raw/tokens/<slug>.json`, the ROUND-TRIP GATE's committed
+ * fixture data (`__tests__/roundTrip.test.ts`, and `content:verify` via
+ * `pipeline/roundTrip.ts`'s `verifyRoundTrip`).
+ *
+ * PHASE 2C REWRITE: this used to call the PUBLIC per-token metadata
+ * endpoint (no API key, ERC-721-tokenURI-shaped response) — the shape
+ * `instances/resolveInstance.ts` no longer takes as its primary input
+ * (see that file's header comment: a tokenURI never carries the vendor's
+ * own `computedMetadataId`, the one signal that survives a catalog
+ * republish). This script now calls the SAME resolved-design endpoint
+ * `apps/web`'s owner-listing fetch and `apps/match`'s
+ * `resolvePending.ts` use, so the round-trip gate replays against the
+ * IDENTICAL shape real resolution actually consumes.
  *
  * Candidate token ids are spread across the collection's real id space
- * rather than clustered near 1: verified live that low-numbered ids for
- * `based-kids`/`unalike-faces` are disproportionately still "Unopened"
- * (not a playable card — finding NEW-4), so a naive `1..5` sample would
- * have produced an all-Unopened, useless fixture for those collections.
- * `findApproxUpperBound` exponentially probes for roughly how large this
- * collection's token id space is (doesn't need to be exact), then
+ * rather than clustered near 1 — low-numbered ids are disproportionately
+ * still unopened, and a naive `1..N` sample would produce a useless,
+ * mostly-unopened fixture. `findApproxUpperBound` exponentially probes
+ * for roughly how large this collection's token id space is, then
  * `spreadCandidates` lays out evenly-spaced candidate ids within it,
- * widening the spread (more candidates, closer together) if the first
- * pass doesn't turn up 5 opened tokens.
+ * widening the spread if the first pass doesn't turn up enough opened
+ * tokens.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -30,74 +37,120 @@ import { fileURLToPath } from "node:url";
 
 import { COLLECTION_REGISTRY, isClassifiable } from "../src/registry/index";
 import type { CollectionRegistryEntry } from "../src/registry/schema";
+import { objectIdBufferToHex } from "../src/vendor/objectId";
 import {
   TokenSampleFileSchema,
   type TokenSampleFile,
+  type TokenSample,
 } from "../src/pipeline/tokenSample";
 
-const METADATA_BASE_URL = "https://build.wield.xyz/vibe/boosterbox/metadata";
+const BOOSTERBOX_URL = "https://build.wield.xyz/vibe/boosterbox/";
 const FETCH_TIMEOUT_MS = 15_000;
-/**
- * Finding #4(c): widened from a flat 5 for every collection. A RICH
- * collection (many distinct per-design images to individually cover) has
- * a much larger space of possible join-miss modes than a SPARSE one
- * (which collapses to one definition per rarity regardless of which
- * specific raw design a token actually is, so 5 samples already exercise
- * every rarity most of the time) — 15 gives the round-trip gate's
- * finding #4(d) per-collection miss-rate ceiling enough real samples to
- * be a meaningful statistic rather than noise from 1-2 unlucky picks.
- */
+/** A RICH collection (many distinct per-design images/traits to
+ * individually cover) has a much larger space of possible resolution
+ * modes than a SPARSE one (which collapses to one definition per rarity
+ * regardless of which specific raw design a token actually is, so 5
+ * samples already exercise every rarity most of the time) — 15 gives the
+ * round-trip gate's per-collection miss-rate ceiling enough real samples
+ * to be a meaningful statistic rather than noise from 1-2 unlucky picks. */
 const SAMPLES_PER_RICH_COLLECTION = 15;
 const SAMPLES_PER_SPARSE_COLLECTION = 5;
 const MAX_UPPER_BOUND = 200_000;
 
-async function fetchTokenMetadata(
-  slug: string,
+interface WieldObjectId {
+  buffer?: Record<string, number>;
+}
+
+interface WieldTrait {
+  key?: unknown;
+  value?: unknown;
+}
+
+interface WieldBoosterBoxMetadata {
+  name?: unknown;
+  imageUrl?: unknown;
+  traits?: WieldTrait[];
+  wear?: unknown;
+  foil?: unknown;
+}
+
+interface WieldBoosterBox {
+  rarity?: unknown;
+  computedMetadataId?: WieldObjectId | string;
+  metadata?: WieldBoosterBoxMetadata;
+}
+
+async function fetchBoosterBox(
+  contractAddress: string,
   tokenId: number,
-): Promise<Record<string, unknown> | undefined> {
-  const url = `${METADATA_BASE_URL}/${slug}/${tokenId}`;
+  apiKey: string | undefined,
+): Promise<WieldBoosterBox | undefined> {
+  const url = new URL(BOOSTERBOX_URL);
+  url.searchParams.set("contractAddress", contractAddress);
+  url.searchParams.set("tokenId", String(tokenId));
+  url.searchParams.set("chainId", "8453");
+  url.searchParams.set("includeMetadata", "true");
   try {
-    const response = await fetch(url, {
+    const response = await fetch(url.toString(), {
+      headers: apiKey ? { "API-KEY": apiKey } : {},
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
     if (!response.ok) return undefined;
-    const body: unknown = await response.json();
-    if (typeof body !== "object" || body === null || !("attributes" in body)) {
-      return undefined;
-    }
-    return body as Record<string, unknown>;
+    const body = (await response.json()) as { boosterBox?: WieldBoosterBox };
+    return body.boosterBox;
   } catch {
     return undefined;
   }
 }
 
-function extractRarity(metadata: Record<string, unknown>): string | undefined {
-  const attributes = metadata.attributes;
-  if (!Array.isArray(attributes)) return undefined;
-  for (const attr of attributes) {
-    if (
-      attr &&
-      typeof attr === "object" &&
-      (attr as Record<string, unknown>).trait_type === "Rarity"
-    ) {
-      const value = (attr as Record<string, unknown>).value;
-      return typeof value === "string" ? value : undefined;
+function mapTraits(raw: WieldTrait[] | undefined): TokenSample["metadata"]["traits"] {
+  if (!Array.isArray(raw)) return [];
+  const traits: TokenSample["metadata"]["traits"] = [];
+  for (const entry of raw) {
+    if (typeof entry.key !== "string" || typeof entry.value !== "string") {
+      continue;
     }
+    traits.push({ key: entry.key, value: entry.value });
   }
-  return undefined;
+  return traits;
+}
+
+function toTokenSample(
+  tokenId: number,
+  box: WieldBoosterBox,
+): TokenSample | undefined {
+  const rarityOnChain = typeof box.rarity === "number" ? box.rarity : 0;
+  if (rarityOnChain <= 0) return undefined;
+  const meta = box.metadata;
+  return {
+    tokenId: String(tokenId),
+    rarityOnChain,
+    ...(box.computedMetadataId
+      ? { computedMetadataId: objectIdBufferToHex(box.computedMetadataId) }
+      : {}),
+    metadata: {
+      ...(typeof meta?.name === "string" ? { name: meta.name } : {}),
+      ...(typeof meta?.imageUrl === "string"
+        ? { imageUrl: meta.imageUrl }
+        : {}),
+      traits: mapTraits(meta?.traits),
+      ...(typeof meta?.wear === "string" ? { wear: meta.wear } : {}),
+      ...(typeof meta?.foil === "string" ? { foil: meta.foil } : {}),
+    },
+  };
 }
 
 /** Exponential probe for an approximate upper bound on this collection's
- * token id space — stops at the last id that still returned real
- * metadata before one 404'd/errored. Doesn't need to be exact; it only
- * needs to be roughly right so candidate ids spread across the REAL
- * range instead of clustering near 1. */
-async function findApproxUpperBound(slug: string): Promise<number> {
+ * token id space — doesn't need to be exact, only roughly right. */
+async function findApproxUpperBound(
+  contractAddress: string,
+  apiKey: string | undefined,
+): Promise<number> {
   let lastGood = 1;
   let probe = 1;
   while (probe <= MAX_UPPER_BOUND) {
-    const metadata = await fetchTokenMetadata(slug, probe);
-    if (!metadata) break;
+    const box = await fetchBoosterBox(contractAddress, probe, apiKey);
+    if (!box) break;
     lastGood = probe;
     probe *= 4;
   }
@@ -112,8 +165,6 @@ function spreadCandidates(upperBound: number, count: number): number[] {
   return candidates;
 }
 
-/** Finding #4(c): 15 for a rich collection, 5 for a sparse one — see the
- * constants' own doc comments above. */
 function samplesTargetFor(entry: CollectionRegistryEntry): number {
   return entry.richTraitKeys.length > 0
     ? SAMPLES_PER_RICH_COLLECTION
@@ -122,16 +173,15 @@ function samplesTargetFor(entry: CollectionRegistryEntry): number {
 
 async function collectSamples(
   entry: CollectionRegistryEntry,
+  apiKey: string | undefined,
 ): Promise<TokenSampleFile> {
   const target = samplesTargetFor(entry);
-  const upperBound = await findApproxUpperBound(entry.collectionSlug);
+  const upperBound = await findApproxUpperBound(entry.contractAddress, apiKey);
   console.log(`  ${entry.collectionSlug}: approx upper bound ${upperBound}`);
 
-  const samples: { tokenId: string; metadata: Record<string, unknown> }[] = [];
+  const samples: TokenSample[] = [];
   const seen = new Set<number>();
 
-  // Widening spread ladder: a first coarse pass, then finer passes if it
-  // didn't turn up enough opened (non-Unopened) tokens.
   for (const spreadCount of [
     target,
     target * 2,
@@ -145,16 +195,17 @@ async function collectSamples(
       if (seen.has(candidate)) continue;
       seen.add(candidate);
 
-      const metadata = await fetchTokenMetadata(
-        entry.collectionSlug,
+      const box = await fetchBoosterBox(
+        entry.contractAddress,
         candidate,
+        apiKey,
       );
-      if (!metadata) continue;
-      const rarity = extractRarity(metadata);
-      if (!rarity || rarity.toLowerCase() === "unopened") continue;
+      if (!box) continue;
+      const sample = toTokenSample(candidate, box);
+      if (!sample) continue;
 
-      samples.push({ tokenId: String(candidate), metadata });
-      console.log(`    #${candidate}: ${rarity}`);
+      samples.push(sample);
+      console.log(`    #${candidate}: rarityOnChain=${sample.rarityOnChain}`);
     }
   }
 
@@ -169,6 +220,7 @@ async function collectSamples(
 }
 
 async function main(): Promise<void> {
+  const apiKey = process.env.WIELD_API_KEY;
   const tokensDir = join(
     dirname(fileURLToPath(import.meta.url)),
     "..",
@@ -187,7 +239,7 @@ async function main(): Promise<void> {
       continue;
     }
     console.log(`${entry.collectionSlug}: sampling live tokens...`);
-    const file = await collectSamples(entry);
+    const file = await collectSamples(entry, apiKey);
     const target = samplesTargetFor(entry);
     if (file.samples.length < target) {
       console.warn(

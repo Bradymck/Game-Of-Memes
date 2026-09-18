@@ -128,3 +128,11 @@ export {
   parseDesignOverrideTable,
 } from "./designs/index";
 export type { DesignOverrideEntry, DesignOverrideTable } from "./designs/index";
+export {
+  EXCLUDED_DESIGNS,
+  EXCLUDED_NAME_TRAIT_HASHES,
+  isExcludedDesign,
+  isExcludedDesignId,
+  isExcludedByNameTrait,
+} from "./exclusions";
+export type { ExcludedDesign } from "./exclusions";

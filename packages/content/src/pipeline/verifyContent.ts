@@ -164,6 +164,11 @@ export interface VerifyContentInput {
   generatedBySlug: Record<string, CardDefinition[]>;
   registry: readonly CollectionRegistryEntry[];
   rawSnapshots: Record<string, RawSnapshot>;
+  /** Phase 2c: `raw/observed/<slug>.json` snapshots — see
+   * `buildContent.ts`'s header comment. Passed through unchanged to the
+   * in-memory determinism rebuild below so it exercises the SAME union
+   * a real `content:build` run does. */
+  observedSnapshots?: Record<string, RawSnapshot>;
   contentVersion: string;
 }
 
@@ -184,6 +189,7 @@ export function verifyContent(input: VerifyContentInput): VerifyResult {
   // I/O required.
   const rebuilt = buildContent({
     rawSnapshots: input.rawSnapshots,
+    observedSnapshots: input.observedSnapshots,
     registry: input.registry,
     contentVersion: input.contentVersion,
   });

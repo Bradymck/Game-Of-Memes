@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { EffectPrimitive } from "@gom/engine";
 import { CardDefinitionSchema } from "../src/schema";
 import { COLLECTION_REGISTRY } from "../src/registry/index";
-import type { CollectionRegistryEntry } from "../src/registry/schema";
+import { EXCLUDED_DESIGNS } from "../src/registry/exclusions";
 import { buildContent } from "../src/pipeline/buildContent";
 import { diffContent } from "../src/pipeline/diffContent";
 import { verifyContent } from "../src/pipeline/verifyContent";
@@ -18,19 +18,29 @@ import { ContentManifestSchema } from "../src/manifest";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const RAW_DIR = join(__dirname, "..", "raw");
+const OBSERVED_DIR = join(RAW_DIR, "observed");
 const GENERATED_DIR = join(__dirname, "..", "generated");
-const CONTENT_VERSION = "0.4.0";
+const CONTENT_VERSION = "0.5.0";
 
-function loadRealRawSnapshots(): Record<string, RawSnapshot> {
+function loadRawSnapshotsFrom(dir: string): Record<string, RawSnapshot> {
   const snapshots: Record<string, RawSnapshot> = {};
-  for (const file of readdirSync(RAW_DIR)) {
+  if (!existsSync(dir)) return snapshots;
+  for (const file of readdirSync(dir)) {
     if (!file.endsWith(".json")) continue;
     const parsed = RawSnapshotSchema.parse(
-      JSON.parse(readFileSync(join(RAW_DIR, file), "utf8")),
+      JSON.parse(readFileSync(join(dir, file), "utf8")),
     );
     snapshots[parsed.collectionSlug] = parsed;
   }
   return snapshots;
+}
+
+function loadRealRawSnapshots(): Record<string, RawSnapshot> {
+  return loadRawSnapshotsFrom(RAW_DIR);
+}
+
+function loadRealObservedSnapshots(): Record<string, RawSnapshot> {
+  return loadRawSnapshotsFrom(OBSERVED_DIR);
 }
 
 const KNOWN_EFFECT_KINDS: EffectPrimitive["kind"][] = [
@@ -47,15 +57,18 @@ const KNOWN_EFFECT_KINDS: EffectPrimitive["kind"][] = [
 ];
 
 describe("buildContent — determinism", () => {
-  it("running the build twice on the same real raw snapshots yields byte-identical output", () => {
+  it("running the build twice on the same real raw+observed snapshots yields byte-identical output", () => {
     const rawSnapshots = loadRealRawSnapshots();
+    const observedSnapshots = loadRealObservedSnapshots();
     const first = buildContent({
       rawSnapshots,
+      observedSnapshots,
       registry: COLLECTION_REGISTRY,
       contentVersion: CONTENT_VERSION,
     });
     const second = buildContent({
       rawSnapshots,
+      observedSnapshots,
       registry: COLLECTION_REGISTRY,
       contentVersion: CONTENT_VERSION,
     });
@@ -96,10 +109,187 @@ describe("buildContent — determinism", () => {
   });
 });
 
+describe("buildContent — catalog ∪ observed union (Phase 2c)", () => {
+  const RICH_SLUG = "union-test-rich";
+  function richEntry() {
+    return {
+      collectionSlug: RICH_SLUG,
+      contractAddress: "0x4444444444444444444444444444444444444444",
+      chainId: 8453 as const,
+      displayName: "Union Test Rich",
+      policy: "allowlisted" as const,
+      richTraitKeys: ["game"],
+      traitMappingRules: [],
+      reviewedBy: "content-team",
+      reviewedAt: "2026-09-17",
+    };
+  }
+
+  it("a design present ONLY in observed (a catalog republish gap) still becomes a real published definition", () => {
+    const catalog: RawSnapshot = {
+      collectionSlug: RICH_SLUG,
+      contractAddress: richEntry().contractAddress,
+      chainId: 8453,
+      source: "live",
+      samples: [
+        {
+          id: "aaaaaaaaaaaaaaaaaaaaaaaa",
+          name: "Active Design",
+          rarity: "Common",
+          traits: [{ key: "game", value: "sonic" }],
+        },
+      ],
+    };
+    const observed: RawSnapshot = {
+      collectionSlug: RICH_SLUG,
+      contractAddress: richEntry().contractAddress,
+      chainId: 8453,
+      source: "observed",
+      samples: [
+        {
+          id: "bbbbbbbbbbbbbbbbbbbbbbbb",
+          name: "Retired Design",
+          rarity: "Rare",
+          traits: [{ key: "game", value: "mario" }],
+        },
+      ],
+    };
+    const { generatedBySlug } = buildContent({
+      rawSnapshots: { [RICH_SLUG]: catalog },
+      observedSnapshots: { [RICH_SLUG]: observed },
+      registry: [richEntry()],
+      contentVersion: CONTENT_VERSION,
+    });
+    const ids = generatedBySlug[RICH_SLUG]!.map((d) => d.id).sort();
+    expect(ids).toEqual([
+      `${RICH_SLUG}/mario-bbbbbbbbbbbbbbbbbbbbbbbb`,
+      `${RICH_SLUG}/sonic-aaaaaaaaaaaaaaaaaaaaaaaa`,
+    ]);
+  });
+
+  it("observed wins on a conflicting name/imageUrl for the SAME computedMetadataId", () => {
+    const sharedId = "cccccccccccccccccccccccc";
+    const catalog: RawSnapshot = {
+      collectionSlug: RICH_SLUG,
+      contractAddress: richEntry().contractAddress,
+      chainId: 8453,
+      source: "live",
+      samples: [
+        {
+          id: sharedId,
+          name: "Stale Catalog Name",
+          imageUrl: "https://img.example/stale.png",
+          rarity: "Common",
+          traits: [{ key: "game", value: "sonic" }],
+        },
+      ],
+    };
+    const observed: RawSnapshot = {
+      collectionSlug: RICH_SLUG,
+      contractAddress: richEntry().contractAddress,
+      chainId: 8453,
+      source: "observed",
+      samples: [
+        {
+          id: sharedId,
+          name: "Fresh Observed Name",
+          imageUrl: "https://img.example/fresh.png",
+          rarity: "Common",
+          traits: [{ key: "game", value: "sonic" }],
+        },
+      ],
+    };
+    const { generatedBySlug } = buildContent({
+      rawSnapshots: { [RICH_SLUG]: catalog },
+      observedSnapshots: { [RICH_SLUG]: observed },
+      registry: [richEntry()],
+      contentVersion: CONTENT_VERSION,
+    });
+    const definitions = generatedBySlug[RICH_SLUG]!;
+    expect(definitions).toHaveLength(1);
+    expect(definitions[0]!.metadata.image).toBe(
+      "https://img.example/fresh.png",
+    );
+  });
+
+  it("every rich sample is unconditionally its own definition — no collision/grouping logic needed even when many designs share one richTraitKeys value", () => {
+    // The real `mythic-y2kgames` shape: many distinct designs, few
+    // distinct `game` values. Identity is `computedMetadataId` now, so
+    // there is nothing left to disambiguate.
+    const catalog: RawSnapshot = {
+      collectionSlug: RICH_SLUG,
+      contractAddress: richEntry().contractAddress,
+      chainId: 8453,
+      source: "live",
+      samples: [
+        {
+          id: "1111aaaaaaaaaaaaaaaaaaaa",
+          name: "Sonic A",
+          rarity: "Common",
+          traits: [{ key: "game", value: "sonic" }],
+        },
+        {
+          id: "2222bbbbbbbbbbbbbbbbbbbb",
+          name: "Sonic B",
+          rarity: "Rare",
+          traits: [{ key: "game", value: "sonic" }],
+        },
+      ],
+    };
+    const { generatedBySlug } = buildContent({
+      rawSnapshots: { [RICH_SLUG]: catalog },
+      registry: [richEntry()],
+      contentVersion: CONTENT_VERSION,
+    });
+    const ids = generatedBySlug[RICH_SLUG]!.map((d) => d.id).sort();
+    expect(ids).toEqual([
+      `${RICH_SLUG}/sonic-1111aaaaaaaaaaaaaaaaaaaa`,
+      `${RICH_SLUG}/sonic-2222bbbbbbbbbbbbbbbbbbbb`,
+    ]);
+  });
+});
+
+describe("buildContent — registry exclusions (identity separation)", () => {
+  it("an excluded design (by id) never appears in generatedBySlug or manifest.designs", () => {
+    const excluded = EXCLUDED_DESIGNS[0];
+    expect(excluded).toBeDefined();
+    if (!excluded) return;
+
+    const entry = COLLECTION_REGISTRY.find(
+      (e) => e.collectionSlug === excluded.collectionSlug,
+    )!;
+    const catalog: RawSnapshot = {
+      collectionSlug: excluded.collectionSlug,
+      contractAddress: entry.contractAddress,
+      chainId: 8453,
+      source: "live",
+      samples: [
+        {
+          id: excluded.computedMetadataId,
+          name: "Should Never Appear",
+          rarity: "Common",
+          traits: [{ key: "name", value: "irrelevant" }],
+        },
+      ],
+    };
+    const { generatedBySlug, manifest } = buildContent({
+      rawSnapshots: { [excluded.collectionSlug]: catalog },
+      registry: [entry],
+      contentVersion: CONTENT_VERSION,
+    });
+    expect(generatedBySlug[excluded.collectionSlug] ?? []).toEqual([]);
+    for (const id of Object.keys(manifest.designs)) {
+      expect(id).not.toContain(excluded.computedMetadataId.slice(0, 8));
+    }
+  });
+});
+
 describe("real generated content (committed generated/*.json)", () => {
   const rawSnapshots = loadRealRawSnapshots();
+  const observedSnapshots = loadRealObservedSnapshots();
   const { generatedBySlug, manifest } = buildContent({
     rawSnapshots,
+    observedSnapshots,
     registry: COLLECTION_REGISTRY,
     contentVersion: CONTENT_VERSION,
   });
@@ -124,6 +314,21 @@ describe("real generated content (committed generated/*.json)", () => {
     expect(totalDefinitions).toBeGreaterThan(0);
   });
 
+  it("no generated definition's id is one of the permanently excluded designs", () => {
+    // Checks the FULL computedMetadataId, never just its 8-char prefix —
+    // a real, unrelated design created in the same vendor batch/second as
+    // an excluded one legitimately shares that prefix (verified live:
+    // `vibe-most-wanted` has exactly this case) without being the
+    // excluded design at all.
+    for (const definitions of Object.values(generatedBySlug)) {
+      for (const definition of definitions) {
+        for (const excluded of EXCLUDED_DESIGNS) {
+          expect(definition.id).not.toContain(excluded.computedMetadataId);
+        }
+      }
+    }
+  });
+
   it("the freshly-rebuilt content matches what's actually committed to generated/*.json", () => {
     for (const [slug, definitions] of Object.entries(generatedBySlug)) {
       const committed = JSON.parse(
@@ -145,6 +350,7 @@ describe("real generated content (committed generated/*.json)", () => {
       generatedBySlug,
       registry: COLLECTION_REGISTRY,
       rawSnapshots,
+      observedSnapshots,
       contentVersion: CONTENT_VERSION,
     });
     expect(result.issues).toEqual([]);
@@ -263,127 +469,5 @@ describe("diffContent", () => {
     const definitions = built.generatedBySlug[slug]!;
     const result = diffContent(definitions, definitions);
     expect(result).toEqual({ added: [], removed: [], changed: [] });
-  });
-});
-
-describe("buildContent — join index (finding NEW-1)", () => {
-  it("every real classifiable collection's range index partitions 0..999,999 with no gaps/overlaps", () => {
-    const rawSnapshots = loadRealRawSnapshots();
-    const { manifest } = buildContent({
-      rawSnapshots,
-      registry: COLLECTION_REGISTRY,
-      contentVersion: CONTENT_VERSION,
-    });
-    const slugs = Object.keys(manifest.joinIndex ?? {});
-    expect(slugs.length).toBe(COLLECTION_REGISTRY.length);
-    for (const slug of slugs) {
-      const index = manifest.joinIndex![slug]!;
-      expect(index.rangeIndexValid).toBe(true);
-    }
-  });
-
-  it("every real design's own canonical imageUrl is a key in its collection's image index", () => {
-    const rawSnapshots = loadRealRawSnapshots();
-    const { manifest } = buildContent({
-      rawSnapshots,
-      registry: COLLECTION_REGISTRY,
-      contentVersion: CONTENT_VERSION,
-    });
-    for (const [slug, raw] of Object.entries(rawSnapshots)) {
-      const index = manifest.joinIndex?.[slug];
-      if (!index) continue;
-      for (const sample of raw.samples) {
-        if (!sample.imageUrl) continue;
-        // Every raw design's own imageUrl, canonicalized, must resolve to
-        // SOME real definitionId in this collection (not necessarily its
-        // own id — a sparse rarity's many designs share one collapsed
-        // id, which is fine).
-        expect(Object.keys(index.imageIndex).length).toBeGreaterThan(0);
-      }
-    }
-  });
-});
-
-describe("buildContent — id-suffix disambiguation derives from stable design data, never the vendor id (finding NEW-2)", () => {
-  function collisionEntry(): CollectionRegistryEntry {
-    return {
-      collectionSlug: "new2-collision",
-      contractAddress: "0x3333333333333333333333333333333333333333",
-      chainId: 8453,
-      displayName: "New2 Collision",
-      policy: "allowlisted",
-      richTraitKeys: ["game"],
-      traitMappingRules: [],
-      reviewedBy: "content-team",
-      reviewedAt: "2026-09-17",
-    };
-  }
-
-  function sample(vendorId: string, tokenRangeStart: number, imageUrl: string) {
-    return {
-      id: vendorId,
-      name: `Design ${vendorId}`,
-      imageUrl,
-      rarity: "Common",
-      tokenRange: {
-        start: tokenRangeStart,
-        end: tokenRangeStart + 9,
-        count: 10,
-      },
-      // Both samples share the SAME `game` value on purpose — this is the
-      // real `mythic-y2kgames` shape (many distinct designs, few distinct
-      // `game` values) that forces `buildContent.ts`'s natural-key
-      // collision disambiguation to run at all.
-      traits: [{ key: "game", value: "sonic" }],
-    };
-  }
-
-  it("two designs colliding on the same natural key get ids stable across a re-ingest that rotates vendor ids", () => {
-    const entry = collisionEntry();
-    const buildWith = (idA: string, idB: string) =>
-      buildContent({
-        rawSnapshots: {
-          "new2-collision": {
-            collectionSlug: "new2-collision",
-            contractAddress: entry.contractAddress,
-            chainId: 8453,
-            source: "fixture",
-            samples: [
-              sample(idA, 0, "https://img.example/one.png"),
-              sample(idB, 10, "https://img.example/two.png"),
-            ],
-          },
-        },
-        registry: [entry],
-        contentVersion: "0.3.0",
-      });
-
-    const first = buildWith(
-      "aaaaaaaaaaaaaaaaaaaaaaaa",
-      "bbbbbbbbbbbbbbbbbbbbbbbb",
-    );
-    // Simulate a re-ingest: same designs (same tokenRange/imageUrl), but
-    // Wield assigned brand-new vendor ObjectIds this time.
-    const second = buildWith(
-      "cccccccccccccccccccccccc",
-      "dddddddddddddddddddddddd",
-    );
-
-    const idsFirst = first.generatedBySlug["new2-collision"]!.map(
-      (d) => d.id,
-    ).sort();
-    const idsSecond = second.generatedBySlug["new2-collision"]!.map(
-      (d) => d.id,
-    ).sort();
-
-    expect(idsFirst).toEqual(idsSecond);
-    expect(idsFirst).toEqual([
-      "new2-collision/sonic",
-      "new2-collision/sonic-10",
-    ]);
-    // Never a vendor-id-shaped (long hex) suffix — see `stableDesignSuffix`.
-    for (const id of idsFirst) {
-      expect(id).not.toMatch(/[a-f0-9]{20,}/);
-    }
   });
 });

@@ -206,6 +206,18 @@ export const CardInstanceSchema = z.object({
   tokenId: z.string().min(1),
   definitionId: z.string().min(1),
   contentVersion: z.string().min(1),
+  /**
+   * Phase 2c: the vendor's own resolved design identity for this exact
+   * token (`vendor/objectId.ts`'s hex form) — present whenever
+   * `instances/resolveInstance.ts` had one available (i.e. NOT the
+   * on-chain-tokenURI fallback path). Round-trips through `/api/
+   * collection` so `apps/web` can submit `{definitionId, contractAddress,
+   * tokenId}` token references for a PENDING card's deck slot — the
+   * server independently re-derives the same id from these three fields
+   * (`apps/match`'s `resolvePending.ts`) rather than trusting the
+   * client's claim.
+   */
+  computedMetadataId: z.string().min(1).optional(),
   /** Cosmetic only (per the plan's classifier step 8) — free-form so this
    * schema doesn't have to guess whether a given collection reports wear
    * as a percentage, a tier string, or something else. */

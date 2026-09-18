@@ -87,7 +87,9 @@ describe("classify — worked examples", () => {
       { trait_type: "Rarity", value: "Legendary" },
       { trait_type: "crime", value: "forgery" },
     ]);
-    const definition = classify(normalized, entry);
+    const definition = classify(normalized, entry, {
+      computedMetadataId: "69815149652fe76ed43ccf50",
+    });
 
     expect(definition.type).toBe("Creature");
     expect(definition.manaCost).toBe(7);
@@ -119,7 +121,9 @@ describe("classify — worked examples", () => {
       { trait_type: "Rarity", value: "Common" },
       { trait_type: "crime", value: "jaywalking" },
     ]);
-    const definition = classify(normalized, entry);
+    const definition = classify(normalized, entry, {
+      computedMetadataId: "69815149652fe76ed43ccf51",
+    });
     expect(definition.type).toBe("Creature");
     expect(definition.effects).toEqual([]);
   });
@@ -135,6 +139,7 @@ describe("classify — worked examples", () => {
     ]);
     const definition = classify(normalized, entry, {
       displayName: "Worked Example #1",
+      computedMetadataId: "69815149652fe76ed43ccf52",
     });
 
     // REWRITTEN (finding NEW-3, verified against real rotten-riches data):
@@ -145,7 +150,9 @@ describe("classify — worked examples", () => {
     // SAME base ("Rotten Riches"), so both the id and the displayed name
     // were indistinguishable across all 5 real one-of-ones. Both now fold
     // in the design's own edition value.
-    expect(definition.id).toBe("worked-example-edition/worked-example-1-of-1");
+    expect(definition.id).toBe(
+      "worked-example-edition/worked-example-1-of-1-69815149652fe76ed43ccf52",
+    );
     expect(definition.type).toBe("Creature");
     expect(definition.rarity).toBe("Legendary");
     expect(definition.manaCost).toBe(7);
@@ -173,7 +180,10 @@ describe("classify — worked examples", () => {
         { trait_type: "Edition", value: "1 of 1" },
       ]),
       entry,
-      { displayName: "Worked Example #1" },
+      {
+        displayName: "Worked Example #1",
+        computedMetadataId: "aaaaaaaaaaaaaaaaaaaaaaaa",
+      },
     );
     const second = classify(
       normalizeAttributes([
@@ -181,12 +191,19 @@ describe("classify — worked examples", () => {
         { trait_type: "Edition", value: "2 of 4" },
       ]),
       entry,
-      { displayName: "Worked Example #2" },
+      {
+        displayName: "Worked Example #2",
+        computedMetadataId: "bbbbbbbbbbbbbbbbbbbbbbbb",
+      },
     );
     expect(first.id).not.toBe(second.id);
     expect(first.name).not.toBe(second.name);
-    expect(first.id).toBe("worked-example-edition-3/worked-example-1-of-1");
-    expect(second.id).toBe("worked-example-edition-3/worked-example-2-of-4");
+    expect(first.id).toBe(
+      "worked-example-edition-3/worked-example-1-of-1-aaaaaaaaaaaaaaaaaaaaaaaa",
+    );
+    expect(second.id).toBe(
+      "worked-example-edition-3/worked-example-2-of-4-bbbbbbbbbbbbbbbbbbbbbbbb",
+    );
   });
 
   it("a design with no editionOverride match keeps its real on-chain rarity", () => {

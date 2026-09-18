@@ -3,22 +3,13 @@ import type { NormalizedAttributes } from "./normalize";
 
 /**
  * True when `registryEntry.editionOverride` is set and this design carries
- * a non-empty value for its `traitKey` — per finding #2's reviewed
- * rotten-riches case: the 5 designs carrying a custom `Edition` trait
- * ("1 of 1", "2 of 4", ...) are one-of-a-kind items that get their own
- * `CardDefinition` (never collapsed into the sparse `-generic` bucket)
- * even though `rotten-riches.richTraitKeys` is otherwise empty (every
- * other design in that 1000-design collection really is sparse — see
- * that collection's own registry notes). Kept separate from
- * `richTraitKeys` on purpose rather than just adding `"edition"` to that
- * list: `pickDesignName` below must name an edition-override design from
- * its own `displayName` (there is no meaningful "name" custom trait on
- * these 5 rows — see `classify.ts`'s edition-override handling for why
- * silently falling through to the raw `"1 of 1"` trait VALUE as a name
- * would be wrong), and keeping the two mechanisms independent means
- * `pickDesignName`'s existing richTraitKeys-value fallback (correct for
- * `mythic-y2kgames`'s `game` trait, see below) never has to special-case
- * this one collection's override key.
+ * a non-empty value for its `traitKey` — the reviewed rotten-riches case:
+ * the 5 designs carrying a custom `Edition` trait ("1 of 1", "2 of 4", ...)
+ * are one-of-a-kind items that get their own `CardDefinition` (never
+ * collapsed into the sparse `-generic` bucket) even though
+ * `rotten-riches.richTraitKeys` is otherwise empty (every other design in
+ * that 1000-design collection really is sparse — see that collection's
+ * own registry notes).
  */
 function hasEditionOverride(
   normalized: NormalizedAttributes,
@@ -31,13 +22,22 @@ function hasEditionOverride(
 }
 
 /**
- * Step 2 of the plan's classifier: is this design SPARSE or RICH, relative
- * to one collection's reviewed `richTraitKeys` (plus, independently, its
- * `editionOverride` — see `hasEditionOverride` above). A design counts as
- * rich only if at least one of the collection's declared rich keys is
- * present WITH A NON-EMPTY sanitized value — an attribute that normalized
- * to an empty string (stripped down to nothing by `sanitizeTraitString`,
- * e.g. `"<script>"`) never promotes a design to rich.
+ * Is this design SPARSE or RICH, relative to one collection's reviewed
+ * `richTraitKeys` (plus, independently, its `editionOverride` — see
+ * `hasEditionOverride` above). A design counts as rich only if at least
+ * one of the collection's declared rich keys is present WITH A NON-EMPTY
+ * sanitized value — an attribute that normalized to an empty string
+ * (stripped down to nothing by `sanitizeTraitString`) never promotes a
+ * design to rich.
+ *
+ * This is the PER-TOKEN signal (do THIS token's own normalized attributes
+ * carry a rich trait). `classify.ts`'s `ClassifyOptions.richOverride`
+ * layers a COLLECTION-LEVEL signal on top for the owned/pending token
+ * path (Phase 2c ground truth: a rich collection's resolved metadata can
+ * legitimately come back with an empty `traits[]` for a token whose
+ * design the vendor hasn't fully described yet — that token is still a
+ * Creature of an unknown character, never demoted to the sparse bucket
+ * just because this one signal is empty).
  */
 export function isRichDesign(
   normalized: NormalizedAttributes,
@@ -67,35 +67,23 @@ function slugify(input: string): string {
  * `editionDisplayName` below, BEFORE either of these loops ever runs. */
 const NAME_LIKE_KEYS = ["name", "character", "title"];
 
-/** Strips a trailing "#123"-style token number so many copies of the same
- * design (same custom traits, different token numbers) still collapse to
- * the same design key/name. */
+/** Strips a trailing "#123"-style token number so a representative
+ * per-token `displayName` still reads as a design name. */
 function stripTokenNumber(value: string): string {
   return value.replace(/#\s*\d+\s*$/, "").trim() || value;
 }
 
 /**
- * Finding NEW-3: rotten-riches' 5 real `editionOverride` designs
- * ("1 of 1", "2 of 4", "3 of 4", "4 of 4", "1 of 4") each mint under a
- * per-token numbered `displayName` ("Rotten Riches #1".."#5") that all
- * collapse to the SAME base string once `stripTokenNumber` strips the
- * "#N" — before this fix, `pickDesignName`'s plain `displayName` fallback
- * (there is no name-like custom trait on these rows, and
- * `editionOverride.traitKey` is deliberately kept out of `richTraitKeys`,
- * see `hasEditionOverride`'s own doc comment) produced the IDENTICAL
- * picked name ("Rotten Riches") for all 5, forcing `pipeline/
- * buildContent.ts`'s collision-disambiguation path to tell them apart —
- * which it did with a vendor-id suffix (finding NEW-2's OWN bug), and
- * displayed all 5 under the same misleading "Rotten Riches #1".."#5"
- * per-TOKEN name rather than a name that actually describes the design.
- * Folding the edition value into the name itself ("Rotten Riches (1 of
- * 1)") fixes both problems at once: the 5 real edition values are already
- * pairwise distinct, so this alone makes the 5 designs' NATURAL keys
- * distinct (no vendor-id suffix needed), and the name now actually
- * communicates what makes each of these one-of-a-kind items unique.
- * Returns `undefined` (never called) for a normal, non-edition design so
- * `pickDesignName`'s existing NAME_LIKE_KEYS / richTraitKeys / displayName
- * fallbacks are completely unaffected for every other collection.
+ * Rotten-riches' 5 real `editionOverride` designs ("1 of 1", "2 of 4",
+ * "3 of 4", "4 of 4", "1 of 4") each mint under a per-token numbered
+ * `displayName` ("Rotten Riches #1".."#5") that all collapse to the SAME
+ * base string once `stripTokenNumber` strips the "#N" — folding the
+ * edition value into the name itself ("Rotten Riches (1 of 1)") makes the
+ * name actually communicate what makes each of these one-of-a-kind items
+ * unique (identity/uniqueness itself now comes from `computedMetadataId`,
+ * not from the name — see this file's header comment — so this is a
+ * display-quality concern only, not a collision-avoidance one anymore).
+ * Returns `undefined` (never called) for a normal, non-edition design.
  */
 export function editionDisplayName(
   normalized: NormalizedAttributes,
@@ -133,43 +121,118 @@ function pickDesignName(
 }
 
 /**
- * Step 2's id shape: sparse designs collapse to one id per rarity; rich
- * designs get one id per distinct picked NAME (`pickDesignName` above),
- * slugified — `"<collectionSlug>/<slugified-name>"`, no other component.
+ * A rich design's human-readable NAME SLUG — the id's final path segment
+ * MINUS the `computedMetadataId` suffix (e.g. for id
+ * `"vibe-most-wanted/vitalik-jumpterin-1923a7c1"`, this returns
+ * `"vitalik-jumpterin"`). Exported so `classify.ts` can look up
+ * `registry/designs/<slug>.json`'s per-design override table by the same
+ * slug `designKey` embeds, without a second independent slugification
+ * (and without needing to strip a hex suffix back off an already-built
+ * id).
+ */
+export function richDesignNameSlug(
+  normalized: NormalizedAttributes,
+  registryEntry: CollectionRegistryEntry,
+  displayName?: string,
+): string {
+  return slugify(pickDesignName(normalized, registryEntry, displayName));
+}
+
+export interface DesignKeyOptions {
+  displayName?: string;
+  /**
+   * Phase 2c: the vendor's own resolved design identity for this token/
+   * sample (`vendor/objectId.ts`'s `objectIdBufferToHex` output) — REQUIRED
+   * when `rich` (or the design's own per-token attributes) resolves to a
+   * rich design. This is now the sole identity key for a rich design
+   * (never a name, never an image hash, never a token-range/Randomness
+   * signal — see the file header and `instances/resolveInstance.ts`'s
+   * header comment for why those were removed). Omitted for a sparse
+   * design, which never needs one.
+   */
+  computedMetadataId?: string;
+  /**
+   * Phase 2c: forces the rich/sparse decision instead of recomputing
+   * `isRichDesign` from `normalized` alone — set by `classify.ts`'s
+   * `ClassifyOptions.richOverride` for the owned/pending-token path (a
+   * rich collection's resolved metadata can legitimately have an empty
+   * `traits[]` for a token whose full design description the vendor
+   * hasn't backfilled yet; that token is still a Creature of the
+   * collection's rich kind, never demoted to sparse). `undefined` lets
+   * this function fall back to the per-token `isRichDesign` check, which
+   * is exactly what every ingest/build-time caller (real per-design
+   * catalog/observed rows, which always carry their own real traits)
+   * wants.
+   */
+  rich?: boolean;
+}
+
+/**
+ * Phase 2c id shape (rewritten — see this file's and `instances/
+ * resolveInstance.ts`'s header comments for the ground truth this
+ * replaces):
  *
- * REWRITTEN (finding #3, verified against live data): this used to append
- * a fingerprint of every custom trait VALUE (sorted) to the name, e.g.
- * `"<slug>/<name>-<hash-of-custom-traits>"`, specifically so two rich
- * designs sharing a name but differing in some OTHER custom trait still
- * got distinct ids. That assumption breaks on `vibe-most-wanted`'s real
- * data: its second rich trait, `crime`, is 51 DISTINCT FREE-FORM
- * sentences across 54 designs (not a small closed vocabulary) — fine as
- * flavor text, but wrong to fold into an id's IDENTITY component. Rich
- * identity is the picked NAME alone now; verified against the real
- * ingested `vibe-most-wanted` data that all 54 designs' own `name` custom
- * trait values are already pairwise distinct once slugified (no
- * collision), so dropping the fingerprint loses no real distinctness on
- * the one collection whose free-form second trait made the fingerprint
- * approach unsound in the first place. `mythic-y2kgames` (rich on `game`
- * alone, not `name`) is unaffected either way — its fingerprint used to
- * be a function of `game` alone too, so this is a no-op for that
- * collection's ids.
+ *   sparse design -> `"<collectionSlug>/<rarity>-generic"` (unchanged —
+ *   every design of one rarity in a sparse collection intentionally
+ *   collapses onto one shared definition; identity here is the rarity,
+ *   nothing about a specific design ever needs to be distinguished).
  *
- * Pure — no I/O, no tokenId, no clock; the SAME normalized attributes
- * always produce the SAME design key, which is exactly what lets many
- * tokens collapse into one `CardDefinition`.
+ *   rich design -> `"<collectionSlug>/<designSlug>-<computedMetadataId>"`,
+ *   where `designSlug` is `richDesignNameSlug`'s output — a human-
+ *   readable label ONLY, never load-bearing for uniqueness (two designs
+ *   sharing a picked name, verified live: 40 of 54 `vibe-most-wanted`
+ *   catalog names are duplicates, still get distinct ids because their
+ *   `computedMetadataId`s differ) — and the suffix is the design's own
+ *   FULL `computedMetadataId` (the vendor's stable per-design identity,
+ *   confirmed to survive a catalog republish — ground truth: the
+ *   creators REPUBLISHED their card sets, so a name- or image-keyed id
+ *   permanently misses roughly half of a rich collection's real live
+ *   tokens; `computedMetadataId` does not have this problem).
  *
- * Throws if `normalized.rarity` is missing — every real VibeMarket
- * tokenURI carries a `Rarity` trait (per the plan's verified facts); a
- * design with none is malformed input a caller must have already
- * filtered out (ingest/`resolveInstance` both check this before calling
- * in) rather than something this pure function should paper over with a
- * guessed default rarity.
+ * EVIDENCE-BASED DEVIATION FROM THE PLAN'S LITERAL "first 8 hex" TEXT:
+ * an earlier version of this function embedded only the first 8 hex
+ * characters (the plan's literal spec). Verified FALSE against real,
+ * at-scale data once `content:scan-tokens` had observed hundreds of
+ * designs: a MongoDB ObjectId's first 4 bytes (8 hex chars) encode a
+ * Unix-SECOND timestamp, and a collection's designs are typically
+ * bulk-created in batches — `mythic-y2kgames`'s real data has a group of
+ * 7 genuinely DIFFERENT designs (distinct `computedMetadataId`s, several
+ * sharing the identical `game` value too) all created in the same
+ * second, landing on the identical `<nameSlug>-<hex8>` pair. This is a
+ * real correctness bug, not a theoretical edge case: two different cards
+ * would silently share one id, one's stats/art overwriting the other's
+ * in `generated/*.json`'s array (`content:verify`'s own schema/
+ * determinism checks don't catch a same-id array collision, since a
+ * plain array never asserts key uniqueness the way `manifest.designs`,
+ * an object, incidentally does by silently overwriting). A build-time-
+ * only "detect and fall back to the full id for just the colliding
+ * ones" fix was tried and rejected: `resolveInstance` (a CLIENT, with no
+ * lookup table and no way to know in advance which ids some remote build
+ * process decided were "colliding") would keep computing the SHORT
+ * default for a promoted design and never match the manifest's longer
+ * one — this package's own "no lookup table, pure function" architecture
+ * makes a build-side-only exception structurally impossible to keep in
+ * sync. The full id, always, is the only fix that stays a pure function
+ * with no hidden server-side state: longer, less human-readable ids, but
+ * `designSlug` still carries all the human-readable signal a UI needs,
+ * and full-ObjectId uniqueness is a real, unconditional guarantee.
+ *
+ * Pure — no I/O, no tokenId, no clock, no lookup table: the SAME
+ * `(normalized, registryEntry, computedMetadataId)` always produces the
+ * SAME design key, computable by a client, the match server, and the
+ * ingest pipeline independently and identically (the determinism HARD
+ * RULE this stage's server-side pending-card verification depends on).
+ *
+ * Throws if `normalized.rarity` is missing, or if the resolved design is
+ * rich and no `computedMetadataId` was supplied — both are malformed-
+ * input conditions a caller must have already filtered out (every real
+ * caller either drops the sample/token or takes the `NO_METADATA`
+ * pending path before ever calling this for a rich design with no id).
  */
 export function designKey(
   normalized: NormalizedAttributes,
   registryEntry: CollectionRegistryEntry,
-  displayName?: string,
+  options: DesignKeyOptions = {},
 ): string {
   if (!normalized.rarity) {
     throw new Error(
@@ -177,10 +240,22 @@ export function designKey(
     );
   }
 
-  if (!isRichDesign(normalized, registryEntry)) {
+  const rich = options.rich ?? isRichDesign(normalized, registryEntry);
+
+  if (!rich) {
     return `${registryEntry.collectionSlug}/${normalized.rarity.toLowerCase()}-generic`;
   }
 
-  const name = slugify(pickDesignName(normalized, registryEntry, displayName));
-  return `${registryEntry.collectionSlug}/${name}`;
+  if (!options.computedMetadataId) {
+    throw new Error(
+      `designKey: rich design requires a computedMetadataId (collection "${registryEntry.collectionSlug}")`,
+    );
+  }
+
+  const nameSlug = richDesignNameSlug(
+    normalized,
+    registryEntry,
+    options.displayName,
+  );
+  return `${registryEntry.collectionSlug}/${nameSlug}-${options.computedMetadataId}`;
 }
