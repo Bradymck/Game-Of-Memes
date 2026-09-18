@@ -662,9 +662,16 @@ describe("Phase 6 persistence", () => {
 
       // Force the specific (normally-unreachable) bail this finding is
       // about: a gameOver match whose local event log has no MatchEnded
-      // event — and arm flushRetryAt to fire immediately, with an
-      // unrelated, distinguishable roomExpiryAt further out, standing in
-      // for "the room-expiry backstop" the finding names.
+      // event. `flushRetryAt` is a few minutes OUT (not "now") —
+      // `runDurableObjectAlarm` below force-fires regardless of the
+      // stored deadline, and keeping this genuinely in the future avoids
+      // the real workerd runtime auto-re-firing an already-overdue alarm
+      // in the background the instant this test's own bail re-arms it to
+      // the same past timestamp, which would race the `getAlarm()`
+      // assertions below. An unrelated, distinguishable roomExpiryAt
+      // further out still stands in for "the room-expiry backstop" the
+      // finding names.
+      const flushRetryAt = Date.now() + 5 * 60 * 1000;
       const distantRoomExpiry = Date.now() + 60 * 60 * 1000;
       await runInDurableObject(stub, async (_instance, state) => {
         state.storage.sql.exec("DELETE FROM events");
@@ -672,7 +679,7 @@ describe("Phase 6 persistence", () => {
         const timers = state.storage.kv.get<Record<string, unknown>>("timers")!;
         state.storage.kv.put("timers", {
           ...timers,
-          flushRetryAt: Date.now(),
+          flushRetryAt,
           roomExpiryAt: distantRoomExpiry,
         });
       });
@@ -712,6 +719,11 @@ describe("Phase 6 persistence", () => {
           state.storage.kv.get<Record<string, unknown>>("timers")!,
       );
       expect(timersAfter.roomExpiryAt).toBe(distantRoomExpiry);
+      expect(timersAfter.flushRetryAt).toBe(flushRetryAt);
+      // getAlarm() reflects the still-future flushRetryAt (the earlier
+      // of the two pending deadlines) — the alarm is genuinely re-armed,
+      // not incidentally non-null from some unrelated leftover state.
+      expect(afterAlarm).toBe(flushRetryAt);
 
       // Test hygiene: don't leave a real platform alarm armed past this
       // test's own lifetime.
