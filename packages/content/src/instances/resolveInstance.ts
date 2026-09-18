@@ -56,29 +56,75 @@ import { EMPTY_PUBLISHED_DESIGN_LOOKUP } from "../manifest";
  * "fixing" this back): the finding also specified a second join key —
  * `tokenRange` interval containment of the token's own `Randomness`
  * value — used as a co-equal signal that must AGREE with the image match
- * (disagreement -> pending). The manifest's join index still BUILDS and
- * VALIDATES this range index (`buildCollectionJoinIndex`,
- * `PublishedDesignLookup.matchByRandomness`/`isRangeIndexTrusted` are
- * still exposed, for future tooling/manual review) — but `resolveInstance`
- * no longer CONSULTS it, because running this fix for real against 35
- * live token samples across all 7 collections falsified the premise that
- * a token's own `Randomness` value indexes directly into its design's
- * declared `tokenRange`: on `mythic-y2kgames` (the one collection where a
- * wrong per-design match is actually visible, since sparse collapsing
- * can't mask it), the image match and the range match AGREED on 0 of 5
- * real samples, despite that collection's ranges verifiably partitioning
- * `0..999,999` with no gaps/overlaps. Whatever on-chain mechanism
- * actually assigns a design to a minted token, it evidently isn't "look
- * up my own Randomness value in the declared weight table" — so treating
- * a range hit as trustworthy enough to VETO a confirmed image match (or
- * to stand in for a missing one on a rich collection) would have
- * misattributed real cards to the wrong character. Image matching alone
- * already resolved 33 of 35 real samples cleanly; the 2 that didn't
- * (both `vibe-most-wanted`, rich) are documented, not silently guessed
- * at, in `__tests__/roundTrip.test.ts`'s `knownAbsent` list — real
- * evidence of the OTHER documented risk this package already calls out
- * ("mutable tokenURIs": a design's image can be swapped by the vendor
- * after some tokens already minted against the old one).
+ * (disagreement -> pending). Running this fix for real against live
+ * token samples falsified the premise that a token's own `Randomness`
+ * value indexes DIRECTLY into its design's declared `tokenRange`: on
+ * `mythic-y2kgames` (the one collection where a wrong per-design match is
+ * actually visible, since sparse collapsing can't mask it), the image
+ * match and the range match AGREED on 0 of 5 real samples, despite that
+ * collection's ranges verifiably partitioning `0..999,999` with no
+ * gaps/overlaps. Whatever on-chain mechanism actually assigns a design to
+ * a minted token, it evidently isn't "look up my own Randomness value in
+ * the declared weight table" — so a range hit is NEVER trusted enough to
+ * VETO a confirmed image match, and (finding #4(b), below) is trusted as
+ * a FALLBACK only behind an additional, independent guard.
+ *
+ * FINDING #4(b) (MAJOR, verified live): re-running `content:ingest` and
+ * probing fresh live tokens surfaced two DISTINCT causes of a real
+ * `vibe-most-wanted` image-join miss, not one — (1) the vendor's CDN
+ * serves the SAME image at multiple path "variants" and a live token's
+ * `image` doesn't reliably carry the same variant the design catalog
+ * recorded (fixed for real: `classifier/imageUrl.ts`'s
+ * `canonicalizeImageUrl` now drops the variant segment for
+ * `imagedelivery.net` URLs), and (2) a design the catalog genuinely
+ * doesn't have yet (a brand-new mint the vendor hasn't listed in the
+ * all-metadata endpoint at all, even after a fresh ingest) — there is no
+ * safe way to resolve (2) from any data this package has, and it
+ * correctly stays `pending`. Real tokenURI `name` fields were also
+ * checked directly against live data for the "secondary match on
+ * token-level name" the finding also specified: every one of the 7 real
+ * collections' token AND design names are just `"<collection display
+ * name> #<serial>"` with no per-design identity embedded at all (unlike
+ * `vibe-most-wanted`'s CUSTOM `name` trait, which — like every custom
+ * trait — never survives onto a live token's own attributes to begin
+ * with), so a name-based secondary match has no real data to act on for
+ * any collection this package has ever ingested; not implemented, to
+ * avoid shipping an inert code path with no way to verify it's correct.
+ *
+ * SECOND DEVIATION, WITH NEW EVIDENCE (read before "fixing" this back
+ * too — same posture as the first deviation above, same file): the
+ * finding also specified a GUARDED range fallback — accept a
+ * Randomness-in-tokenRange hit as a real resolution once its rarity
+ * agrees with the token's own on-chain Rarity. Implemented and then
+ * DIRECTLY MEASURED against the fresh, widened (finding #4(c)) live
+ * samples this same fix run gathered: with the canonicalization fix
+ * above already in place (so a real image-match miss is now genuinely
+ * "no cataloged design has this image", not a variant artifact), the
+ * rarity-guarded range fallback fired for 7 of 15 fresh `mythic-y2kgames`
+ * tokens and 9 of 15 fresh `vibe-most-wanted` tokens — roughly HALF of
+ * every live sample in both rich collections — and NONE of those 16
+ * range-selected designs could be independently cross-checked against
+ * any raw design row (the round-trip gate's own name cross-check
+ * reported "cannot cross-check name" for every one; see `__tests__/
+ * roundTrip.test.ts`). Combined with the 0-of-5 disagreement already
+ * documented above, this is now strong, repeated, live evidence that
+ * whatever assigns a design to a minted token doesn't correspond to
+ * "index my own Randomness into the declared tokenRange table" at ALL —
+ * a rarity match this common (14 Common designs alone in `mythic-
+ * y2kgames`'s 40) is easily explained by coincidence, not correctness.
+ * SHIPPING this as a real (non-`pending`) resolution would silently hand
+ * roughly half of both rich collections' players a card with the wrong
+ * name/keywords/effects while reporting it as cleanly resolved — worse
+ * than the honest `pending` it replaces.
+ *
+ * The guard is therefore kept as a DIAGNOSTIC ONLY: a rarity-agreeing
+ * range candidate is computed and reported (`PendingReason` gains
+ * `RANGE_CANDIDATE_UNVERIFIED`, distinct from a plain `NO_DESIGN_MATCH`,
+ * and `pipeline/probeLive.ts` breaks it out as its own bucket) but NEVER
+ * used as `definitionId` — the instance still resolves `pending` exactly
+ * as it did before this fix existed. Revisiting this requires
+ * understanding the REAL on-chain assignment mechanism first, not a
+ * different guard on the same disproven signal.
  *
  * Per the plan's "Art" rule ("the game renders only images pinned into a
  * published content snapshot ... `pending` cards render placeholder art
@@ -118,8 +164,27 @@ export interface ResolveInstanceInput {
 /** Why an otherwise-valid, opened token resolved to a `pending` instance
  * with NO real definition behind it — distinct from the pre-existing,
  * unlabeled `pending` meaning ("this real definitionId just isn't in the
- * published manifest yet"), which leaves `pendingReason` unset. */
-export type PendingReason = "NO_DESIGN_MATCH";
+ * published manifest yet"), which leaves `pendingReason` unset.
+ * `NO_DESIGN_MATCH` — no image match and no (rarity-agreeing) range
+ * candidate either. `RANGE_CANDIDATE_UNVERIFIED` (finding #4(b)'s second
+ * deviation, see this file's header comment) — a range candidate WAS
+ * found and its rarity DID agree, but live measurement showed that
+ * signal alone is right well under half the time, so it's surfaced
+ * separately rather than silently trusted; `pipeline/probeLive.ts` and
+ * `resolveOwnedInstances`'s `dropped[]` can both tell this apart from a
+ * true no-match. */
+export type PendingReason = "NO_DESIGN_MATCH" | "RANGE_CANDIDATE_UNVERIFIED";
+
+/** Finding #4(a): which signal actually resolved this instance's
+ * `definitionId` — surfaced so `pipeline/probeLive.ts`'s live coverage
+ * report (and any future observability) can break down resolution by
+ * mechanism instead of only pass/fail. `"image"` — the join index's
+ * canonical-image match (the primary, most-trusted signal). `"sparse-
+ * generic"` — a sparse collection's own deterministic rarity-generic id
+ * (always correct by construction, no join needed). There is no
+ * `"range"` member: finding #4(b)'s range fallback never becomes a real
+ * resolution — see `PendingReason.RANGE_CANDIDATE_UNVERIFIED` above. */
+export type ResolvedVia = "image" | "sparse-generic";
 
 export interface ResolveInstanceResult {
   ok: true;
@@ -129,6 +194,9 @@ export interface ResolveInstanceResult {
    * absent for every other resolution, including the pre-existing
    * "correctly resolved, just not published yet" pending case. */
   pendingReason?: PendingReason;
+  /** Absent when `pendingReason` is set (a pending sentinel id was never
+   * "resolved via" anything). */
+  resolvedVia?: ResolvedVia;
 }
 
 /** Finding NEW-4: `resolveInstance` no longer collapses every rejection
@@ -228,21 +296,21 @@ export function resolveInstance(
 
   let definitionId: string;
   let pendingReason: PendingReason | undefined;
+  let resolvedVia: ResolvedVia | undefined;
 
   if (imageMatch) {
     // Trusted unconditionally when found — see this file's own doc
     // comment for the live-data evidence behind NOT also gating this on
     // a Randomness/tokenRange agreement check.
     definitionId = imageMatch;
+    resolvedVia = "image";
   } else {
     // No image match. Only a sparse collection may fall back to its own
     // rarity-generic id — and only once the token's image at least looks
     // like it came from this collection's real vendor host (defends
     // against a malformed/hostile tokenURI response whose image doesn't
     // match ANY known design, riding a plausible Rarity string into a
-    // fabricated match). A RICH collection has no safe fallback here —
-    // see this file's header comment for why a tokenRange/Randomness
-    // guess is deliberately NOT used as one.
+    // fabricated match).
     const isSparseCollection = input.registryEntry.richTraitKeys.length === 0;
     const host = canonicalImage ? imageUrlHostname(canonicalImage) : undefined;
     const hostVerified =
@@ -250,9 +318,34 @@ export function resolveInstance(
 
     if (isSparseCollection && hostVerified) {
       definitionId = designKey(normalized, input.registryEntry, displayName);
+      resolvedVia = "sparse-generic";
     } else {
+      // Finding #4(b), SECOND DEVIATION (see this file's header comment
+      // for the live measurement behind this): a rarity-agreeing range
+      // candidate is still computed — it's genuine, useful diagnostic
+      // signal — but is deliberately NEVER promoted to a real
+      // `definitionId`. Direct measurement against fresh live samples
+      // showed it agrees with a verified image match well under half the
+      // time even after this guard, which makes it actively less
+      // trustworthy than the honest `pending` it would otherwise
+      // replace.
+      const rangeCandidate =
+        !isSparseCollection &&
+        normalized.randomness !== undefined &&
+        manifest.isRangeIndexTrusted(slug)
+          ? manifest.matchByRandomness(slug, normalized.randomness)
+          : undefined;
+      const rangeCandidateRarity = rangeCandidate
+        ? manifest.getRarity(rangeCandidate)
+        : undefined;
+      const rangeCandidateRarityAgrees =
+        rangeCandidate !== undefined &&
+        rangeCandidateRarity === normalized.rarity;
+
       definitionId = pendingSentinelId(slug, NO_DESIGN_MATCH_SUFFIX);
-      pendingReason = "NO_DESIGN_MATCH";
+      pendingReason = rangeCandidateRarityAgrees
+        ? "RANGE_CANDIDATE_UNVERIFIED"
+        : "NO_DESIGN_MATCH";
     }
   }
 
@@ -293,5 +386,6 @@ export function resolveInstance(
     instance: result.data,
     definitionId,
     ...(pendingReason ? { pendingReason } : {}),
+    ...(resolvedVia ? { resolvedVia } : {}),
   };
 }

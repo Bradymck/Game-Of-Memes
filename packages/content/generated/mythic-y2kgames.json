@@ -7,10 +7,22 @@
     "attack": 8,
     "health": 8,
     "keywords": [
-      "DivineShield",
-      "Charge"
+      "DivineShield"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "heal",
+          "selector": {
+            "kind": "heroSelf"
+          },
+          "amount": 8
+        }
+      }
+    ],
     "rarity": "Mythic",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F05d20aab-f4a0-4415-7c12-fcc717985b00%2Fpublic",
@@ -26,7 +38,7 @@
     "health": 3,
     "keywords": [
       "Taunt",
-      "Charge"
+      "DivineShield"
     ],
     "effects": [],
     "rarity": "Rare",
@@ -44,9 +56,23 @@
     "health": 7,
     "keywords": [
       "Taunt",
-      "Charge"
+      "DivineShield"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "buff",
+          "selector": {
+            "kind": "self"
+          },
+          "attack": 2,
+          "health": 2
+        }
+      }
+    ],
     "rarity": "Legendary",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fbbed92f4-16ef-43ff-2d49-f1e8512b0800%2Fpublic",
@@ -62,7 +88,7 @@
     "health": 2,
     "keywords": [
       "Taunt",
-      "Charge"
+      "DivineShield"
     ],
     "effects": [],
     "rarity": "Common",
@@ -79,8 +105,7 @@
     "attack": 4,
     "health": 5,
     "keywords": [
-      "DivineShield",
-      "Charge"
+      "DivineShield"
     ],
     "effects": [],
     "rarity": "Epic",
@@ -98,12 +123,12 @@
     "health": 2,
     "keywords": [
       "Taunt",
-      "Charge"
+      "DivineShield"
     ],
     "effects": [],
     "rarity": "Common",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fdb381ab3-86e8-4e5f-51ba-810078e74200%2Fpublic",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F4b9bf064-6382-4324-4d91-a930eb72cc00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
       "ticker": "$MYTHICY2KG"
     }
   },
@@ -115,12 +140,12 @@
     "attack": 2,
     "health": 2,
     "keywords": [
-      "Charge"
+      "DivineShield"
     ],
     "effects": [],
     "rarity": "Common",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fea94e7c8-7a55-4265-84a0-55c3ad788600%2Fpublic",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F2ab16930-a379-4ea9-0383-5ff737126100%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
       "ticker": "$MYTHICY2KG"
     }
   },
@@ -133,9 +158,22 @@
     "health": 8,
     "keywords": [
       "Taunt",
-      "Charge"
+      "Windfury"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "heal",
+          "selector": {
+            "kind": "heroSelf"
+          },
+          "amount": 8
+        }
+      }
+    ],
     "rarity": "Mythic",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb89be5b3-049f-4b1a-7494-560eb00d2600%2Fpublic",
@@ -150,7 +188,8 @@
     "attack": 3,
     "health": 3,
     "keywords": [
-      "Charge"
+      "Charge",
+      "Windfury"
     ],
     "effects": [],
     "rarity": "Rare",
@@ -168,9 +207,22 @@
     "health": 7,
     "keywords": [
       "Taunt",
-      "Charge"
+      "Windfury"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "dealDamage",
+          "selector": {
+            "kind": "chosen"
+          },
+          "amount": 3
+        }
+      }
+    ],
     "rarity": "Legendary",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F166ed120-5147-40df-418d-cd0652d94500%2Fpublic",
@@ -186,7 +238,7 @@
     "health": 2,
     "keywords": [
       "Taunt",
-      "Charge"
+      "Windfury"
     ],
     "effects": [],
     "rarity": "Common",
@@ -203,7 +255,8 @@
     "attack": 4,
     "health": 5,
     "keywords": [
-      "Charge"
+      "Charge",
+      "Windfury"
     ],
     "effects": [],
     "rarity": "Epic",
@@ -220,10 +273,22 @@
     "attack": 6,
     "health": 7,
     "keywords": [
-      "Windfury",
-      "Charge"
+      "Windfury"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "dealDamage",
+          "selector": {
+            "kind": "chosen"
+          },
+          "amount": 3
+        }
+      }
+    ],
     "rarity": "Legendary",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F88ab7e6d-0421-4610-f136-726f23e75600%2Fpublic",
@@ -238,7 +303,7 @@
     "attack": 2,
     "health": 2,
     "keywords": [
-      "Charge"
+      "Windfury"
     ],
     "effects": [],
     "rarity": "Common",
@@ -256,7 +321,7 @@
     "health": 2,
     "keywords": [
       "Taunt",
-      "Charge"
+      "Windfury"
     ],
     "effects": [],
     "rarity": "Common",
@@ -276,7 +341,30 @@
       "DivineShield",
       "Charge"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "sequence",
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "selector": {
+                "kind": "chosen"
+              },
+              "amount": 3
+            },
+            {
+              "kind": "draw",
+              "side": "self",
+              "amount": 1
+            }
+          ]
+        }
+      }
+    ],
     "rarity": "Mythic",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc3a3eff3-1d40-4cc2-4b55-cb6730e6fb00%2Fpublic",
@@ -294,7 +382,21 @@
       "Windfury",
       "Charge"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "buff",
+          "selector": {
+            "kind": "self"
+          },
+          "attack": 2,
+          "health": 2
+        }
+      }
+    ],
     "rarity": "Legendary",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F21e4e5a9-aa91-4eea-9358-af0ee7f6b500%2Fpublic",
@@ -312,7 +414,20 @@
       "Taunt",
       "Charge"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "heal",
+          "selector": {
+            "kind": "heroSelf"
+          },
+          "amount": 8
+        }
+      }
+    ],
     "rarity": "Mythic",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F678bc56a-c2e6-4c71-1ba3-4badfb196e00%2Fpublic",
@@ -347,7 +462,21 @@
       "DivineShield",
       "Charge"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "buff",
+          "selector": {
+            "kind": "self"
+          },
+          "attack": 2,
+          "health": 2
+        }
+      }
+    ],
     "rarity": "Legendary",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F6e272863-7bec-4d10-25f3-66e643c81300%2Fpublic",
@@ -402,7 +531,7 @@
     "effects": [],
     "rarity": "Common",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fdf9b8467-633b-4580-425e-f15cc9fbaf00%2Fpublic",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff8a94684-0201-4d35-1b22-6f4a0bd57400%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
       "ticker": "$MYTHICY2KG"
     }
   },
@@ -420,7 +549,7 @@
     "effects": [],
     "rarity": "Common",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F9d8b08fa-f236-439c-84f9-d753c9aed700%2Fpublic",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb5fbcaf0-c3fb-45a1-f3d3-f9a5aeff9900%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
       "ticker": "$MYTHICY2KG"
     }
   },
@@ -438,7 +567,7 @@
     "effects": [],
     "rarity": "Common",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F63e7f623-6d7a-4d40-3781-a28434e72500%2Fpublic",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F76482c70-3220-4115-a22b-2b0396512a00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
       "ticker": "$MYTHICY2KG"
     }
   },
@@ -450,10 +579,32 @@
     "attack": 8,
     "health": 8,
     "keywords": [
-      "Taunt",
-      "Charge"
+      "Taunt"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "sequence",
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "selector": {
+                "kind": "chosen"
+              },
+              "amount": 3
+            },
+            {
+              "kind": "draw",
+              "side": "self",
+              "amount": 1
+            }
+          ]
+        }
+      }
+    ],
     "rarity": "Mythic",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F9c6c846d-7e0d-4a04-02cf-167dac5fe100%2Fpublic",
@@ -468,10 +619,23 @@
     "attack": 6,
     "health": 7,
     "keywords": [
-      "Taunt",
-      "Charge"
+      "Taunt"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "buff",
+          "selector": {
+            "kind": "self"
+          },
+          "attack": 2,
+          "health": 2
+        }
+      }
+    ],
     "rarity": "Legendary",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F093ee228-3864-45df-0f1f-075fa085e600%2Fpublic",
@@ -486,8 +650,7 @@
     "attack": 4,
     "health": 5,
     "keywords": [
-      "Taunt",
-      "Charge"
+      "Taunt"
     ],
     "effects": [],
     "rarity": "Epic",
@@ -504,8 +667,7 @@
     "attack": 2,
     "health": 2,
     "keywords": [
-      "Taunt",
-      "Charge"
+      "Taunt"
     ],
     "effects": [],
     "rarity": "Common",
@@ -522,8 +684,7 @@
     "attack": 2,
     "health": 2,
     "keywords": [
-      "Taunt",
-      "Charge"
+      "Taunt"
     ],
     "effects": [],
     "rarity": "Common",
@@ -541,7 +702,7 @@
     "health": 5,
     "keywords": [
       "DivineShield",
-      "Charge"
+      "Taunt"
     ],
     "effects": [],
     "rarity": "Epic",
@@ -558,8 +719,7 @@
     "attack": 3,
     "health": 3,
     "keywords": [
-      "Taunt",
-      "Charge"
+      "Taunt"
     ],
     "effects": [],
     "rarity": "Rare",
@@ -576,10 +736,22 @@
     "attack": 8,
     "health": 8,
     "keywords": [
-      "Taunt",
-      "Charge"
+      "Taunt"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "heal",
+          "selector": {
+            "kind": "heroSelf"
+          },
+          "amount": 8
+        }
+      }
+    ],
     "rarity": "Mythic",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fcad0dbd4-b7b5-4e2b-d4c1-f980e0b72c00%2Fpublic",
@@ -594,8 +766,7 @@
     "attack": 3,
     "health": 3,
     "keywords": [
-      "Taunt",
-      "Charge"
+      "Taunt"
     ],
     "effects": [],
     "rarity": "Rare",
@@ -613,9 +784,22 @@
     "health": 7,
     "keywords": [
       "DivineShield",
-      "Charge"
+      "Taunt"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "dealDamage",
+          "selector": {
+            "kind": "chosen"
+          },
+          "amount": 3
+        }
+      }
+    ],
     "rarity": "Legendary",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Feb4df2f0-6b8a-4fbc-2c20-f8a6ce884800%2Fpublic",
@@ -630,10 +814,22 @@
     "attack": 6,
     "health": 7,
     "keywords": [
-      "Taunt",
-      "Charge"
+      "Taunt"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "dealDamage",
+          "selector": {
+            "kind": "chosen"
+          },
+          "amount": 3
+        }
+      }
+    ],
     "rarity": "Legendary",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F1075d9fd-db6a-4d05-28eb-228786577400%2Fpublic",
@@ -648,8 +844,7 @@
     "attack": 2,
     "health": 2,
     "keywords": [
-      "Taunt",
-      "Charge"
+      "Taunt"
     ],
     "effects": [],
     "rarity": "Common",
@@ -666,8 +861,7 @@
     "attack": 2,
     "health": 2,
     "keywords": [
-      "Taunt",
-      "Charge"
+      "Taunt"
     ],
     "effects": [],
     "rarity": "Common",
@@ -685,7 +879,7 @@
     "health": 5,
     "keywords": [
       "DivineShield",
-      "Charge"
+      "Taunt"
     ],
     "effects": [],
     "rarity": "Epic",
@@ -702,12 +896,12 @@
     "attack": 2,
     "health": 2,
     "keywords": [
-      "Charge"
+      "Taunt"
     ],
     "effects": [],
     "rarity": "Common",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F35b64240-b447-434d-9b8a-04cc0dda0700%2Fpublic",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fee545cf6-5669-4119-932f-8116e8f6b100%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
       "ticker": "$MYTHICY2KG"
     }
   }

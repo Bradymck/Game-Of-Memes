@@ -116,7 +116,20 @@
     "keywords": [
       "Taunt"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "dealDamage",
+          "selector": {
+            "kind": "chosen"
+          },
+          "amount": 3
+        }
+      }
+    ],
     "rarity": "Legendary",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F91201832-2b63-4288-a487-2b1109b94700%2Fpublic",
@@ -133,7 +146,21 @@
     "keywords": [
       "Taunt"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "buff",
+          "selector": {
+            "kind": "self"
+          },
+          "attack": 2,
+          "health": 2
+        }
+      }
+    ],
     "rarity": "Legendary",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0c0e2942-7332-41ee-be6c-3cf9fa456c00%2Fpublic",
@@ -150,7 +177,20 @@
     "keywords": [
       "Windfury"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "dealDamage",
+          "selector": {
+            "kind": "chosen"
+          },
+          "amount": 3
+        }
+      }
+    ],
     "rarity": "Legendary",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa859d66f-b4f6-4ba6-10cd-006e5f103700%2Fpublic",
@@ -167,7 +207,21 @@
     "keywords": [
       "Taunt"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "buff",
+          "selector": {
+            "kind": "self"
+          },
+          "attack": 2,
+          "health": 2
+        }
+      }
+    ],
     "rarity": "Legendary",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F64c9cf53-98b0-4e5b-c4d8-5757431eef00%2Fpublic",
@@ -184,7 +238,20 @@
     "keywords": [
       "Taunt"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "dealDamage",
+          "selector": {
+            "kind": "chosen"
+          },
+          "amount": 3
+        }
+      }
+    ],
     "rarity": "Legendary",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fcb625d51-c112-4b10-0bc9-a16340fb2800%2Fpublic",

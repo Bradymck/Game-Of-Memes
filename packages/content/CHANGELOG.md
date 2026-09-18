@@ -2,6 +2,88 @@
 
 All notable changes to `@gom/content`'s generated content are recorded here.
 
+## 0.4.0 — Phase 2 verified-review fixes (findings #1-#11)
+
+Re-ingested (fresh `content:ingest`) and rebuilt from the live catalog;
+widened committed live-token samples per finding #4(c) (15/collection for
+rich collections, 5 for sparse — was a flat 5 everywhere).
+
+  - **BLOCKER #1:** `chain/resolveOwnedInstances.ts` now resolves a
+    PUBLISHED id's `CardDefinition` BY ID from the published registry,
+    never by re-classifying a live token's own (necessarily incomplete)
+    attributes — see the file's own doc comment. A real
+    vibe-most-wanted/mythic-y2kgames holder's cards were previously
+    dropped as `UNKNOWN_CARD`.
+  - **BLOCKER #2:** `isStarterDefinitionId` is exact `STARTER_SET`
+    membership, not a rarity-word-prefix regex — the regex matched every
+    `mythic-y2kgames/...` id (the collection SLUG starts with "mythic-"),
+    hiding an entire collection from the deck builder.
+  - **MAJOR #3:** `apps/match`'s `Lobby` now derives `pendingDefinitionIds`
+    from the published manifest and passes them to
+    `validateDeckAgainstFormat` at both join and ready time — the
+    `allowPending: false` gate was previously never actually exercised.
+  - **MAJOR #4 (live join coverage):** two real, distinct causes of a
+    live-token image-join miss, found by re-ingesting and probing fresh
+    tokens: (1) Cloudflare Images serves the same design at multiple CDN
+    path "variants" and a live token doesn't reliably carry the design
+    catalog's own recorded variant — fixed for real:
+    `classifier/imageUrl.ts` now canonicalizes `imagedelivery.net` paths
+    to `/<account>/<image-id>`, dropping the variant; (2) a design the
+    vendor's bulk catalog genuinely doesn't have yet, even after a fresh
+    ingest — stays honestly `pending`, no safe fallback exists for it. A
+    guarded Randomness-in-tokenRange fallback (rarity must agree with
+    the token's on-chain Rarity) was implemented and then DIRECTLY
+    MEASURED against fresh live samples: it agreed with a verified image
+    match well under half the time even with the guard, so it is
+    computed as a diagnostic (`PendingReason.RANGE_CANDIDATE_UNVERIFIED`,
+    surfaced by the new `content:probe-live` script) but never promoted
+    to a real resolution — see `instances/resolveInstance.ts`'s own doc
+    comment for the measured numbers. Net result: the image-join miss
+    rate on committed samples dropped from the documented 7/9 baseline to
+    0% via the canonicalization fix alone; the REMAINING real gap
+    (~47-53% of fresh live tokens per rich collection, root-caused to
+    Wield's bulk catalog lagging its own live per-token endpoint) is now
+    honestly measured and gated by a per-collection miss-rate ceiling
+    (finding #4(d)) instead of silently guessed at.
+  - **MAJOR #5:** `resolveOwnedInstances` now resolves tokenURI metadata
+    with bounded concurrency (8, was fully sequential), a hard per-request
+    token cap (600, surfaced per-item as `TOKEN_CAP`), and an overall
+    request deadline (20s default, surfaced as `DEADLINE_EXCEEDED`).
+  - **MINOR #6:** a `metadataFetch` rejection's raw error text no longer
+    reaches a returned `dropped[]` reason (code `METADATA_FETCH_FAILED`
+    instead); the real error is still logged server-side.
+  - **MINOR #7:** `/api/card-image` gained a fetch timeout (10s), a 5 MB
+    response size cap (enforced via streaming, not a buffered
+    `arrayBuffer()`), a `content-type: image/*` allowlist, and a per-IP
+    rate limit.
+  - **MINOR #8:** `manifest.collections[slug].rawChecksum` is now computed
+    from raw samples sorted by a stable key before hashing — was
+    input-order-sensitive (`stableStringify` never reorders arrays), so a
+    re-ingest returning the same designs in a different order used to
+    look like a raw-input change.
+  - **MINOR #9 (content variety):** `mythic-y2kgames`'s 6 `game` values
+    are redistributed across all four engine keywords (was: all 6 -> the
+    same keyword, Charge) — see `registry/collections/mythic-y2kgames
+    .json`'s own reviewed table. A rich Legendary/Mythic Creature with no
+    lexicon match and no curated override now draws a rarity-appropriate
+    generic battlecry from a new bank (`classifier/effectBank.ts`'s
+    `CREATURE_BATTLECRY_BANK`) instead of shipping with zero effects.
+  - **MINOR #10:** the `/api/collection` per-owner cache is now LRU-bounded
+    (500 owners) in addition to its existing 60s TTL.
+  - **MINOR #11:** `content:verify` (network-free, committed-samples-only)
+    now runs in CI; the network-dependent live probe
+    (`content:probe-live`) stays a separate, opt-in script.
+
+Live join coverage (finding #4(a), measured 2026-09-18 — see `STATE.md`'s
+"Live join coverage" section for the full table and re-ingest cadence):
+
+  - mythic-y2kgames: 8/15 committed samples resolved (46.7% miss); a
+    separate fresh `content:probe-live` run: 7/15 by image (53.3% miss).
+  - vibe-most-wanted: 7/15 committed samples resolved (53.3% miss); a
+    separate fresh `content:probe-live` run: 4/15 by image (73.3% miss).
+  - Every sparse collection: 0% miss (deterministic generic id, no join
+    needed).
+
 ## 0.3.0 — adversarial-review fixes (NEW-1..NEW-4) + permanent round-trip gate
 
 **Ids changed.** This is pre-release — no migration provided; saved decks

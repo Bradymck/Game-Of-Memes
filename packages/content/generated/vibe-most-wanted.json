@@ -26,7 +26,30 @@
     "keywords": [
       "Taunt"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "sequence",
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "selector": {
+                "kind": "chosen"
+              },
+              "amount": 3
+            },
+            {
+              "kind": "draw",
+              "side": "self",
+              "amount": 1
+            }
+          ]
+        }
+      }
+    ],
     "rarity": "Mythic",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa8172ba1-0618-453c-7999-d9d59e8a8300%2Fpublic",
@@ -43,7 +66,20 @@
     "keywords": [
       "DivineShield"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "dealDamage",
+          "selector": {
+            "kind": "chosen"
+          },
+          "amount": 3
+        }
+      }
+    ],
     "rarity": "Legendary",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F88c2a08b-97be-4a4a-6355-ae37bf54c800%2Fpublic",
@@ -146,7 +182,7 @@
     "effects": [],
     "rarity": "Common",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F30a91bf6-43f8-4d0a-f846-821631d05200%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5bfa5c3a-28b5-4d12-987f-e21888379800%2Fpublic",
       "ticker": "$VIBEMOSTWA"
     }
   },
@@ -160,7 +196,21 @@
     "keywords": [
       "Windfury"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "buff",
+          "selector": {
+            "kind": "self"
+          },
+          "attack": 2,
+          "health": 2
+        }
+      }
+    ],
     "rarity": "Legendary",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F52f68b3b-44b9-4f74-861c-79ee10e45300%2Fpublic",
@@ -194,7 +244,30 @@
     "keywords": [
       "DivineShield"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "sequence",
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "selector": {
+                "kind": "chosen"
+              },
+              "amount": 3
+            },
+            {
+              "kind": "draw",
+              "side": "self",
+              "amount": 1
+            }
+          ]
+        }
+      }
+    ],
     "rarity": "Mythic",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb07a5083-3c02-41f6-2a09-930306a05900%2Fpublic",
@@ -260,7 +333,21 @@
     "keywords": [
       "Taunt"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "buff",
+          "selector": {
+            "kind": "self"
+          },
+          "attack": 2,
+          "health": 2
+        }
+      }
+    ],
     "rarity": "Legendary",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F6acfa1f9-484f-4369-5d2d-3042d1266600%2Fpublic",
@@ -379,7 +466,30 @@
     "keywords": [
       "Windfury"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "sequence",
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "selector": {
+                "kind": "chosen"
+              },
+              "amount": 3
+            },
+            {
+              "kind": "draw",
+              "side": "self",
+              "amount": 1
+            }
+          ]
+        }
+      }
+    ],
     "rarity": "Mythic",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F1773ffd4-4400-4cfd-d98a-b5f0c3d4d900%2Fpublic",
@@ -431,7 +541,7 @@
     "effects": [],
     "rarity": "Common",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ffac5e69c-fc96-4311-eeb4-334cb3b6f800%2Fpublic",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fe2456423-cef1-4399-1a07-17aff34bdb00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
       "ticker": "$VIBEMOSTWA"
     }
   },
@@ -445,7 +555,20 @@
     "keywords": [
       "Windfury"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "heal",
+          "selector": {
+            "kind": "heroSelf"
+          },
+          "amount": 8
+        }
+      }
+    ],
     "rarity": "Mythic",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F92f3abd4-f3ba-4191-ca62-3ef4f9c98f00%2Fpublic",
@@ -516,7 +639,7 @@
     "effects": [],
     "rarity": "Rare",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb9f70c04-8c0b-414f-6a42-814657ef2a00%2Fpublic",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F22b73b01-249a-4821-7629-5a138def7a00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
       "ticker": "$VIBEMOSTWA"
     }
   },
@@ -530,7 +653,21 @@
     "keywords": [
       "Taunt"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "buff",
+          "selector": {
+            "kind": "self"
+          },
+          "attack": 2,
+          "health": 2
+        }
+      }
+    ],
     "rarity": "Legendary",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fccd5b0a9-494e-4f37-3c67-0bf22c2f6700%2Fpublic",
@@ -564,7 +701,20 @@
     "keywords": [
       "Taunt"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "dealDamage",
+          "selector": {
+            "kind": "chosen"
+          },
+          "amount": 3
+        }
+      }
+    ],
     "rarity": "Legendary",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fef89fbe3-3b92-48e7-83ed-1c6f0c939d00%2Fpublic",
@@ -581,7 +731,30 @@
     "keywords": [
       "Taunt"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "sequence",
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "selector": {
+                "kind": "chosen"
+              },
+              "amount": 3
+            },
+            {
+              "kind": "draw",
+              "side": "self",
+              "amount": 1
+            }
+          ]
+        }
+      }
+    ],
     "rarity": "Mythic",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F279f5bbe-eba6-420e-11ee-171b96fdf200%2Fpublic",
@@ -615,7 +788,20 @@
     "keywords": [
       "DivineShield"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "dealDamage",
+          "selector": {
+            "kind": "chosen"
+          },
+          "amount": 3
+        }
+      }
+    ],
     "rarity": "Legendary",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F6a90c3a0-3827-4e1d-e812-871f9f6afb00%2Fpublic",
@@ -784,7 +970,7 @@
     "effects": [],
     "rarity": "Common",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc11c7ef2-d2c3-4af6-09d9-3e8093a88200%2Fpublic",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F236f9a13-4a14-46b9-24de-58d3f1ff2e00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
       "ticker": "$VIBEMOSTWA"
     }
   },
@@ -798,7 +984,20 @@
     "keywords": [
       "Windfury"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "dealDamage",
+          "selector": {
+            "kind": "chosen"
+          },
+          "amount": 3
+        }
+      }
+    ],
     "rarity": "Legendary",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F2fd8dc84-ee43-4a98-2f98-0d3560186f00%2Fpublic",
@@ -849,7 +1048,20 @@
     "keywords": [
       "DivineShield"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "heal",
+          "selector": {
+            "kind": "heroSelf"
+          },
+          "amount": 8
+        }
+      }
+    ],
     "rarity": "Mythic",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Faa708ad3-e201-4235-80c8-34d3149ff200%2Fpublic",
@@ -867,7 +1079,7 @@
     "effects": [],
     "rarity": "Common",
     "metadata": {
-      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa7a49109-1d1a-464f-9b72-0bc2e4ce3f00%2Fpublic",
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fe0ae9dbc-f4c4-4cea-c37f-a59499f2df00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
       "ticker": "$VIBEMOSTWA"
     }
   },
@@ -881,7 +1093,20 @@
     "keywords": [
       "Taunt"
     ],
-    "effects": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "dealDamage",
+          "selector": {
+            "kind": "chosen"
+          },
+          "amount": 3
+        }
+      }
+    ],
     "rarity": "Legendary",
     "metadata": {
       "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc151672d-142f-456d-6973-8dd4b0b20e00%2Fpublic",

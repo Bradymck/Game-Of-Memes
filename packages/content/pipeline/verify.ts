@@ -29,7 +29,7 @@ import { fileURLToPath } from "node:url";
 import { COLLECTION_REGISTRY } from "../src/registry/index";
 import { buildContent } from "../src/pipeline/buildContent";
 import { verifyContent } from "../src/pipeline/verifyContent";
-import { verifyRoundTrip } from "../src/pipeline/roundTrip";
+import { verifyRoundTrip, MISS_RATE_CEILINGS } from "../src/pipeline/roundTrip";
 import { KNOWN_ABSENT_TOKEN_SAMPLES } from "../src/pipeline/knownAbsentSamples";
 import { stableStringify } from "../src/pipeline/stableStringify";
 import {
@@ -42,7 +42,7 @@ import {
 } from "../src/pipeline/tokenSample";
 import { ContentManifestSchema, type ContentManifest } from "../src/manifest";
 
-const CONTENT_VERSION = process.env.GOM_CONTENT_VERSION ?? "0.3.0";
+const CONTENT_VERSION = process.env.GOM_CONTENT_VERSION ?? "0.4.0";
 
 function loadRawSnapshots(rawDir: string): Record<string, RawSnapshot> {
   const snapshots: Record<string, RawSnapshot> = {};
@@ -148,10 +148,24 @@ function main(): void {
         rawSnapshots,
         contentVersion: CONTENT_VERSION,
         knownAbsent: KNOWN_ABSENT_TOKEN_SAMPLES,
+        missRateCeilings: MISS_RATE_CEILINGS,
       });
       console.log(
         `round-trip: checked ${roundTrip.checked} real token sample(s) across ${tokenSampleFiles.length} collection(s)`,
       );
+      // Finding #4(d): per-collection coverage, always printed — the
+      // miss-rate ceiling replaced a hand-maintained absent list
+      // specifically so real coverage is visible as a number, not just a
+      // pass/fail gate.
+      for (const stats of roundTrip.perCollection) {
+        console.log(
+          `  ${stats.collectionSlug}: ${stats.resolvedCleanly}/${stats.sampled} resolved` +
+            (stats.knownAbsentCount > 0
+              ? `, ${stats.knownAbsentCount} known-absent`
+              : "") +
+            `, miss rate ${(stats.missRate * 100).toFixed(1)}%`,
+        );
+      }
       if (!roundTrip.ok) {
         ok = false;
         console.error("round-trip issues:");

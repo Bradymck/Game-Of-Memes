@@ -74,9 +74,44 @@ function getQueryParam(
 }
 
 /**
+ * Finding #4(b) (MAJOR, verified live): Cloudflare Images (the CDN behind
+ * every real `imagedelivery.net` URL this package has ever seen) serves
+ * the SAME underlying image at MULTIPLE path variants —
+ * `/<account-hash>/<image-id>/public`, `/<account-hash>/<image-id>/w=609,
+ * h=864,fit=cover`, etc. — and a live wallet's tokenURI `image` does not
+ * reliably carry the SAME variant a design's own catalog `imageUrl` was
+ * recorded with. Verified directly against a live `vibe-most-wanted`
+ * token minted from a real, already-cataloged Common design: the
+ * catalog's own `imageUrl` used the `w=609,h=864,fit=cover` variant,
+ * while a freshly-fetched live token with the IDENTICAL image id used
+ * `/public` — a byte-for-byte join on the full path (this function's
+ * pre-fix behavior) missed a design the join index genuinely already
+ * had, for no reason but a resizing parameter neither side controls
+ * per-request. The image ID is the stable identity; the variant is not.
+ */
+const IMAGE_DELIVERY_HOST = "imagedelivery.net";
+
+/** For an `imagedelivery.net` path only (`/<account-hash>/<image-id>/
+ * <variant>`, verified live to always be exactly 3 non-empty segments),
+ * drops the trailing variant segment, keeping `/<account-hash>/<image-
+ * id>` as the stable identity. Any other shape (a malformed path, an
+ * account/image-id-only URL with no variant at all) is returned
+ * unchanged — this is an additive canonicalization for one specific,
+ * verified vendor pattern, never a generic "drop the last path segment"
+ * rule that could accidentally collapse two DIFFERENT images sharing a
+ * host but not this exact shape. */
+function dropImageDeliveryVariant(host: string, path: string): string {
+  if (host !== IMAGE_DELIVERY_HOST) return path;
+  const segments = path.split("/").filter((s) => s.length > 0);
+  if (segments.length !== 3) return path;
+  return `/${segments[0]}/${segments[1]}`;
+}
+
+/**
  * Unwraps a `url=`-query-param proxy (recursively, in case of nested
- * proxies) and strips any other query string/fragment, keeping only
- * `scheme://host` + path as the stable identity. Never throws — an
+ * proxies), strips any other query string/fragment, and canonicalizes
+ * known CDN variant paths (finding #4(b), above) — keeping only
+ * `scheme://host` + a stable path as the join identity. Never throws — an
  * unparseable string (attacker-controlled tokenURI `image` field) is
  * returned trimmed, unchanged, so a malformed value still gets a
  * consistent (if merely non-matching) canonical form rather than crashing
@@ -90,7 +125,9 @@ export function canonicalizeImageUrl(raw: string): string {
   if (inner && inner.length > 0) {
     return canonicalizeImageUrl(inner);
   }
-  return `${parsed.scheme}://${parsed.host}${parsed.path}`;
+  const host = parsed.host.toLowerCase();
+  const path = dropImageDeliveryVariant(host, parsed.path);
+  return `${parsed.scheme}://${parsed.host}${path}`;
 }
 
 /** The hostname of an already-canonicalized image URL, lowercased, port

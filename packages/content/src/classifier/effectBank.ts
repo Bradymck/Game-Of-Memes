@@ -233,3 +233,80 @@ export function pickGenericEffects(
   }
   return hashPick(`${seed}:effect:v${EFFECT_BANK_VERSION}`, variants);
 }
+
+type CreatureBattlecryRarity = "Legendary" | "Mythic";
+
+/**
+ * Finding #9(b) (MINOR, verified live): a RICH design's effects come only
+ * from (a) `lexicon.ts`'s closed trait-value dictionary and (b) an
+ * OPTIONAL curated `registry/designs` per-design override (`classify.ts`'s
+ * step 7(b)) — 94 of the live catalog's real definitions matched neither
+ * and shipped with a completely blank `effects: []`, including
+ * Legendary/Mythic cards (a top-rarity card with nothing on it at all).
+ * `classify.ts` falls back to THIS bank only for that exact residual gap
+ * (rich, `Creature`, rarity Legendary or Mythic, still empty after
+ * lexicon + override) — never for Common/Rare/Epic, where shipping
+ * vanilla besides the baseline keyword pool is the plan's own reviewed
+ * intent, not a gap to fill. Same hash-picked, versioned,
+ * engine-vocabulary-only posture as `SPELL_BANK`/`ARTIFACT_BANK` above —
+ * `battlecry` (a Creature's own trigger for an on-play effect, same as a
+ * Spell's).
+ */
+const CREATURE_BATTLECRY_BANK: Record<
+  CreatureBattlecryRarity,
+  CardEffectBinding[][]
+> = {
+  Legendary: [
+    [
+      {
+        trigger: { kind: "battlecry" },
+        effect: { kind: "dealDamage", selector: { kind: "chosen" }, amount: 3 },
+      },
+    ],
+    [
+      {
+        trigger: { kind: "battlecry" },
+        effect: {
+          kind: "buff",
+          selector: { kind: "self" },
+          attack: 2,
+          health: 2,
+        },
+      },
+    ],
+  ],
+  Mythic: [
+    [
+      {
+        trigger: { kind: "battlecry" },
+        effect: {
+          kind: "sequence",
+          effects: [
+            { kind: "dealDamage", selector: { kind: "chosen" }, amount: 3 },
+            { kind: "draw", side: "self", amount: 1 },
+          ],
+        },
+      },
+    ],
+    [
+      {
+        trigger: { kind: "battlecry" },
+        effect: { kind: "heal", selector: { kind: "heroSelf" }, amount: 8 },
+      },
+    ],
+  ],
+};
+
+/**
+ * Deterministically picks one variant's effect bindings for a rich
+ * Legendary/Mythic Creature that reached `classify.ts` with no effects at
+ * all — see the bank's own doc comment above for exactly when this
+ * applies (and, just as importantly, when it deliberately doesn't).
+ */
+export function pickCreatureBattlecry(
+  seed: string,
+  rarity: CreatureBattlecryRarity,
+): CardEffectBinding[] {
+  const variants = CREATURE_BATTLECRY_BANK[rarity];
+  return hashPick(`${seed}:creature-effect:v${EFFECT_BANK_VERSION}`, variants);
+}

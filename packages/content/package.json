@@ -9,6 +9,7 @@
     "test": "vitest run --passWithNoTests",
     "content:ingest": "tsx pipeline/ingest.ts",
     "content:sample-tokens": "tsx pipeline/sampleTokens.ts",
+    "content:probe-live": "tsx pipeline/probeLive.ts",
     "content:build": "tsx pipeline/build.ts",
     "content:verify": "tsx pipeline/verify.ts",
     "content:diff": "tsx pipeline/diff.ts",

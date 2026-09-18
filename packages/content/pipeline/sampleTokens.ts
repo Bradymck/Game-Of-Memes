@@ -37,7 +37,18 @@ import {
 
 const METADATA_BASE_URL = "https://build.wield.xyz/vibe/boosterbox/metadata";
 const FETCH_TIMEOUT_MS = 15_000;
-const SAMPLES_PER_COLLECTION = 5;
+/**
+ * Finding #4(c): widened from a flat 5 for every collection. A RICH
+ * collection (many distinct per-design images to individually cover) has
+ * a much larger space of possible join-miss modes than a SPARSE one
+ * (which collapses to one definition per rarity regardless of which
+ * specific raw design a token actually is, so 5 samples already exercise
+ * every rarity most of the time) — 15 gives the round-trip gate's
+ * finding #4(d) per-collection miss-rate ceiling enough real samples to
+ * be a meaningful statistic rather than noise from 1-2 unlucky picks.
+ */
+const SAMPLES_PER_RICH_COLLECTION = 15;
+const SAMPLES_PER_SPARSE_COLLECTION = 5;
 const MAX_UPPER_BOUND = 200_000;
 
 async function fetchTokenMetadata(
@@ -101,9 +112,18 @@ function spreadCandidates(upperBound: number, count: number): number[] {
   return candidates;
 }
 
+/** Finding #4(c): 15 for a rich collection, 5 for a sparse one — see the
+ * constants' own doc comments above. */
+function samplesTargetFor(entry: CollectionRegistryEntry): number {
+  return entry.richTraitKeys.length > 0
+    ? SAMPLES_PER_RICH_COLLECTION
+    : SAMPLES_PER_SPARSE_COLLECTION;
+}
+
 async function collectSamples(
   entry: CollectionRegistryEntry,
 ): Promise<TokenSampleFile> {
+  const target = samplesTargetFor(entry);
   const upperBound = await findApproxUpperBound(entry.collectionSlug);
   console.log(`  ${entry.collectionSlug}: approx upper bound ${upperBound}`);
 
@@ -112,10 +132,16 @@ async function collectSamples(
 
   // Widening spread ladder: a first coarse pass, then finer passes if it
   // didn't turn up enough opened (non-Unopened) tokens.
-  for (const spreadCount of [SAMPLES_PER_COLLECTION, 10, 20, 40, 80]) {
-    if (samples.length >= SAMPLES_PER_COLLECTION) break;
+  for (const spreadCount of [
+    target,
+    target * 2,
+    target * 4,
+    target * 8,
+    target * 16,
+  ]) {
+    if (samples.length >= target) break;
     for (const candidate of spreadCandidates(upperBound, spreadCount)) {
-      if (samples.length >= SAMPLES_PER_COLLECTION) break;
+      if (samples.length >= target) break;
       if (seen.has(candidate)) continue;
       seen.add(candidate);
 
@@ -162,9 +188,10 @@ async function main(): Promise<void> {
     }
     console.log(`${entry.collectionSlug}: sampling live tokens...`);
     const file = await collectSamples(entry);
-    if (file.samples.length < SAMPLES_PER_COLLECTION) {
+    const target = samplesTargetFor(entry);
+    if (file.samples.length < target) {
       console.warn(
-        `  WARNING: only found ${file.samples.length}/${SAMPLES_PER_COLLECTION} opened samples for ${entry.collectionSlug}`,
+        `  WARNING: only found ${file.samples.length}/${target} opened samples for ${entry.collectionSlug}`,
       );
     }
     const validated = TokenSampleFileSchema.parse(file);

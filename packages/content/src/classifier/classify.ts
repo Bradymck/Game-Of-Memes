@@ -12,7 +12,7 @@ import type { NormalizedAttributes } from "./normalize";
 import { designKey, editionDisplayName, isRichDesign } from "./designKey";
 import { fnv1a32 } from "./hash";
 import { pickBaselineKeyword } from "./keywordPool";
-import { pickGenericEffects } from "./effectBank";
+import { pickGenericEffects, pickCreatureBattlecry } from "./effectBank";
 import { applyLexicon } from "./lexicon";
 import { baseStatsForRarity } from "../baseStats";
 
@@ -248,6 +248,21 @@ export function classify(
       for (const keyword of override.keywords ?? [])
         pushUniqueKeyword(keywords, keyword);
       effects.push(...(override.effects ?? []));
+    }
+
+    // Finding #9(b): a Legendary/Mythic rich Creature that matched
+    // neither the lexicon (a) nor a curated per-design override (b) would
+    // otherwise ship completely blank — see `effectBank.ts`'s
+    // `CREATURE_BATTLECRY_BANK` doc comment for exactly why this is
+    // scoped to Legendary/Mythic only (Common/Rare/Epic staying vanilla
+    // besides the baseline keyword is the plan's own intended behavior,
+    // not a gap).
+    if (
+      type === "Creature" &&
+      effects.length === 0 &&
+      (rarity === "Legendary" || rarity === "Mythic")
+    ) {
+      effects.push(...pickCreatureBattlecry(id, rarity));
     }
   }
 

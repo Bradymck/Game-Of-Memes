@@ -17,7 +17,7 @@ import {
   TokenSampleFileSchema,
   type TokenSampleFile,
 } from "../src/pipeline/tokenSample";
-import { verifyRoundTrip } from "../src/pipeline/roundTrip";
+import { verifyRoundTrip, MISS_RATE_CEILINGS } from "../src/pipeline/roundTrip";
 import { KNOWN_ABSENT_TOKEN_SAMPLES } from "../src/pipeline/knownAbsentSamples";
 
 /**
@@ -37,7 +37,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const RAW_DIR = join(__dirname, "..", "raw");
 const TOKENS_DIR = join(RAW_DIR, "tokens");
 const GENERATED_DIR = join(__dirname, "..", "generated");
-const CONTENT_VERSION = "0.3.0";
+const CONTENT_VERSION = "0.4.0";
 
 function loadRawSnapshots(): Record<string, RawSnapshot> {
   const snapshots: Record<string, RawSnapshot> = {};
@@ -91,7 +91,7 @@ describe("round-trip gate — resolveInstance against real committed live token 
     }
   });
 
-  it("every committed real token sample resolves to a definitionId that exists in generated content and is not pending, except the explicitly-documented KNOWN_ABSENT entries", () => {
+  it("every committed real token sample stays within its collection's miss-rate ceiling (finding #4(d))", () => {
     const result = verifyRoundTrip({
       tokenSampleFiles,
       registry: COLLECTION_REGISTRY,
@@ -100,15 +100,25 @@ describe("round-trip gate — resolveInstance against real committed live token 
       rawSnapshots,
       contentVersion: CONTENT_VERSION,
       knownAbsent: KNOWN_ABSENT_TOKEN_SAMPLES,
+      missRateCeilings: MISS_RATE_CEILINGS,
     });
     if (!result.ok) {
       console.error(JSON.stringify(result.issues, null, 2));
     }
-    // 35 real samples, minus the 2 documented absences = 33 that must
-    // resolve cleanly.
-    expect(result.checked).toBe(35);
+    // 5 sparse collections x 5 samples + 2 rich collections x 15 samples
+    // (finding #4(c)'s widened sample counts).
+    expect(result.checked).toBe(55);
     expect(result.issues).toEqual([]);
     expect(result.ok).toBe(true);
+    // Every SPARSE collection (a deterministic generic id needs no join
+    // at all) resolves with zero misses — the ceiling override exists
+    // ONLY for the two rich collections with a documented, measured
+    // vendor-catalog lag (see `MISS_RATE_CEILINGS`'s own doc comment).
+    for (const stats of result.perCollection) {
+      if (MISS_RATE_CEILINGS[stats.collectionSlug] === undefined) {
+        expect(stats.missRate).toBe(0);
+      }
+    }
   });
 
   it("BLOCKER regression (finding NEW-1): rich-collection samples (mythic-y2kgames, vibe-most-wanted) resolve to a real per-design id, never a generic fallback", () => {
@@ -130,6 +140,7 @@ describe("round-trip gate — resolveInstance against real committed live token 
       rawSnapshots,
       contentVersion: CONTENT_VERSION,
       knownAbsent: KNOWN_ABSENT_TOKEN_SAMPLES,
+      missRateCeilings: MISS_RATE_CEILINGS,
     });
     expect(result.issues).toEqual([]);
 
@@ -137,6 +148,7 @@ describe("round-trip gate — resolveInstance against real committed live token 
     const registryBySlug = new Map(
       COLLECTION_REGISTRY.map((e) => [e.collectionSlug, e]),
     );
+    let sawACleanResolution = false;
     for (const file of richSamples) {
       const registryEntry = registryBySlug.get(file.collectionSlug)!;
       for (const sample of file.samples) {
@@ -152,9 +164,18 @@ describe("round-trip gate — resolveInstance against real committed live token 
         expect(resolved.ok).toBe(true);
         if (!resolved.ok) continue;
         // Pre-NEW-1-fix, EVERY one of these would have been
-        // "<slug>/<rarity>-generic" — a nonexistent definition.
+        // "<slug>/<rarity>-generic" — a nonexistent definition. Still
+        // true today for EVERY outcome, including a pending sentinel
+        // (`"<slug>/pending-no-design-match"`, never `-generic`) — a
+        // rich collection never has a deterministic generic id to fall
+        // back on, cleanly resolved or not (finding #4(b)).
         expect(resolved.definitionId).not.toMatch(/-generic$/);
+        if (!resolved.pendingReason) sawACleanResolution = true;
       }
     }
+    // Sanity: this test isn't vacuously true because every rich sample
+    // ended up pending — at least some must have actually resolved via a
+    // real image match.
+    expect(sawACleanResolution).toBe(true);
   });
 });

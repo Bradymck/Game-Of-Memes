@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { RaritySchema } from "./schema";
+import type { Rarity } from "@gom/engine";
 
 /**
  * The published content snapshot's manifest shape (`generated/manifest.json`,
@@ -43,6 +45,13 @@ export const ManifestDesignEntrySchema = z.object({
    */
   sourceImageUrl: z.string().min(1),
   pinned: z.boolean(),
+  /** Finding #4(b): this design's own classified rarity, recorded so
+   * `resolveInstance`'s guarded Randomness-in-tokenRange fallback can
+   * check "does the range-selected design's rarity agree with the live
+   * token's own on-chain Rarity" WITHOUT needing the full `CardDefinition`
+   * object (`PublishedDesignLookup` is deliberately narrower than that —
+   * see its own doc comment) — just this one field. */
+  rarity: RaritySchema,
 });
 
 export const CollectionManifestEntrySchema = z.object({
@@ -192,6 +201,10 @@ export interface PublishedDesignLookup {
    * this to a client must go through a same-origin proxy restricted to
    * exactly the URLs this lookup returns, never embed it directly. */
   getSourceImageUrl(definitionId: string): string | undefined;
+  /** Finding #4(b): this design's own classified rarity — see
+   * `ManifestDesignEntrySchema`'s `rarity` field doc comment.
+   * `undefined` for an id absent from the manifest. */
+  getRarity(definitionId: string): Rarity | undefined;
   /**
    * Finding NEW-1: `resolveInstance`'s PRIMARY way to map a live token to
    * its design — `canonicalImageUrl` must already be canonicalized
@@ -242,6 +255,7 @@ export function manifestToPublishedDesignLookup(
     has: (definitionId) => definitionId in manifest.designs,
     getSourceImageUrl: (definitionId) =>
       manifest.designs[definitionId]?.sourceImageUrl,
+    getRarity: (definitionId) => manifest.designs[definitionId]?.rarity,
     matchByImage: (collectionSlug, canonicalImageUrl) =>
       joinIndex[collectionSlug]?.imageIndex[canonicalImageUrl],
     matchByRandomness: (collectionSlug, randomness) => {
@@ -270,6 +284,7 @@ export function manifestToPublishedDesignLookup(
 export const EMPTY_PUBLISHED_DESIGN_LOOKUP: PublishedDesignLookup = {
   has: () => false,
   getSourceImageUrl: () => undefined,
+  getRarity: () => undefined,
   matchByImage: () => undefined,
   matchByRandomness: () => undefined,
   isRangeIndexTrusted: () => false,

@@ -4,22 +4,22 @@
   "chainId": 8453,
   "samples": [
     {
-      "tokenId": "372",
+      "tokenId": "256",
       "metadata": {
-        "name": "Mythic y2kGames #372",
+        "name": "Mythic y2kGames #256",
         "description": "Buy Mythic y2kGames Booster Packs on vibe.market",
-        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0c4e56c8-a567-44ea-82f3-0d44ba287a00%2Fpublic",
-        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0c4e56c8-a567-44ea-82f3-0d44ba287a00%2Fpublic",
+        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F3f9623f5-bb78-420e-c35f-a6a42c1fcf00%2Fpublic",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F3f9623f5-bb78-420e-c35f-a6a42c1fcf00%2Fpublic",
         "external_url": "https://vibechain.com/market/0x3ea4861190176bcb192764b1496ebeb7e38bc366",
         "attributes": [
           {
             "trait_type": "Rarity",
-            "value": "Rare",
+            "value": "Common",
             "display_type": "string"
           },
           {
             "trait_type": "Randomness",
-            "value": 122850,
+            "value": 429454,
             "display_type": "number"
           },
           {
@@ -32,25 +32,29 @@
           },
           {
             "trait_type": "Wear Value",
-            "value": 0.4870821236,
+            "value": 0.7326963536,
             "display_type": "number",
             "max_value": 1
           },
           {
             "trait_type": "Foil",
             "value": "None"
+          },
+          {
+            "trait_type": "Game",
+            "value": "Tekken"
           }
         ],
-        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0c4e56c8-a567-44ea-82f3-0d44ba287a00%2Fpublic&wear=0.4870821236&foil=Normal"
+        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F3f9623f5-bb78-420e-c35f-a6a42c1fcf00%2Fpublic&wear=0.7326963536&foil=Normal"
       }
     },
     {
-      "tokenId": "1117",
+      "tokenId": "264",
       "metadata": {
-        "name": "Mythic y2kGames #1117",
+        "name": "Mythic y2kGames #264",
         "description": "Buy Mythic y2kGames Booster Packs on vibe.market",
-        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F31de3d23-b160-4b76-b05e-a3e60c1f8700%2Fpublic",
-        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F31de3d23-b160-4b76-b05e-a3e60c1f8700%2Fpublic",
+        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb8ac00e0-6656-4889-0580-7b82ab674f00%2Fpublic",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb8ac00e0-6656-4889-0580-7b82ab674f00%2Fpublic",
         "external_url": "https://vibechain.com/market/0x3ea4861190176bcb192764b1496ebeb7e38bc366",
         "attributes": [
           {
@@ -60,7 +64,7 @@
           },
           {
             "trait_type": "Randomness",
-            "value": 144689,
+            "value": 286671,
             "display_type": "number"
           },
           {
@@ -69,11 +73,56 @@
           },
           {
             "trait_type": "Wear",
-            "value": "Heavily Played"
+            "value": "Mint"
           },
           {
             "trait_type": "Wear Value",
-            "value": 0.9942278537,
+            "value": 0.1777120725,
+            "display_type": "number",
+            "max_value": 1
+          },
+          {
+            "trait_type": "Foil",
+            "value": "None"
+          },
+          {
+            "trait_type": "Game",
+            "value": "Street Fighter"
+          }
+        ],
+        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb8ac00e0-6656-4889-0580-7b82ab674f00%2Fpublic&wear=0.1777120725&foil=Normal"
+      }
+    },
+    {
+      "tokenId": "396",
+      "metadata": {
+        "name": "Mythic y2kGames #396",
+        "description": "Buy Mythic y2kGames Booster Packs on vibe.market",
+        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F887f532a-20d8-46bf-1121-8b992567a300%2Fpublic",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F887f532a-20d8-46bf-1121-8b992567a300%2Fpublic",
+        "external_url": "https://vibechain.com/market/0x3ea4861190176bcb192764b1496ebeb7e38bc366",
+        "attributes": [
+          {
+            "trait_type": "Rarity",
+            "value": "Common",
+            "display_type": "string"
+          },
+          {
+            "trait_type": "Randomness",
+            "value": 910099,
+            "display_type": "number"
+          },
+          {
+            "trait_type": "Status",
+            "value": "Burned"
+          },
+          {
+            "trait_type": "Wear",
+            "value": "Lightly Played"
+          },
+          {
+            "trait_type": "Wear Value",
+            "value": 0.2444970567,
             "display_type": "number",
             "max_value": 1
           },
@@ -82,7 +131,212 @@
             "value": "None"
           }
         ],
-        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F31de3d23-b160-4b76-b05e-a3e60c1f8700%2Fpublic&wear=0.9942278537&foil=Normal"
+        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F887f532a-20d8-46bf-1121-8b992567a300%2Fpublic&wear=0.2444970567&foil=Normal"
+      }
+    },
+    {
+      "tokenId": "925",
+      "metadata": {
+        "name": "Mythic y2kGames #925",
+        "description": "Buy Mythic y2kGames Booster Packs on vibe.market",
+        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fdb381ab3-86e8-4e5f-51ba-810078e74200%2Fpublic",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fdb381ab3-86e8-4e5f-51ba-810078e74200%2Fpublic",
+        "external_url": "https://vibechain.com/market/0x3ea4861190176bcb192764b1496ebeb7e38bc366",
+        "attributes": [
+          {
+            "trait_type": "Rarity",
+            "value": "Common",
+            "display_type": "string"
+          },
+          {
+            "trait_type": "Randomness",
+            "value": 652031,
+            "display_type": "number"
+          },
+          {
+            "trait_type": "Status",
+            "value": "Burned"
+          },
+          {
+            "trait_type": "Wear",
+            "value": "Mint"
+          },
+          {
+            "trait_type": "Wear Value",
+            "value": 0.1160721183,
+            "display_type": "number",
+            "max_value": 1
+          },
+          {
+            "trait_type": "Foil",
+            "value": "None"
+          }
+        ],
+        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fdb381ab3-86e8-4e5f-51ba-810078e74200%2Fpublic&wear=0.1160721183&foil=Normal"
+      }
+    },
+    {
+      "tokenId": "1057",
+      "metadata": {
+        "name": "Mythic y2kGames #1057",
+        "description": "Buy Mythic y2kGames Booster Packs on vibe.market",
+        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0c4e56c8-a567-44ea-82f3-0d44ba287a00%2Fpublic",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0c4e56c8-a567-44ea-82f3-0d44ba287a00%2Fpublic",
+        "external_url": "https://vibechain.com/market/0x3ea4861190176bcb192764b1496ebeb7e38bc366",
+        "attributes": [
+          {
+            "trait_type": "Rarity",
+            "value": "Rare",
+            "display_type": "string"
+          },
+          {
+            "trait_type": "Randomness",
+            "value": 97200,
+            "display_type": "number"
+          },
+          {
+            "trait_type": "Status",
+            "value": "Burned"
+          },
+          {
+            "trait_type": "Wear",
+            "value": "Moderately Played"
+          },
+          {
+            "trait_type": "Wear Value",
+            "value": 0.4954843128,
+            "display_type": "number",
+            "max_value": 1
+          },
+          {
+            "trait_type": "Foil",
+            "value": "None"
+          }
+        ],
+        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0c4e56c8-a567-44ea-82f3-0d44ba287a00%2Fpublic&wear=0.4954843128&foil=Normal"
+      }
+    },
+    {
+      "tokenId": "1536",
+      "metadata": {
+        "name": "Mythic y2kGames #1536",
+        "description": "Buy Mythic y2kGames Booster Packs on vibe.market",
+        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fbbde1fc4-41af-48ca-d3a3-1575edce6100%2Fpublic",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fbbde1fc4-41af-48ca-d3a3-1575edce6100%2Fpublic",
+        "external_url": "https://vibechain.com/market/0x3ea4861190176bcb192764b1496ebeb7e38bc366",
+        "attributes": [
+          {
+            "trait_type": "Rarity",
+            "value": "Rare",
+            "display_type": "string"
+          },
+          {
+            "trait_type": "Randomness",
+            "value": 316469,
+            "display_type": "number"
+          },
+          {
+            "trait_type": "Status",
+            "value": "Rarity Assigned"
+          },
+          {
+            "trait_type": "Wear",
+            "value": "Lightly Played"
+          },
+          {
+            "trait_type": "Wear Value",
+            "value": 0.2330912686,
+            "display_type": "number",
+            "max_value": 1
+          },
+          {
+            "trait_type": "Foil",
+            "value": "None"
+          }
+        ],
+        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fbbde1fc4-41af-48ca-d3a3-1575edce6100%2Fpublic&wear=0.2330912686&foil=Normal"
+      }
+    },
+    {
+      "tokenId": "1586",
+      "metadata": {
+        "name": "Mythic y2kGames #1586",
+        "description": "Buy Mythic y2kGames Booster Packs on vibe.market",
+        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa51cfb14-b7d4-4e84-5178-976350b9be00%2Fpublic",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa51cfb14-b7d4-4e84-5178-976350b9be00%2Fpublic",
+        "external_url": "https://vibechain.com/market/0x3ea4861190176bcb192764b1496ebeb7e38bc366",
+        "attributes": [
+          {
+            "trait_type": "Rarity",
+            "value": "Common",
+            "display_type": "string"
+          },
+          {
+            "trait_type": "Randomness",
+            "value": 981896,
+            "display_type": "number"
+          },
+          {
+            "trait_type": "Status",
+            "value": "Burned"
+          },
+          {
+            "trait_type": "Wear",
+            "value": "Mint"
+          },
+          {
+            "trait_type": "Wear Value",
+            "value": 0.1588518796,
+            "display_type": "number",
+            "max_value": 1
+          },
+          {
+            "trait_type": "Foil",
+            "value": "None"
+          }
+        ],
+        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa51cfb14-b7d4-4e84-5178-976350b9be00%2Fpublic&wear=0.1588518796&foil=Normal"
+      }
+    },
+    {
+      "tokenId": "1792",
+      "metadata": {
+        "name": "Mythic y2kGames #1792",
+        "description": "Buy Mythic y2kGames Booster Packs on vibe.market",
+        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F9d8b08fa-f236-439c-84f9-d753c9aed700%2Fpublic",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F9d8b08fa-f236-439c-84f9-d753c9aed700%2Fpublic",
+        "external_url": "https://vibechain.com/market/0x3ea4861190176bcb192764b1496ebeb7e38bc366",
+        "attributes": [
+          {
+            "trait_type": "Rarity",
+            "value": "Common",
+            "display_type": "string"
+          },
+          {
+            "trait_type": "Randomness",
+            "value": 732328,
+            "display_type": "number"
+          },
+          {
+            "trait_type": "Status",
+            "value": "Burned"
+          },
+          {
+            "trait_type": "Wear",
+            "value": "Lightly Played"
+          },
+          {
+            "trait_type": "Wear Value",
+            "value": 0.3204995901,
+            "display_type": "number",
+            "max_value": 1
+          },
+          {
+            "trait_type": "Foil",
+            "value": "None"
+          }
+        ],
+        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F9d8b08fa-f236-439c-84f9-d753c9aed700%2Fpublic&wear=0.3204995901&foil=Normal"
       }
     },
     {
@@ -127,12 +381,12 @@
       }
     },
     {
-      "tokenId": "2731",
+      "tokenId": "2304",
       "metadata": {
-        "name": "Mythic y2kGames #2731",
+        "name": "Mythic y2kGames #2304",
         "description": "Buy Mythic y2kGames Booster Packs on vibe.market",
-        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5f3efe9c-eb24-4370-910e-64b5a9754500%2Fpublic",
-        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5f3efe9c-eb24-4370-910e-64b5a9754500%2Fpublic",
+        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F3beb151e-604f-450a-578f-c037a0020100%2Fpublic",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F3beb151e-604f-450a-578f-c037a0020100%2Fpublic",
         "external_url": "https://vibechain.com/market/0x3ea4861190176bcb192764b1496ebeb7e38bc366",
         "attributes": [
           {
@@ -142,48 +396,7 @@
           },
           {
             "trait_type": "Randomness",
-            "value": 527693,
-            "display_type": "number"
-          },
-          {
-            "trait_type": "Status",
-            "value": "Burned"
-          },
-          {
-            "trait_type": "Wear",
-            "value": "Moderately Played"
-          },
-          {
-            "trait_type": "Wear Value",
-            "value": 0.4870061488,
-            "display_type": "number",
-            "max_value": 1
-          },
-          {
-            "trait_type": "Foil",
-            "value": "None"
-          }
-        ],
-        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5f3efe9c-eb24-4370-910e-64b5a9754500%2Fpublic&wear=0.4870061488&foil=Normal"
-      }
-    },
-    {
-      "tokenId": "3413",
-      "metadata": {
-        "name": "Mythic y2kGames #3413",
-        "description": "Buy Mythic y2kGames Booster Packs on vibe.market",
-        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fea94e7c8-7a55-4265-84a0-55c3ad788600%2Fpublic",
-        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fea94e7c8-7a55-4265-84a0-55c3ad788600%2Fpublic",
-        "external_url": "https://vibechain.com/market/0x3ea4861190176bcb192764b1496ebeb7e38bc366",
-        "attributes": [
-          {
-            "trait_type": "Rarity",
-            "value": "Common",
-            "display_type": "string"
-          },
-          {
-            "trait_type": "Randomness",
-            "value": 671491,
+            "value": 378077,
             "display_type": "number"
           },
           {
@@ -196,7 +409,7 @@
           },
           {
             "trait_type": "Wear Value",
-            "value": 0.7853366894,
+            "value": 0.9709600762,
             "display_type": "number",
             "max_value": 1
           },
@@ -205,7 +418,212 @@
             "value": "None"
           }
         ],
-        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fea94e7c8-7a55-4265-84a0-55c3ad788600%2Fpublic&wear=0.7853366894&foil=Normal"
+        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F3beb151e-604f-450a-578f-c037a0020100%2Fpublic&wear=0.9709600762&foil=Normal"
+      }
+    },
+    {
+      "tokenId": "2816",
+      "metadata": {
+        "name": "Mythic y2kGames #2816",
+        "description": "Buy Mythic y2kGames Booster Packs on vibe.market",
+        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa51cfb14-b7d4-4e84-5178-976350b9be00%2Fpublic",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa51cfb14-b7d4-4e84-5178-976350b9be00%2Fpublic",
+        "external_url": "https://vibechain.com/market/0x3ea4861190176bcb192764b1496ebeb7e38bc366",
+        "attributes": [
+          {
+            "trait_type": "Rarity",
+            "value": "Common",
+            "display_type": "string"
+          },
+          {
+            "trait_type": "Randomness",
+            "value": 982712,
+            "display_type": "number"
+          },
+          {
+            "trait_type": "Status",
+            "value": "Burned"
+          },
+          {
+            "trait_type": "Wear",
+            "value": "Mint"
+          },
+          {
+            "trait_type": "Wear Value",
+            "value": 0.161137437,
+            "display_type": "number",
+            "max_value": 1
+          },
+          {
+            "trait_type": "Foil",
+            "value": "None"
+          }
+        ],
+        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa51cfb14-b7d4-4e84-5178-976350b9be00%2Fpublic&wear=0.1611374370&foil=Normal"
+      }
+    },
+    {
+      "tokenId": "3072",
+      "metadata": {
+        "name": "Mythic y2kGames #3072",
+        "description": "Buy Mythic y2kGames Booster Packs on vibe.market",
+        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5f3efe9c-eb24-4370-910e-64b5a9754500%2Fpublic",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5f3efe9c-eb24-4370-910e-64b5a9754500%2Fpublic",
+        "external_url": "https://vibechain.com/market/0x3ea4861190176bcb192764b1496ebeb7e38bc366",
+        "attributes": [
+          {
+            "trait_type": "Rarity",
+            "value": "Common",
+            "display_type": "string"
+          },
+          {
+            "trait_type": "Randomness",
+            "value": 540591,
+            "display_type": "number"
+          },
+          {
+            "trait_type": "Status",
+            "value": "Burned"
+          },
+          {
+            "trait_type": "Wear",
+            "value": "Moderately Played"
+          },
+          {
+            "trait_type": "Wear Value",
+            "value": 0.7155303505,
+            "display_type": "number",
+            "max_value": 1
+          },
+          {
+            "trait_type": "Foil",
+            "value": "None"
+          }
+        ],
+        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5f3efe9c-eb24-4370-910e-64b5a9754500%2Fpublic&wear=0.7155303505&foil=Normal"
+      }
+    },
+    {
+      "tokenId": "3328",
+      "metadata": {
+        "name": "Mythic y2kGames #3328",
+        "description": "Buy Mythic y2kGames Booster Packs on vibe.market",
+        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa51cfb14-b7d4-4e84-5178-976350b9be00%2Fpublic",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa51cfb14-b7d4-4e84-5178-976350b9be00%2Fpublic",
+        "external_url": "https://vibechain.com/market/0x3ea4861190176bcb192764b1496ebeb7e38bc366",
+        "attributes": [
+          {
+            "trait_type": "Rarity",
+            "value": "Common",
+            "display_type": "string"
+          },
+          {
+            "trait_type": "Randomness",
+            "value": 993033,
+            "display_type": "number"
+          },
+          {
+            "trait_type": "Status",
+            "value": "Burned"
+          },
+          {
+            "trait_type": "Wear",
+            "value": "Heavily Played"
+          },
+          {
+            "trait_type": "Wear Value",
+            "value": 0.9353949427,
+            "display_type": "number",
+            "max_value": 1
+          },
+          {
+            "trait_type": "Foil",
+            "value": "None"
+          }
+        ],
+        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa51cfb14-b7d4-4e84-5178-976350b9be00%2Fpublic&wear=0.9353949427&foil=Normal"
+      }
+    },
+    {
+      "tokenId": "3584",
+      "metadata": {
+        "name": "Mythic y2kGames #3584",
+        "description": "Buy Mythic y2kGames Booster Packs on vibe.market",
+        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F35b64240-b447-434d-9b8a-04cc0dda0700%2Fpublic",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F35b64240-b447-434d-9b8a-04cc0dda0700%2Fpublic",
+        "external_url": "https://vibechain.com/market/0x3ea4861190176bcb192764b1496ebeb7e38bc366",
+        "attributes": [
+          {
+            "trait_type": "Rarity",
+            "value": "Common",
+            "display_type": "string"
+          },
+          {
+            "trait_type": "Randomness",
+            "value": 822628,
+            "display_type": "number"
+          },
+          {
+            "trait_type": "Status",
+            "value": "Burned"
+          },
+          {
+            "trait_type": "Wear",
+            "value": "Heavily Played"
+          },
+          {
+            "trait_type": "Wear Value",
+            "value": 0.8976662851,
+            "display_type": "number",
+            "max_value": 1
+          },
+          {
+            "trait_type": "Foil",
+            "value": "None"
+          }
+        ],
+        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F35b64240-b447-434d-9b8a-04cc0dda0700%2Fpublic&wear=0.8976662851&foil=Normal"
+      }
+    },
+    {
+      "tokenId": "3840",
+      "metadata": {
+        "name": "Mythic y2kGames #3840",
+        "description": "Buy Mythic y2kGames Booster Packs on vibe.market",
+        "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5f3efe9c-eb24-4370-910e-64b5a9754500%2Fpublic",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5f3efe9c-eb24-4370-910e-64b5a9754500%2Fpublic",
+        "external_url": "https://vibechain.com/market/0x3ea4861190176bcb192764b1496ebeb7e38bc366",
+        "attributes": [
+          {
+            "trait_type": "Rarity",
+            "value": "Common",
+            "display_type": "string"
+          },
+          {
+            "trait_type": "Randomness",
+            "value": 543468,
+            "display_type": "number"
+          },
+          {
+            "trait_type": "Status",
+            "value": "Burned"
+          },
+          {
+            "trait_type": "Wear",
+            "value": "Heavily Played"
+          },
+          {
+            "trait_type": "Wear Value",
+            "value": 0.8740873428,
+            "display_type": "number",
+            "max_value": 1
+          },
+          {
+            "trait_type": "Foil",
+            "value": "None"
+          }
+        ],
+        "animation_url": "https://vibechain.com/preview/market?cardimage=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5f3efe9c-eb24-4370-910e-64b5a9754500%2Fpublic&wear=0.8740873428&foil=Normal"
       }
     }
   ]
