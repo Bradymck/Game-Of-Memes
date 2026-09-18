@@ -5,6 +5,6 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   return handleCardImageRequest(request, {
-    imageFetch: (url) => fetch(url, { cache: "no-store" }),
+    imageFetch: (url, signal) => fetch(url, { cache: "no-store", signal }),
   });
 }

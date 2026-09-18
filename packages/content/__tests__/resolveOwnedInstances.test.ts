@@ -293,6 +293,55 @@ describe("resolveOwnedInstances", () => {
 
     expect(result.instances).toEqual([]);
     expect(result.dropped[0]!.reason).toContain("metadata fetch failed");
+    expect(result.dropped[0]!.code).toBe("METADATA_FETCH_FAILED");
+  });
+
+  it("MINOR regression (finding #6): a metadataFetch rejection's own raw error message never reaches the returned dropped[] reason", async () => {
+    const wieldFetch: WieldOwnerFetch = vi.fn().mockResolvedValue({
+      items: [{ contractAddress: BASED_KIDS.contractAddress, tokenId: "1" }],
+    });
+    const chain: ChainReader = {
+      getOwners: vi.fn().mockResolvedValue([OWNER]),
+      getRarities: vi.fn().mockResolvedValue([1]),
+      getTokenURIs: vi.fn().mockResolvedValue(["ipfs://x/1"]),
+    };
+    // A realistic failure mode: a misconfigured deployment's rejected
+    // fetch embeds the (secret) API key it sent in its own error message.
+    const metadataFetch: MetadataFetch = vi
+      .fn()
+      .mockRejectedValue(
+        new Error(
+          "fetch failed: 401 unauthorized (API-KEY=super-secret-value)",
+        ),
+      );
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+
+    try {
+      const result = await resolveOwnedInstances({
+        owner: OWNER,
+        wieldFetch,
+        chain,
+        metadataFetch,
+        registry: COLLECTION_REGISTRY,
+        contentVersion: "0.1.0",
+      });
+
+      expect(JSON.stringify(result.dropped)).not.toContain(
+        "super-secret-value",
+      );
+      expect(result.dropped[0]).toEqual({
+        contractAddress: BASED_KIDS.contractAddress,
+        tokenId: "1",
+        reason: "tokenURI metadata fetch failed",
+        code: "METADATA_FETCH_FAILED",
+      });
+      // The real detail is still logged server-side, just never returned.
+      expect(consoleError).toHaveBeenCalled();
+    } finally {
+      consoleError.mockRestore();
+    }
   });
 
   it("also returns one classified definition per unique design encountered", async () => {
@@ -366,9 +415,6 @@ describe("resolveOwnedInstances — finding #1 (BLOCKER): every returned definit
    * network) but exercising every real line of production code from
    * pagination through `classify()`/registry lookup. */
   async function resolveSampleFile(file: TokenSampleFile) {
-    const registryEntry = COLLECTION_REGISTRY.find(
-      (e) => e.collectionSlug === file.collectionSlug,
-    )!;
     const owner = "0xSampleOwner000000000000000000000000000";
     const metadataByTokenId = new Map(
       file.samples.map((s) => [s.tokenId, s.metadata]),
@@ -469,5 +515,174 @@ describe("resolveOwnedInstances — finding #1 (BLOCKER): every returned definit
         expect(clientRegistry.get(id)).toEqual(serverRegistry.get(id));
       }
     }
+  });
+});
+
+/**
+ * MAJOR regression (finding #5): `/api/collection` used to resolve every
+ * owned token's tokenURI SEQUENTIALLY (one `await` per token, up to 15s
+ * each) with no cap on how many tokens a single request would attempt —
+ * a large real wallet could make one request run for minutes with no
+ * graceful failure mode. These tests cover the three independent bounds
+ * added: a hard token cap (surfaced as `TOKEN_CAP`), bounded concurrency
+ * for the metadata-fetch phase, and an overall per-request deadline
+ * (surfaced as `DEADLINE_EXCEEDED`).
+ */
+describe("resolveOwnedInstances — finding #5: token cap, bounded concurrency, request deadline", () => {
+  function fiveItemFixture() {
+    const items = ["1", "2", "3", "4", "5"].map((tokenId) => ({
+      contractAddress: BASED_KIDS.contractAddress,
+      tokenId,
+    }));
+    const wieldFetch: WieldOwnerFetch = vi.fn().mockResolvedValue({ items });
+    const chain: ChainReader = {
+      getOwners: vi
+        .fn()
+        .mockImplementation(async (_addr, ids: string[]) =>
+          ids.map(() => OWNER),
+        ),
+      getRarities: vi
+        .fn()
+        .mockImplementation(async (_addr, ids: string[]) => ids.map(() => 1)),
+      getTokenURIs: vi
+        .fn()
+        .mockImplementation(async (_addr, ids: string[]) =>
+          ids.map((id) => `sample://${id}`),
+        ),
+    };
+    return { wieldFetch, chain };
+  }
+
+  it("caps resolution at maxTokens and drops every excess item with code TOKEN_CAP, never calling chain/metadata for it", async () => {
+    const { wieldFetch, chain } = fiveItemFixture();
+    const metadataFetch: MetadataFetch = vi
+      .fn()
+      .mockImplementation(async (uri: string) =>
+        tokenMeta("Common", uri.replace("sample://", "")),
+      );
+
+    const result = await resolveOwnedInstances({
+      owner: OWNER,
+      wieldFetch,
+      chain,
+      metadataFetch,
+      registry: COLLECTION_REGISTRY,
+      contentVersion: "0.1.0",
+      maxTokens: 3,
+    });
+
+    expect(result.instances).toHaveLength(3);
+    expect(result.instances.map((i) => i.tokenId)).toEqual(["1", "2", "3"]);
+    const capDrops = result.dropped.filter((d) => d.code === "TOKEN_CAP");
+    expect(capDrops.map((d) => d.tokenId).sort()).toEqual(["4", "5"]);
+    expect(capDrops.every((d) => /cap=3/.test(d.reason))).toBe(true);
+    // The chain/metadata layer is never even asked about the capped-out
+    // items — the cap is enforced before any per-token call.
+    expect(chain.getOwners).toHaveBeenCalledWith(BASED_KIDS.contractAddress, [
+      "1",
+      "2",
+      "3",
+    ]);
+    expect(metadataFetch).toHaveBeenCalledTimes(3);
+  });
+
+  it("fetches tokenURI metadata with bounded concurrency, not one at a time", async () => {
+    const { wieldFetch, chain } = fiveItemFixture();
+    let inFlight = 0;
+    let maxObservedInFlight = 0;
+    const metadataFetch: MetadataFetch = vi
+      .fn()
+      .mockImplementation(async (uri: string) => {
+        inFlight++;
+        maxObservedInFlight = Math.max(maxObservedInFlight, inFlight);
+        // Yield the microtask/macrotask queue so other concurrently-
+        // dispatched fetches actually get a chance to start before this
+        // one resolves — a purely synchronous mock would never reveal a
+        // sequential-vs-concurrent difference.
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        inFlight--;
+        return tokenMeta("Common", uri.replace("sample://", ""));
+      });
+
+    const result = await resolveOwnedInstances({
+      owner: OWNER,
+      wieldFetch,
+      chain,
+      metadataFetch,
+      registry: COLLECTION_REGISTRY,
+      contentVersion: "0.1.0",
+      metadataConcurrency: 3,
+    });
+
+    expect(result.instances).toHaveLength(5);
+    // With concurrency 3 and 5 tokens, at least a batch of 3 must overlap
+    // — strictly greater than the old sequential behavior's max of 1, and
+    // never more than the configured limit.
+    expect(maxObservedInFlight).toBeGreaterThan(1);
+    expect(maxObservedInFlight).toBeLessThanOrEqual(3);
+  });
+
+  it("stops starting new work once the deadline has passed, dropping the rest with code DEADLINE_EXCEEDED — across contract groups too", async () => {
+    const basedKidsItems = ["1", "2"].map((tokenId) => ({
+      contractAddress: BASED_KIDS.contractAddress,
+      tokenId,
+    }));
+    const CARTEL = COLLECTION_REGISTRY.find(
+      (e) => e.collectionSlug === "the-cartel",
+    )!;
+    const cartelItems = ["10"].map((tokenId) => ({
+      contractAddress: CARTEL.contractAddress,
+      tokenId,
+    }));
+    const wieldFetch: WieldOwnerFetch = vi.fn().mockResolvedValue({
+      items: [...basedKidsItems, ...cartelItems],
+    });
+    const chain: ChainReader = {
+      getOwners: vi
+        .fn()
+        .mockImplementation(async (_addr, ids: string[]) =>
+          ids.map(() => OWNER),
+        ),
+      getRarities: vi
+        .fn()
+        .mockImplementation(async (_addr, ids: string[]) => ids.map(() => 1)),
+      getTokenURIs: vi
+        .fn()
+        .mockImplementation(async (_addr, ids: string[]) =>
+          ids.map((id) => `sample://${id}`),
+        ),
+    };
+    const metadataFetch: MetadataFetch = vi.fn();
+
+    // `now()` is called once to compute the deadline, then again right
+    // before the FIRST contract group's metadata-fetch phase — returning
+    // a value already past the deadline there means BOTH the first
+    // group's own tokens (the "check right before this group's fetch
+    // phase" branch) and the second group's tokens (the "deadline
+    // already passed, don't even start" branch at the top of the outer
+    // loop) end up dropped, without a single metadataFetch call.
+    const now = vi.fn().mockReturnValueOnce(0).mockReturnValue(999_999);
+
+    const result = await resolveOwnedInstances({
+      owner: OWNER,
+      wieldFetch,
+      chain,
+      metadataFetch,
+      registry: COLLECTION_REGISTRY,
+      contentVersion: "0.1.0",
+      deadlineMs: 1000,
+      now,
+    });
+
+    expect(result.instances).toEqual([]);
+    expect(metadataFetch).not.toHaveBeenCalled();
+    const deadlineDrops = result.dropped.filter(
+      (d) => d.code === "DEADLINE_EXCEEDED",
+    );
+    expect(deadlineDrops.map((d) => d.tokenId).sort()).toEqual([
+      "1",
+      "10",
+      "2",
+    ]);
   });
 });

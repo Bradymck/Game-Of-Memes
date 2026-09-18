@@ -213,6 +213,82 @@ describe("GET /api/collection", () => {
     expect(lastStatus).toBe(429);
   });
 
+  it("MINOR regression (finding #10): the per-owner cache is bounded (LRU-evicted), not allowed to grow without limit", async () => {
+    function ownerAt(i: number): string {
+      return `0x${i.toString(16).padStart(40, "0")}`;
+    }
+    function fixtureForOwner(owner: string): Fixture {
+      const wieldFetch: WieldOwnerFetch = vi.fn().mockResolvedValue({
+        items: [{ contractAddress: BASED_KIDS.contractAddress, tokenId: "1" }],
+      });
+      const chain: ChainReader = {
+        getOwners: vi.fn().mockResolvedValue([owner]),
+        getRarities: vi.fn().mockResolvedValue([1]),
+        getTokenURIs: vi
+          .fn()
+          .mockResolvedValue(["https://example.test/1.json"]),
+      };
+      const metadataFetch: MetadataFetch = vi.fn().mockResolvedValue({
+        name: "Based Kids #1",
+        image: publishedImageFor("based-kids/common-generic"),
+        attributes: [{ trait_type: "Rarity", value: "Common" }],
+      });
+      return { wieldFetch, chain, metadataFetch };
+    }
+    const now = () => 0;
+
+    // MAX_CACHED_OWNERS (500) distinct owners, each its own IP so this
+    // loop never trips the (separate, per-IP) rate limiter.
+    const MAX_CACHED_OWNERS = 500;
+    const fixtures: Fixture[] = [];
+    for (let i = 0; i < MAX_CACHED_OWNERS; i++) {
+      const owner = ownerAt(i);
+      const fixture = fixtureForOwner(owner);
+      fixtures.push(fixture);
+      const res = await handleCollectionRequest(
+        makeRequest(
+          `?owner=${owner}`,
+          `10.0.${Math.floor(i / 256)}.${i % 256}`,
+        ),
+        { ...fixture, now },
+      );
+      expect(res.status).toBe(200);
+    }
+
+    // One more DISTINCT owner — over capacity, so the least-recently-used
+    // entry (owner 0, never touched again since its first request) must
+    // be evicted to make room.
+    const overflowOwner = ownerAt(MAX_CACHED_OWNERS);
+    const overflowFixture = fixtureForOwner(overflowOwner);
+    await handleCollectionRequest(
+      makeRequest(`?owner=${overflowOwner}`, "10.1.0.1"),
+      { ...overflowFixture, now },
+    );
+
+    // owner 0 was evicted: a repeat request is a fresh resolve (a second
+    // real wieldFetch call), not a cache hit.
+    const owner0 = ownerAt(0);
+    const res0 = await handleCollectionRequest(
+      makeRequest(`?owner=${owner0}`, "10.2.0.1"),
+      { ...fixtures[0]!, now },
+    );
+    const body0 = await res0.json();
+    expect(body0.cached).toBe(false);
+    expect(fixtures[0]!.wieldFetch).toHaveBeenCalledTimes(2);
+
+    // owner 499 (added most recently before the overflow) is still cached.
+    const lastOwner = ownerAt(MAX_CACHED_OWNERS - 1);
+    const resLast = await handleCollectionRequest(
+      makeRequest(`?owner=${lastOwner}`, "10.3.0.1"),
+      { ...fixtures[MAX_CACHED_OWNERS - 1]!, now },
+    );
+    const bodyLast = await resLast.json();
+    expect(bodyLast.cached).toBe(true);
+    expect(fixtures[MAX_CACHED_OWNERS - 1]!.wieldFetch).toHaveBeenCalledTimes(
+      1,
+    );
+  });
+
   it("returns a safe error code, not a raw upstream error message, when resolution fails", async () => {
     const wieldFetch: WieldOwnerFetch = vi
       .fn()

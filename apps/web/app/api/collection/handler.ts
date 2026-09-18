@@ -67,6 +67,20 @@ interface CacheEntry {
   expiresAt: number;
 }
 
+/** Finding #10 (MINOR, verified live): this cache used to have a TTL but
+ * no bound on how many DISTINCT owners it would ever hold at once — every
+ * unique `owner` address that ever hit this route added one more entry
+ * for the rest of the process's lifetime (an expired entry isn't
+ * evicted, just ignored until something happens to overwrite it), so a
+ * long-lived server process fielding requests from many distinct wallets
+ * grows this `Map` without limit. Bounded the same way `lib/identity/
+ * rateLimit.ts`'s bucket map already bounds itself: a plain `Map`
+ * iterates in INSERTION order, so re-inserting a touched key (delete +
+ * set) moves it to the most-recently-used end, making `cache.keys()
+ * .next()` always the true least-recently-used entry to evict once at
+ * capacity. */
+const MAX_CACHED_OWNERS = 500;
+
 /** Per-owner, in-memory, single-process cache — same documented
  * limitation `lib/identity/rateLimit.ts`'s bucket map already carries
  * (resets on redeploy, not shared across serverless instances). 60s is
@@ -74,6 +88,22 @@ interface CacheEntry {
  * a normal play session without this route hammering Wield/the chain on
  * every render. */
 const cache = new Map<string, CacheEntry>();
+
+/** Marks `owner` as most-recently-used (moves it to the end of the Map's
+ * iteration order) without changing its value — shared by both the
+ * cache-hit read path and the cache-write path below. */
+function touchCacheEntry(owner: string, entry: CacheEntry): void {
+  cache.delete(owner);
+  cache.set(owner, entry);
+}
+
+function setCacheEntry(owner: string, entry: CacheEntry): void {
+  if (!cache.has(owner) && cache.size >= MAX_CACHED_OWNERS) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey !== undefined) cache.delete(oldestKey);
+  }
+  touchCacheEntry(owner, entry);
+}
 
 /** Test-only: clears the per-owner cache so tests don't leak state into
  * each other via this module's shared `Map`. */
@@ -103,6 +133,7 @@ export async function handleCollectionRequest(
 
   const cached = cache.get(owner);
   if (cached && cached.expiresAt > now()) {
+    touchCacheEntry(owner, cached);
     return NextResponse.json({ ...cached.body, cached: true });
   }
 
@@ -149,7 +180,7 @@ export async function handleCollectionRequest(
     cached: false,
   };
 
-  cache.set(owner, { body, expiresAt: now() + CACHE_TTL_MS });
+  setCacheEntry(owner, { body, expiresAt: now() + CACHE_TTL_MS });
 
   return NextResponse.json(body);
 }

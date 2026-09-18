@@ -79,6 +79,32 @@ function compareRawDesignIds(a: string, b: string): number {
   return a.localeCompare(b);
 }
 
+/**
+ * Finding #8 (MINOR, verified live): `stableStringify`'s OWN doc comment
+ * says arrays are never reordered — "a caller that needs array order to
+ * be insertion-independent ... must sort the array itself before calling
+ * this" — and `raw.samples`'s order is exactly Wield's response order for
+ * that particular ingest run, which is not guaranteed stable across
+ * re-ingests of the SAME underlying designs (pagination/backend ordering
+ * is an implementation detail of the vendor's API, not a content
+ * property). `manifest.collections[slug].rawChecksum` used to hash the
+ * raw snapshot object AS RECEIVED, so two ingests of the literal same set
+ * of designs in a different array order produced two different
+ * checksums — `verify.ts`/`diff.ts` (this checksum's only real
+ * consumers) would then report "raw input changed" for a re-ingest that
+ * changed nothing. Canonicalizes `samples`' order (by the same stable
+ * `compareRawDesignIds` `groupSamplesByDesignKey` already uses for
+ * determinism) before hashing — a pure, checksum-local reordering; the
+ * ACTUAL `raw.samples` array `groupSamplesByDesignKey` consumes below is
+ * untouched.
+ */
+function canonicalRawSnapshotForChecksum(raw: RawSnapshot): RawSnapshot {
+  return {
+    ...raw,
+    samples: [...raw.samples].sort((a, b) => compareRawDesignIds(a.id, b.id)),
+  };
+}
+
 /** A rich design's real-content fingerprint — what actually distinguishes
  * two designs beyond whatever name `classify.ts`'s `designKey` happened
  * to pick for them. Rarity is included because `registryEntry.
@@ -262,7 +288,9 @@ export function buildContent(input: BuildContentInput): BuildContentResult {
     manifest.collections[registryEntry.collectionSlug] = {
       checksum: stableChecksum(stableStringify(definitions)),
       definitionCount: definitions.length,
-      rawChecksum: stableChecksum(stableStringify(raw)),
+      rawChecksum: stableChecksum(
+        stableStringify(canonicalRawSnapshotForChecksum(raw)),
+      ),
     };
 
     manifest.joinIndex![registryEntry.collectionSlug] =
@@ -276,6 +304,10 @@ export function buildContent(input: BuildContentInput): BuildContentResult {
         // recorded verbatim, never re-hosted by this content version.
         sourceImageUrl: definition.metadata.image,
         pinned: false,
+        // Finding #4(b): recorded so `resolveInstance`'s guarded
+        // Randomness-in-tokenRange fallback can check rarity agreement
+        // without needing the full `CardDefinition`.
+        rarity: definition.rarity,
       };
     }
   }
