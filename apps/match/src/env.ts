@@ -52,4 +52,18 @@ export interface Env {
    * public RPC's rate limits under real match-server load.
    */
   GOM_BASE_RPC_URL?: string;
+  /** Phase 6 (`src/persistence/supabaseWriter.ts`): the dedicated Game of
+   * Memes Supabase project's REST URL
+   * (`https://<ref>.supabase.co`) — never the old shared project. Both
+   * this and `SUPABASE_SERVICE_ROLE_KEY` are OPTIONAL: unset means match
+   * persistence is a no-op (see `supabaseWriterConfigFromEnv`'s doc
+   * comment) — the game itself never depends on either being set. */
+  SUPABASE_URL?: string;
+  /** Phase 6: the dedicated project's service role key. Server-only,
+   * bypasses RLS by design — this is the only credential in this repo
+   * allowed to write `gom_matches`/`gom_match_events`/
+   * `gom_match_commands`. Read from Keychain (`gom-dedicated-supabase-
+   * service-role-key`) into `.dev.vars`/a real Worker secret; NEVER
+   * committed, never logged. */
+  SUPABASE_SERVICE_ROLE_KEY?: string;
 }

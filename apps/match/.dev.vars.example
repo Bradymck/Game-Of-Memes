@@ -44,3 +44,14 @@ WIELD_API_KEY=
 # Falls back to Base's public RPC (https://mainnet.base.org) when unset —
 # fine for light local testing, but rate-limited under real load.
 GOM_BASE_RPC_URL=
+
+# Phase 6 (src/persistence/supabaseWriter.ts): the DEDICATED Game of
+# Memes Supabase project (ref hvxgsrvuviawhhcoqwhz) — never the old
+# shared project's URL/key. Both optional: leaving them unset makes match
+# persistence a graceful no-op (logged once) — the game and every other
+# test suite work fine without them. Read the real values from Keychain
+# (`gom-dedicated-supabase-url`, `gom-dedicated-supabase-service-role-
+# key`, account "openclaw") — never paste them into this file or any
+# other committed file.
+SUPABASE_URL=
+SUPABASE_SERVICE_ROLE_KEY=

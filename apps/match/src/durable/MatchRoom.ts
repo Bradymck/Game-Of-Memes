@@ -2,9 +2,11 @@ import { DurableObject } from "cloudflare:workers";
 import {
   applyCommand,
   createMatch,
+  hashState,
   projectEvents,
   view as buildView,
   type CardDefinition,
+  type Command,
   type EngineContext,
   type MatchEvent,
   type MatchState,
@@ -22,9 +24,18 @@ import {
 } from "@gom/protocol";
 import { buildContentRegistry, getContentSource } from "../content/registry";
 import type { Env } from "../env";
+import {
+  createSupabaseWriter,
+  supabaseWriterConfigFromEnv,
+  type MatchResultRecord,
+  type PersistedCommandRow,
+  type PersistedEventRow,
+} from "../persistence/supabaseWriter";
 import { TokenBucketLimiter } from "../rateLimit";
 import {
   DISCONNECT_GRACE_MS,
+  FLUSH_BASE_BACKOFF_MS,
+  FLUSH_MAX_BACKOFF_MS,
   MAX_CONSECUTIVE_TIMEOUTS,
   MULLIGAN_TIMEOUT_MS,
   ROOM_EXPIRY_MS,
@@ -35,6 +46,23 @@ import {
   nextDeadline,
   type MatchTimers,
 } from "./timers";
+
+/** One row of the local `commands` SQLite table — see `atomicWrite`'s doc
+ * comment for why this exists alongside `events` (the engine's `replay()`
+ * folds Commands, not Events; this table is Phase 6's replay input). */
+interface AppliedCommand {
+  playerId: PlayerId | null;
+  command: Command;
+}
+
+/** Phase 6: has this match's result already been flushed to Supabase?
+ * Stored under KV key `flushStatus` — the actual idempotency guard for
+ * `attemptFlush` (independent of, and stronger than, the PostgREST-level
+ * `ON CONFLICT DO NOTHING` in `supabaseWriter.ts`: this stops the DO from
+ * even attempting a redundant flush after the first success). */
+interface FlushStatus {
+  flushedAt: number;
+}
 
 export interface MatchMeta {
   matchId: string;
@@ -144,6 +172,17 @@ export class MatchRoom extends DurableObject<Env> {
         json TEXT NOT NULL
       )
     `);
+    // Phase 6: the actual replay() input (see `AppliedCommand`'s doc
+    // comment above) — every `applyCommand` call site in this file logs
+    // its command here, in application order, in the SAME
+    // `atomicWrite`/`transactionSync` as the events/state it produced.
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS commands (
+        cmdSeq INTEGER PRIMARY KEY,
+        playerId TEXT,
+        json TEXT NOT NULL
+      )
+    `);
   }
 
   private tryGetMeta(): MatchMeta | null {
@@ -227,6 +266,17 @@ export class MatchRoom extends DurableObject<Env> {
     timers?: MatchTimers;
     matchState?: MatchState;
     events?: MatchEvent[];
+    /** Phase 6: the command(s) that produced `events` (if any), logged to
+     * the local `commands` table in the SAME transaction. Order matches
+     * `events`' own causal order when more than one command is passed
+     * (e.g. `handleMulliganTimeout` synthesizing one `Mulligan` per
+     * not-yet-mulliganed seat) — `cmdSeq` is assigned sequentially here,
+     * independent of `serverSeq` (one command can produce zero or many
+     * events, so the two counters are never expected to line up). */
+    commands?: AppliedCommand[];
+    /** Phase 6: mark this match's Supabase flush as done, in the SAME
+     * transaction as whatever state change (if any) accompanies it. */
+    flushStatus?: FlushStatus;
   }): { fromSeq: number; toSeq: number } {
     return this.ctx.storage.transactionSync(() => {
       const kv = this.ctx.storage.kv;
@@ -234,6 +284,22 @@ export class MatchRoom extends DurableObject<Env> {
       if (input.seats) kv.put("seats", input.seats);
       if (input.timers) kv.put("timers", input.timers);
       if (input.matchState) kv.put("matchState", input.matchState);
+      if (input.flushStatus) kv.put("flushStatus", input.flushStatus);
+
+      const commands = input.commands ?? [];
+      if (commands.length > 0) {
+        let cmdSeq = kv.get<number>("nextCmdSeq") ?? 0;
+        for (const applied of commands) {
+          this.sql.exec(
+            "INSERT INTO commands (cmdSeq, playerId, json) VALUES (?, ?, ?)",
+            cmdSeq,
+            applied.playerId,
+            JSON.stringify(applied.command),
+          );
+          cmdSeq += 1;
+        }
+        kv.put("nextCmdSeq", cmdSeq);
+      }
 
       const events = input.events ?? [];
       const start = kv.get<number>("nextServerSeq") ?? 0;
@@ -738,6 +804,7 @@ export class MatchRoom extends DurableObject<Env> {
       result.state,
       { playerId, clientSeq: clientMessage.clientSeq },
       timers,
+      [{ playerId, command: clientMessage.command }],
     );
     await this.scheduleNextAlarm();
   }
@@ -764,12 +831,14 @@ export class MatchRoom extends DurableObject<Env> {
     matchState: MatchState,
     ackFor?: { playerId: PlayerId; clientSeq: number },
     timers?: MatchTimers,
+    commands?: AppliedCommand[],
   ): void {
     const { toSeq } = this.atomicWrite({
       seats,
       matchState,
       events: rawEvents,
       timers,
+      commands,
     });
     // Residual 6: never clamp to 0 — `toSeq` is only ever negative (`-1`)
     // when `rawEvents` was empty and nothing had been written before this
@@ -802,6 +871,15 @@ export class MatchRoom extends DurableObject<Env> {
         deadlineAt,
       };
       this.sendToSeat(playerId, msg);
+    }
+
+    // Phase 6: fire-and-forget persistence, AFTER the players' own
+    // events are already sent above — never block a real player's
+    // MatchEnded delivery on a Supabase round-trip. `waitUntil` keeps the
+    // DO alive long enough for the attempt to finish without the caller
+    // (a WebSocket message handler or alarm) awaiting it.
+    if (matchState.phase === "gameOver") {
+      this.ctx.waitUntil(this.attemptFlush());
     }
   }
 
@@ -969,6 +1047,12 @@ export class MatchRoom extends DurableObject<Env> {
       await this.handleDisconnectGrace(next.playerId);
     } else if (next.kind === "mulliganTimeout") {
       await this.handleMulliganTimeout();
+    } else if (next.kind === "flushRetry") {
+      // Phase 6: the alarm-driven half of the retry loop — `attemptFlush`
+      // itself is also invoked directly (via `waitUntil`) right after a
+      // `MatchEnded` broadcast; this branch is what makes a FAILED first
+      // attempt actually retry later without anything else poking the DO.
+      await this.attemptFlush();
     } else {
       await this.handleRoomExpiry();
     }
@@ -1016,6 +1100,12 @@ export class MatchRoom extends DurableObject<Env> {
       result.state,
       undefined,
       timersAfterEndTurn,
+      [
+        {
+          playerId: timedOutPlayerId,
+          command: { type: "EndTurn", playerId: timedOutPlayerId },
+        },
+      ],
     );
 
     if (
@@ -1047,6 +1137,12 @@ export class MatchRoom extends DurableObject<Env> {
           timeoutResult.state,
           undefined,
           timersAfterTimeout,
+          [
+            {
+              playerId: timedOutPlayerId,
+              command: { type: "Timeout", playerId: timedOutPlayerId },
+            },
+          ],
         );
       }
     }
@@ -1086,7 +1182,14 @@ export class MatchRoom extends DurableObject<Env> {
     const base = this.getTimers();
     delete base.disconnectGraceAt[playerId];
     const timers = this.deriveTimersAfterStateChange(result.state, base);
-    this.broadcastEvents(result.events, seats, result.state, undefined, timers);
+    this.broadcastEvents(
+      result.events,
+      seats,
+      result.state,
+      undefined,
+      timers,
+      [{ playerId, command: { type: "Concede", playerId } }],
+    );
     await this.scheduleNextAlarm();
   }
 
@@ -1118,25 +1221,35 @@ export class MatchRoom extends DurableObject<Env> {
     const engineCtx = this.getEngineContext();
     let currentState = state;
     const allEvents: MatchEvent[] = [];
+    const allCommands: AppliedCommand[] = [];
     for (const playerId of Object.keys(currentState.players)) {
       const player = currentState.players[playerId]!;
       if (player.hasMulliganed) continue;
       const keepInstanceIds = player.zones.hand.map((c) => c.instanceId);
-      const result = applyCommand(
-        currentState,
-        { type: "Mulligan", playerId, keepInstanceIds },
-        engineCtx,
-      );
+      const command: Command = {
+        type: "Mulligan",
+        playerId,
+        keepInstanceIds,
+      };
+      const result = applyCommand(currentState, command, engineCtx);
       if (result.ok) {
         currentState = result.state;
         allEvents.push(...result.events);
+        allCommands.push({ playerId, command });
       }
     }
 
     const timers = this.deriveTimersAfterStateChange(currentState, base);
     if (allEvents.length > 0) {
       const seats = this.getSeats();
-      this.broadcastEvents(allEvents, seats, currentState, undefined, timers);
+      this.broadcastEvents(
+        allEvents,
+        seats,
+        currentState,
+        undefined,
+        timers,
+        allCommands,
+      );
     } else {
       // No seat actually needed mulliganing (a stale alarm) — nothing to
       // broadcast, but the cleared/derived timers still need to land.
@@ -1176,10 +1289,144 @@ export class MatchRoom extends DurableObject<Env> {
         result.state,
         undefined,
         timers,
+        [{ playerId: null, command: { type: "Abort" } }],
       );
     } else {
       this.atomicWrite({ timers: base });
     }
+    await this.scheduleNextAlarm();
+  }
+
+  // --- Phase 6: Supabase persistence flush -----------------------------
+
+  /** `ended_at` must be stable across retries (a real wall-clock moment,
+   * not "whenever this particular attempt happened to run") — captured
+   * once, in KV, the first time `attemptFlush` runs for this match, and
+   * reused on every subsequent retry. */
+  private getOrSetMatchEndedAt(): number {
+    const kv = this.ctx.storage.kv;
+    const existing = kv.get<number>("matchEndedAt");
+    if (existing !== undefined && existing !== null) return existing;
+    const now = Date.now();
+    kv.put("matchEndedAt", now);
+    return now;
+  }
+
+  /**
+   * Reads the match's meta + full local event/command log, builds the
+   * Supabase-bound record, and attempts one flush via
+   * `supabaseWriter.ts`. Idempotency has two independent layers:
+   *
+   *   1. Here: the `flushStatus` KV flag — if a prior attempt already
+   *      succeeded, this returns immediately without making any network
+   *      call at all (covers "a second MatchEnded cannot double-write":
+   *      even if something calls this twice, e.g. a stale `waitUntil`
+   *      racing a `flushRetry` alarm, the second call is a pure no-op).
+   *   2. In `supabaseWriter.ts`: every insert is `ON CONFLICT DO
+   *      NOTHING` by primary key, so even a genuinely concurrent or
+   *      retried network call that reaches Postgres twice never
+   *      duplicates a row or double-counts `gom_player_stats` (that
+   *      table is trigger-maintained off `gom_matches`' insert, which
+   *      only ever fires once per match).
+   *
+   * On failure, schedules a retry via this file's single-alarm mechanism
+   * (`timers.flushRetryAt`) with exponential backoff capped at
+   * `FLUSH_MAX_BACKOFF_MS` — never blocks or retries synchronously
+   * in-request; always returns to let the DO go idle between attempts.
+   */
+  private async attemptFlush(): Promise<void> {
+    const already = this.ctx.storage.kv.get<FlushStatus>("flushStatus");
+    if (already) return;
+
+    const state = this.getMatchState();
+    if (state.phase !== "gameOver") return; // nothing to flush yet
+
+    const meta = this.getMeta();
+
+    const eventRows = this.sql
+      .exec<{ serverSeq: number; playerVisibility: string; json: string }>(
+        "SELECT serverSeq, playerVisibility, json FROM events ORDER BY serverSeq ASC",
+      )
+      .toArray();
+    const commandRows = this.sql
+      .exec<{ cmdSeq: number; playerId: string | null; json: string }>(
+        "SELECT cmdSeq, playerId, json FROM commands ORDER BY cmdSeq ASC",
+      )
+      .toArray();
+
+    let endReason: MatchResultRecord["endReason"] | null = null;
+    for (let i = eventRows.length - 1; i >= 0; i--) {
+      const parsed = JSON.parse(eventRows[i]!.json) as MatchEvent;
+      if (parsed.type === "MatchEnded") {
+        endReason = parsed.reason;
+        break;
+      }
+    }
+    if (!endReason) {
+      // Unreachable in practice — `phase` only ever becomes "gameOver" as
+      // a direct result of a real `MatchEnded` event (the engine's own
+      // sim invariants assert this) — but there is nothing sane to
+      // persist without one, so bail rather than write a malformed row.
+      console.error(
+        `[gom-match] attemptFlush: match ${meta.matchId} is gameOver with ` +
+          "no MatchEnded event in its local log; skipping flush.",
+      );
+      return;
+    }
+
+    const endedAt = this.getOrSetMatchEndedAt();
+
+    const record: MatchResultRecord = {
+      matchId: meta.matchId,
+      contentVersion: meta.contentVersion,
+      seed: meta.seed,
+      playerIds: meta.playerIds,
+      deckSnapshot: meta.deckSnapshot,
+      winnerId: state.winnerId,
+      endReason,
+      turnCount: state.turnNumber,
+      commandCount: commandRows.length,
+      finalStateHash: hashState(state),
+      startedAt: meta.createdAt,
+      endedAt,
+    };
+
+    const events: PersistedEventRow[] = eventRows.map((r) => ({
+      serverSeq: r.serverSeq,
+      playerVisibility: r.playerVisibility,
+      event: JSON.parse(r.json),
+    }));
+    const commands: PersistedCommandRow[] = commandRows.map((r) => ({
+      cmdSeq: r.cmdSeq,
+      playerId: r.playerId,
+      command: JSON.parse(r.json),
+    }));
+
+    const writer = createSupabaseWriter(supabaseWriterConfigFromEnv(this.env));
+    const result = await writer.flushMatch(record, events, commands);
+
+    if (result.ok) {
+      const timers = this.getTimers();
+      timers.flushRetryAt = null;
+      this.atomicWrite({ timers, flushStatus: { flushedAt: Date.now() } });
+      await this.scheduleNextAlarm();
+      return;
+    }
+
+    const attempts =
+      (this.ctx.storage.kv.get<number>("flushAttempts") ?? 0) + 1;
+    this.ctx.storage.kv.put("flushAttempts", attempts);
+    const backoff = Math.min(
+      FLUSH_MAX_BACKOFF_MS,
+      FLUSH_BASE_BACKOFF_MS * 2 ** (attempts - 1),
+    );
+    console.error(
+      `[gom-match] Supabase flush attempt ${attempts} failed for match ` +
+        `${meta.matchId}: ${result.reason}. Retrying in ${backoff}ms.`,
+    );
+    const timers = this.getTimers();
+    timers.flushRetryAt = Date.now() + backoff;
+    this.atomicWrite({ timers });
     await this.scheduleNextAlarm();
   }
 }
