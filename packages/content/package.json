@@ -16,7 +16,8 @@
     "content:verify": "tsx pipeline/verify.ts",
     "content:diff": "tsx pipeline/diff.ts",
     "content:publish": "tsx pipeline/publish.ts",
-    "content:verify-chain": "tsx pipeline/verifyChain.ts"
+    "content:verify-chain": "tsx pipeline/verifyChain.ts",
+    "content:register-version": "tsx pipeline/registerVersion.ts"
   },
   "main": "./src/index.ts",
   "types": "./src/index.ts",
