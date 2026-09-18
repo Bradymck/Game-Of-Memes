@@ -1,4 +1,4 @@
-import { runDurableObjectAlarm } from "cloudflare:test";
+import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import type { CreateLobbyResponse, LobbyStateResponse } from "@gom/protocol";
 import { describe, expect, it } from "vitest";
 import {
@@ -306,5 +306,55 @@ describe("lobby HTTP API", () => {
       const body = await jsonBody<{ ok: false; reason: string }>(res);
       expect(body.reason).toBe("MALFORMED_WALLETS");
     });
+  });
+});
+
+// Finding 4: the leaderboard's sybil-resistance depends partly on a
+// lobby never seeding a match with the same identity in both seats. The
+// ordinary re-join path already treats a repeat join from an EXISTING
+// occupant as an idempotent deck refresh (never a second seat) — these
+// tests cover both that legitimate path stays unaffected AND that the
+// new, explicit SELF_MATCH guard independently rejects the case where
+// seatOrder/seats would otherwise disagree.
+describe("SELF_MATCH guard (finding 4)", () => {
+  it("a legitimate re-join (page refresh) from the SAME identity still just refreshes its own seat — never SELF_MATCH, never a second seat", async () => {
+    const p1 = await mintIdentityToken("p1");
+    const { roomCode } = await createLobby(p1);
+
+    const first = await join(roomCode, p1);
+    expect(first.status).toBe(201);
+
+    const second = await join(roomCode, p1);
+    expect(second.status).toBe(200); // refresh, not a rejection
+    const body = await jsonBody<LobbyStateResponse>(second);
+    expect(body.seats).toHaveLength(1);
+  });
+
+  it("rejects with 409 SELF_MATCH when the joining identity already occupies a seat, even if internal state diverges from the normal invariant", async () => {
+    const p1 = await mintIdentityToken("p1");
+    const { roomCode } = await createLobby(p1);
+    await join(roomCode, p1);
+
+    // Manufacture the divergence the ordinary `lobby.seats[playerId]`
+    // idempotent-refresh check relies on NEVER happening: seatOrder
+    // still lists "p1", but its `seats` entry is gone. This proves the
+    // SELF_MATCH check is a REAL, independently-enforced guard against
+    // "the same identity in both seats" — not just inert code shadowed
+    // by the refresh branch, which this state deliberately routes around.
+    const stub = testEnv.LOBBY.get(testEnv.LOBBY.idFromName(roomCode));
+    await runInDurableObject(stub, async (_instance, state) => {
+      const lobby = await state.storage.get<{
+        seatOrder: string[];
+        seats: Record<string, unknown>;
+      }>("lobby");
+      if (!lobby) throw new Error("lobby state missing in test setup");
+      delete lobby.seats["p1"];
+      await state.storage.put("lobby", lobby);
+    });
+
+    const res = await join(roomCode, p1);
+    expect(res.status).toBe(409);
+    const body = await jsonBody<{ ok: false; reason: string }>(res);
+    expect(body.reason).toBe("SELF_MATCH");
   });
 });
