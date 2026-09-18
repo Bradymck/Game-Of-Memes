@@ -99,13 +99,13 @@ secrets for local dev):
   (the default for local dev and every test in this suite) makes match
   persistence a graceful no-op, logged once — see
   `src/persistence/supabaseWriter.ts`'s doc comment. Real values live in
-  Keychain only (`gom-dedicated-supabase-url`, `gom-dedicated-supabase-
-  service-role-key`, account `openclaw`) — read them into your shell,
-  never into `.dev.vars` or any other file:
+  a secret store, never a file — export them from wherever your project
+  keeps secrets (see `.claude/rules/credentials.md`) directly into your
+  shell, never into `.dev.vars` or any other committed file:
 
   ```bash
-  SUPABASE_URL=$(security find-generic-password -a openclaw -s gom-dedicated-supabase-url -w) \
-  SUPABASE_SERVICE_ROLE_KEY=$(security find-generic-password -a openclaw -s gom-dedicated-supabase-service-role-key -w) \
+  SUPABASE_URL=$(your-secret-store-get SUPABASE_URL) \
+  SUPABASE_SERVICE_ROLE_KEY=$(your-secret-store-get SUPABASE_SERVICE_ROLE_KEY) \
   pnpm --filter @gom/match exec wrangler dev --var SUPABASE_URL:"$SUPABASE_URL" --var SUPABASE_SERVICE_ROLE_KEY:"$SUPABASE_SERVICE_ROLE_KEY"
   ```
 

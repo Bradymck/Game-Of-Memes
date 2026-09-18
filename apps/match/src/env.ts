@@ -62,8 +62,8 @@ export interface Env {
   /** Phase 6: the dedicated project's service role key. Server-only,
    * bypasses RLS by design — this is the only credential in this repo
    * allowed to write `gom_matches`/`gom_match_events`/
-   * `gom_match_commands`. Read from Keychain (`gom-dedicated-supabase-
-   * service-role-key`) into `.dev.vars`/a real Worker secret; NEVER
+   * `gom_match_commands`. Export it from your secret store into
+   * `.dev.vars`/a real Worker secret at deploy/run time; NEVER
    * committed, never logged. */
   SUPABASE_SERVICE_ROLE_KEY?: string;
 }

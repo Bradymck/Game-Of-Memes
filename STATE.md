@@ -3491,8 +3491,8 @@ Tests: `apps/web/lib/identity/__tests__/privyVerifier.test.ts` — `resolveVerif
 `pnpm -r typecheck` — clean, all 6 packages. `pnpm -r lint` — 0 errors (same 7 pre-existing `<img>`/`next/image` warnings in `apps/web`, unrelated). `pnpm -r test` — **976 tests, all green** (`engine` 213, `content` 217, `ai` 20, `protocol` 150 [+8], `apps/web` 267 [+9], `apps/match` 109 [+12]). `content:build` run twice — byte-identical (`generated/` unchanged from the committed tree). `content:verify` — OK (round-trip: 61 samples/7 collections, `mythic-y2kgames`/`vibe-most-wanted` both 3/18 resolved (83.3% miss), within their measured ceilings; owner-listing round-trip: 6 tokens/2 collections, 0 issues). `env -i PATH="$PATH" HOME="$HOME" NEXT_PUBLIC_PRIVY_APP_ID=clxxxxxxxxxxxxxxxxxxxxxxx pnpm --filter @gom/web build` — succeeded. Full Playwright suite (`NEXT_PUBLIC_PVP_DEV=true PVP_DEV_GUESTS=true`) — **15/15 passed**, including both online-match specs (two-guest match completion, mid-match reconnect, and the forced-double-click race regression).
 ## What Phase 6 changed (persistence + leaderboard, Milestone D)
 
-Built directly on `phase2/content` in an isolated worktree, branch
-`phase6/persistence` — Phase 5 (public PVP client) has **not** been done
+Built directly on `phase2/content` in an isolated git worktree (branch
+`phase6/persistence`) — Phase 5 (public PVP client) has **not** been done
 yet; this phase was pulled forward per the assignment, exactly as Phase 3
 and Phase 4 were pulled ahead of Phase 2 earlier in this project. Touched
 `supabase/`, `apps/match/src/durable/MatchRoom.ts` + a new `src/
@@ -3507,15 +3507,18 @@ removed), `packages/content/pipeline/registerVersion.ts` (new), this file.
 ### Supabase: a genuinely dedicated project
 
 A brand-new Supabase project was created for this game (NOT the old
-shared one `gom-supabase-service-role-key` points at): ref
-`hvxgsrvuviawhhcoqwhz`, region `us-west-1`. Credentials live in Keychain
-only (account `openclaw`): `gom-dedicated-supabase-url`,
-`gom-dedicated-supabase-anon-key`, `gom-dedicated-supabase-service-role-
-key`, `gom-dedicated-supabase-db-password` — never printed, never written
-to a file, read into shell variables only. The worktree was linked to
-this project (`supabase link --project-ref hvxgsrvuviawhhcoqwhz`) and its
-own `supabase/.temp/` is separate from the main checkout's (which stays
-linked to the AquaPrime project — verified untouched throughout).
+shared project this repo's legacy migrations targeted): ref
+`hvxgsrvuviawhhcoqwhz`, region `us-west-1`. Credentials live in a secret
+store, never a file — exported into `SUPABASE_URL` / `SUPABASE_ANON_KEY`
+/ `SUPABASE_SERVICE_ROLE_KEY` / a DB password env var at use time only,
+never printed, never written to a file, read into shell variables only
+(see `.claude/rules/credentials.md` for this project's own secret-store
+conventions, kept out of this file on purpose — finding 10). The worktree
+was linked to this project (`supabase link --project-ref
+hvxgsrvuviawhhcoqwhz`) and its own `supabase/.temp/` is separate from the
+main checkout's (which stays linked to a different project — verified
+untouched throughout; `supabase/.temp/` is gitignored as of this pass,
+see finding 12 below).
 
 The three pre-existing files under `supabase/migrations/` (`20260212_
 match_history.sql`, `20260306_voice_game_tables.sql`, `20260916_drop_

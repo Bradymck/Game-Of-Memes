@@ -49,9 +49,10 @@ GOM_BASE_RPC_URL=
 # Memes Supabase project (ref hvxgsrvuviawhhcoqwhz) — never the old
 # shared project's URL/key. Both optional: leaving them unset makes match
 # persistence a graceful no-op (logged once) — the game and every other
-# test suite work fine without them. Read the real values from Keychain
-# (`gom-dedicated-supabase-url`, `gom-dedicated-supabase-service-role-
-# key`, account "openclaw") — never paste them into this file or any
-# other committed file.
+# test suite work fine without them. Export the real values from your
+# secret store into these two env var names at run time — never paste
+# them into this file or any other committed file (see
+# .claude/rules/credentials.md for this project's own secret-store
+# conventions).
 SUPABASE_URL=
 SUPABASE_SERVICE_ROLE_KEY=

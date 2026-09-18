@@ -1,8 +1,8 @@
 # Legacy migrations (never applied)
 
 These three files were written before Game of Memes had its own dedicated
-Supabase project. They targeted a different, shared Supabase project (the
-one `gom-supabase-service-role-key` in Keychain points at) and were never
+Supabase project. They targeted a different, shared Supabase project (an
+older, unrelated project this repo used before Phase 6) and were never
 run against it — `20260212_match_history.sql`'s own header says so
 explicitly ("the agent cannot apply it ... a human must run this
 manually"), and there is no record of any of the three ever being pushed.

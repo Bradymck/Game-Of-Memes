@@ -15,12 +15,11 @@
  * gate on gameplay.
  *
  * Usage (never pass secrets as literal values in shell history/files —
- * read them from Keychain into a var first):
+ * export them from your secret store into a shell variable first; see
+ * .claude/rules/credentials.md for this project's own conventions):
  *
- *   SUPABASE_URL=$(security find-generic-password -a openclaw \
- *     -s gom-dedicated-supabase-url -w) \
- *   SUPABASE_SERVICE_ROLE_KEY=$(security find-generic-password -a openclaw \
- *     -s gom-dedicated-supabase-service-role-key -w) \
+ *   SUPABASE_URL=$(your-secret-store-get SUPABASE_URL) \
+ *   SUPABASE_SERVICE_ROLE_KEY=$(your-secret-store-get SUPABASE_SERVICE_ROLE_KEY) \
  *   pnpm --filter @gom/content content:register-version -- \
  *     --changelog "0.4.0: 7-collection full ingest"
  *
@@ -46,9 +45,8 @@ function requireEnv(name: string): string {
   const value = process.env[name];
   if (!value) {
     throw new Error(
-      `content:register-version: ${name} is required. Read it from Keychain ` +
-        `(gom-dedicated-supabase-url / gom-dedicated-supabase-service-role-key, ` +
-        `account "openclaw") into a shell variable — never write it to any file. ` +
+      `content:register-version: ${name} is required. Export it from your ` +
+        `secret store into a shell variable — never write it to any file. ` +
         `See this script's own doc comment for the exact command.`,
     );
   }
