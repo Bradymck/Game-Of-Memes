@@ -28,3 +28,19 @@ ALLOWED_ORIGINS=http://localhost:3000
 # ALLOWED_ORIGINS configured, a missing Origin is refused by default
 # (finding 11).
 ALLOW_NO_ORIGIN=
+
+# Phase 2c: the Wield/VibeMarket vendor API key `content/wieldClient.ts`
+# sends as the `API-KEY` header when `resolvePending.ts` independently
+# re-derives a claimed pending card's real design from the vendor's
+# per-token resolved-metadata endpoint. Same key as `packages/content`'s
+# `WIELD_API_KEY` (Keychain: `security find-generic-password -a openclaw
+# -s gom-wield-api-key -w`) and `apps/web`'s `WIELD_API_KEY`. A real
+# deployment reads this from a Worker secret (`wrangler secret put
+# WIELD_API_KEY`), never from `.dev.vars`.
+WIELD_API_KEY=
+
+# Optional: a Base mainnet RPC URL (e.g. an Alchemy endpoint) for
+# `content/chainReader.ts`'s on-chain ownership/rarity verification.
+# Falls back to Base's public RPC (https://mainnet.base.org) when unset —
+# fine for light local testing, but rate-limited under real load.
+GOM_BASE_RPC_URL=

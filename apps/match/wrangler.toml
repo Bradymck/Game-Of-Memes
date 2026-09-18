@@ -1,6 +1,12 @@
 name = "gom-match"
 main = "src/index.ts"
 compatibility_date = "2026-08-01"
+# Phase 2c: `viem` (`content/chainReader.ts`, `resolvePending.ts`'s
+# on-chain ownership verification) needs Node compatibility shims in the
+# Workers runtime — without this flag the worker script fails to
+# initialize cleanly (every route hangs, not just the content ones,
+# since one worker script serves all three Durable Object classes).
+compatibility_flags = ["nodejs_compat"]
 
 # No `account_id` on purpose — this Worker is local-only in stage 4a
 # (`wrangler dev`, `@cloudflare/vitest-pool-workers`). Setting one is the

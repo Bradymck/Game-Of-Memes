@@ -36,6 +36,9 @@ importers:
       '@gom/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
+      viem:
+        specifier: 2.56.6
+        version: 2.56.6(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@6.0.6)(zod@3.25.76)
       zod:
         specifier: 3.25.76
         version: 3.25.76
@@ -355,6 +358,9 @@ importers:
 
   packages/protocol:
     dependencies:
+      '@gom/content':
+        specifier: workspace:*
+        version: link:../content
       '@gom/engine':
         specifier: workspace:*
         version: link:../engine

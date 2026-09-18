@@ -45,6 +45,19 @@ export function getContentSource(_env: unknown): ContentSource {
   };
 }
 
-export function buildContentRegistry(source: ContentSource): ContentRegistry {
-  return createRegistry(source.definitions);
+/**
+ * Phase 2c: `extraDefinitions` merges in a match's server-DERIVED pending
+ * card definitions (`resolvePending.ts`, stored in `MatchMeta.
+ * derivedDefinitions`) — the published snapshot alone never contains
+ * these (they aren't published), but `createMatch`/`applyCommand`/
+ * `buildView` all need a `ContentRegistry` that can resolve them, or a
+ * verified pending card would fail with `UNKNOWN_CARD_DEFINITION` the
+ * moment it's actually played. Omitted/empty for the common case (no
+ * pending cards in this match) — identical to the pre-Phase-2c registry.
+ */
+export function buildContentRegistry(
+  source: ContentSource,
+  extraDefinitions: readonly CardDefinition[] = [],
+): ContentRegistry {
+  return createRegistry([...source.definitions, ...extraDefinitions]);
 }

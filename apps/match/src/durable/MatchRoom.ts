@@ -4,6 +4,7 @@ import {
   createMatch,
   projectEvents,
   view as buildView,
+  type CardDefinition,
   type EngineContext,
   type MatchEvent,
   type MatchState,
@@ -42,6 +43,18 @@ export interface MatchMeta {
   contentVersion: string;
   deckSnapshot: Record<PlayerId, string[]>;
   createdAt: number;
+  /**
+   * Phase 2c: server-DERIVED `CardDefinition`s for every pending card
+   * either seat's deck referenced, keyed by id — `Lobby.ts`'s
+   * `resolvePendingCards` verification result, forwarded here via
+   * `SeedRequestBody.derivedDefinitions` at seed time. `{}` for the
+   * common case (no pending cards in this match). Needed for the WHOLE
+   * lifetime of the match (not just at seed): `getEngineContext()` merges
+   * these into the `ContentRegistry` every `applyCommand`/`buildView`
+   * call uses, and `welcome`/`resync` ship them to both clients so a
+   * pending card's real name/art/stats render correctly on either side.
+   */
+  derivedDefinitions: Record<string, CardDefinition>;
 }
 
 export interface SeatRecord {
@@ -62,6 +75,11 @@ export interface SeedRequestBody {
   matchId: string;
   seed: string;
   players: [{ id: PlayerId; deck: string[] }, { id: PlayerId; deck: string[] }];
+  /** Phase 2c: `Lobby.ts`'s merged `resolvePendingCards` result across
+   * both seats — see `MatchMeta.derivedDefinitions`'s own doc comment.
+   * Optional so an older/test caller that never sets it still seeds a
+   * match with no pending cards, unchanged from before this stage. */
+  derivedDefinitions?: Record<string, CardDefinition>;
 }
 
 const SEAT_TAG_PREFIX = "seat:";
@@ -171,8 +189,25 @@ export class MatchRoom extends DurableObject<Env> {
       // for the lifetime of this instance, so this is safe for as long as
       // the instance lives (a fresh instance after eviction rebuilds it
       // once, which is correct and cheap).
+      //
+      // Phase 2c: merges in this match's own `derivedDefinitions` (a
+      // pending card verified server-side by `Lobby.ts` at ready time,
+      // stored in `MatchMeta` at seed) — without this, playing a
+      // verified pending card would fail `applyCommand`'s own
+      // `UNKNOWN_CARD_DEFINITION` check the moment it's cast, since the
+      // published snapshot alone never contains it. `tryGetMeta()` is
+      // always populated by the time this is called for real (seeding
+      // happens synchronously before any WS connect ever reaches this
+      // method) — `?? {}` only matters for an unseeded/bogus instance,
+      // which every real call site already guards against separately.
       const source = getContentSource(this.env);
-      this.engineContextCache = { content: buildContentRegistry(source) };
+      const derivedDefinitions = this.tryGetMeta()?.derivedDefinitions ?? {};
+      this.engineContextCache = {
+        content: buildContentRegistry(
+          source,
+          Object.values(derivedDefinitions),
+        ),
+      };
     }
     return this.engineContextCache;
   }
@@ -247,7 +282,10 @@ export class MatchRoom extends DurableObject<Env> {
 
     const body = (await request.json()) as SeedRequestBody;
     const source = getContentSource(this.env);
-    const engineCtx: EngineContext = { content: buildContentRegistry(source) };
+    const derivedDefinitions = body.derivedDefinitions ?? {};
+    const engineCtx: EngineContext = {
+      content: buildContentRegistry(source, Object.values(derivedDefinitions)),
+    };
 
     const created = createMatch(
       {
@@ -269,6 +307,7 @@ export class MatchRoom extends DurableObject<Env> {
         [body.players[1].id]: body.players[1].deck,
       },
       createdAt: Date.now(),
+      derivedDefinitions,
     };
 
     const seats: Seats = {};
@@ -405,6 +444,7 @@ export class MatchRoom extends DurableObject<Env> {
       view: playerView,
       deadlineAt: currentPhaseDeadline(state.phase, timers),
       lastAppliedClientSeq: seat.lastAppliedClientSeq,
+      definitions: this.derivedDefinitionsField(),
     };
     server.send(JSON.stringify(welcome));
 
@@ -845,7 +885,18 @@ export class MatchRoom extends DurableObject<Env> {
       view: playerView,
       // Stage 4b1: `deadlineAt` — see `serverMessage.ts`'s doc comment.
       deadlineAt: currentPhaseDeadline(state.phase, this.getTimers()),
+      definitions: this.derivedDefinitionsField(),
     });
+  }
+
+  /** `undefined` when this match has no pending-card derived definitions
+   * at all (the common case) — see `serverMessage.ts`'s
+   * `derivedDefinitionsField` doc comment for why "sent only when
+   * non-empty" is the wire contract, rather than always sending `{}`. */
+  private derivedDefinitionsField():
+    Record<string, CardDefinition> | undefined {
+    const derived = this.tryGetMeta()?.derivedDefinitions;
+    return derived && Object.keys(derived).length > 0 ? derived : undefined;
   }
 
   // --- Timers (one alarm, earliest-deadline record) --------------------

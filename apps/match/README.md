@@ -76,6 +76,17 @@ secrets for local dev):
   native WebView) that legitimately sends no `Origin` header at all; with
   `ALLOWED_ORIGINS` configured, a request with no `Origin` is refused by
   default.
+- `WIELD_API_KEY` — Phase 2c: sent as the `API-KEY` header when
+  `resolvePending.ts` independently re-derives a claimed PENDING card's
+  real design from the vendor's per-token resolved-metadata endpoint
+  (`content/wieldClient.ts`). Same key as `packages/content`'s
+  `WIELD_API_KEY` and `apps/web`'s `WIELD_API_KEY` (Keychain:
+  `gom-wield-api-key`). A real deployment sets this via `wrangler secret
+  put WIELD_API_KEY`, never `.dev.vars`.
+- `GOM_BASE_RPC_URL` — optional Base mainnet RPC URL (`content/
+  chainReader.ts`'s on-chain ownership/rarity verification for a pending
+  card claim). Falls back to Base's public RPC (`https://mainnet.base.org`)
+  when unset.
 
 The test suite (`pnpm test`) does **not** read `.dev.vars` — it supplies
 its own fixed test-only constants directly in `vitest.config.ts`, so a
@@ -209,7 +220,7 @@ acting):
 | Method | Path | Body | Response |
 |---|---|---|---|
 | `POST` | `/lobby` | — | `CreateLobbyResponse {roomCode, lobbyId}` |
-| `POST` | `/lobby/:code/join` | `JoinLobbyRequest {deck}` | `LobbyStateResponse` |
+| `POST` | `/lobby/:code/join` | `JoinLobbyRequest {deck}` (Phase 2c: each entry is a plain definitionId string, OR a `PendingDeckEntry {definitionId, contractAddress, tokenId}` for a card not yet in the published manifest) | `LobbyStateResponse` |
 | `POST` | `/lobby/:code/ready` | `ReadyRequest {}` | `LobbyStateResponse` (carries `ticket` once this call completes the pair) |
 | `GET` | `/lobby/:code` | — | `LobbyStateResponse` (carries the caller's own `ticket` once available) |
 
@@ -217,6 +228,24 @@ All shapes are `packages/protocol`'s zod schemas — import and `.parse()`
 them, don't hand-roll matching types. `LobbyStateResponse.seats` never
 names a raw player id: each entry is `{seat: "p1"|"p2", ready, hasTicket,
 you}`, `you` relative to the caller's own verified identity.
+
+Phase 2c pending-card verification: a `PendingDeckEntry` in `join`'s
+`deck` is NEVER trusted on its own — `Lobby.ts` calls `content/
+resolvePending.ts`, which independently verifies on-chain ownership
+(`content/chainReader.ts`) and the vendor's own resolved design
+(`content/wieldClient.ts`) for the named token, then checks the
+re-derived id against the client's claim. A mismatch/failure rejects the
+`join` (or `ready`) call with one of: `PENDING_CARD` (422 — a pending id
+with no token reference attached at all), `TOKEN_NOT_OWNED` (422 — not
+owned by this seat, or unopened), `INVALID_DECK_CLAIM` (422 — the claimed
+id doesn't match the server-derived one), `COLLECTION_NOT_CLASSIFIABLE`
+(422 — the contract isn't a registered/classifiable collection), or
+`VENDOR_FETCH_FAILED` (502 — the vendor's resolved-metadata fetch
+failed). On success, every verified pending card's real `CardDefinition`
+is merged into the match's registry and shipped to BOTH clients in
+`welcome`/`resync` as an additive `definitions: Record<id,
+CardDefinition>` field (present only when non-empty) — see `@gom/
+protocol`'s `serverMessage.ts` doc comment.
 
 WebSocket: `GET /match/:matchId/ws` (no `?playerId=` query param — the
 identity token supplies it), `Sec-WebSocket-Protocol: gom.v1,

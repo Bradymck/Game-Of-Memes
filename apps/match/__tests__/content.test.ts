@@ -85,6 +85,15 @@ describe("apps/match content loading (stage 2b)", () => {
   });
 
   it("still rejects a card that exists in neither the starter set nor the published catalog", async () => {
+    // Phase 2c: a garbage/made-up id is structurally indistinguishable
+    // from a REAL design that just isn't published yet — the server
+    // can't tell them apart without a token reference to verify against,
+    // so both are rejected the SAME way (422, `PENDING_CARD` — "no token
+    // reference to verify this claim"), one step earlier than the old
+    // `UNKNOWN_CARD`/`INVALID_DECK` structural check ever runs. The
+    // outcome this test actually cares about — a bogus id can never ride
+    // into an online match — still holds; only the specific code/stage
+    // that catches it changed.
     const deck = Array<string>(30).fill("not-a-real-card");
     const identityToken = await mintIdentityToken("bad-p1");
     const createRes = await callWorker("/lobby", {
@@ -103,17 +112,29 @@ describe("apps/match content loading (stage 2b)", () => {
     });
     expect(joinRes.status).toBe(422);
     const body = await jsonBody<{ ok: false; reason: string }>(joinRes);
-    expect(body.reason).toBe("INVALID_DECK");
+    expect(body.reason).toBe("PENDING_CARD");
   });
 
-  it("MAJOR regression (finding #3): a deck id absent from the published manifest is rejected with a PENDING_CARD error, not silently skipped", async () => {
-    // Before the fix, `Lobby.ts` never passed `pendingDefinitionIds` to
-    // `validateDeckAgainstFormat`, so `ONLINE_FORMAT.allowPending: false`
-    // never actually ran the pending check — the described protection was
-    // dead code. A namespaced, well-formed-looking id that simply isn't
-    // in the published manifest (never a starter id) exercises the exact
-    // code path `computePendingDefinitionIds` adds.
-    const deck = Array<string>(30).fill("based-kids/not-yet-published");
+  it("MAJOR regression (finding #3, Phase 2c revision): a deck id absent from the published manifest with NO token reference is rejected with a PENDING_CARD error, not silently accepted", async () => {
+    // Phase 2c: pending cards are now ALLOWED online (`ONLINE_FORMAT.
+    // allowPending: true`), but ONLY once independently verified server-
+    // side (`resolvePending.ts`) from a `{definitionId, contractAddress,
+    // tokenId}` token reference the client must supply alongside the
+    // claim. A deck entry that's just a bare pending-looking STRING (no
+    // reference to verify at all) is rejected outright, with the same
+    // `PENDING_CARD` code the pre-Phase-2c blanket gate used — this is
+    // `verifyPendingEntries`'s own "missing token reference" branch, not
+    // the format-level check finding #3 originally fixed (that mechanism
+    // moved; the protection it exists to guarantee — a pending id can
+    // never ride along unverified — did not weaken). A legal starter
+    // deck with exactly ONE slot swapped for the pending id (rather than
+    // 30 copies of the same non-generic id, which would ALSO fail
+    // `validateDeck`'s own copy-cap check first and never reach the
+    // pending-specific path this test means to isolate).
+    const deck = [
+      ...buildStarterDeck().slice(0, 29),
+      "based-kids/not-yet-published",
+    ];
     const identityToken = await mintIdentityToken("pending-p1");
     const createRes = await callWorker("/lobby", {
       method: "POST",
@@ -133,10 +154,10 @@ describe("apps/match content loading (stage 2b)", () => {
     const body = await jsonBody<{
       ok: false;
       reason: string;
-      errors: { code: string; message: string }[];
+      definitionIds: string[];
     }>(joinRes);
-    expect(body.reason).toBe("INVALID_DECK");
-    expect(body.errors.some((e) => e.code === "PENDING_CARD")).toBe(true);
+    expect(body.reason).toBe("PENDING_CARD");
+    expect(body.definitionIds).toContain("based-kids/not-yet-published");
   });
 
   it("a legal all-starter deck (unaffected by the cutover) still joins fine", async () => {
