@@ -3943,3 +3943,114 @@ this file already listed as unresolved before this pass (Phase 5 still
 pending, content version 0.4.0 still never through `content:publish`,
 `gom_balance_flags` still unpopulated) is unchanged by this pass and
 still applies.
+
+## Phase 6 — third-pass review fixes (5 residual findings)
+
+A third independent review of the Phase 6 code above found 5 residual
+findings (N1-N5: 1 high, 1 medium, 3 low/low-medium). All 5 are fixed on
+this branch, each with a regression test that failed on the pre-fix
+code.
+
+**Env hydration now targets the dedicated project, not the old shared
+one (high, findings N1 + N2 — `apps/web/scripts/hydrate-secrets.sh` +
+new `apps/web/scripts/__tests__/hydrate-secrets.test.ts`):**
+`hydrate-secrets.sh` used to hardcode `NEXT_PUBLIC_SUPABASE_URL`/
+`NEXT_PUBLIC_SUPABASE_ANON_KEY` as literals pointing at an OLD,
+no-longer-used Supabase project — a hydrated deploy would have queried
+the wrong database entirely, and the embedded anon JWT literal is
+exactly what a secret scanner flags. Both variables (plus
+`SUPABASE_SERVICE_ROLE_KEY`) are now read from the local secret store BY
+NAME, via the same `pull "<name>"` helper every other secret in this
+script already uses — no project ref or key is ever a literal in this
+file. A repo-wide grep for the old project ref and for `eyJ`-prefixed
+token literals found exactly those two lines and nothing else; both are
+gone. The script gained a `--dry-run` mode (documented in its own header
+comment) that never touches the Keychain and never writes the real
+`.env` — it writes to a `mktemp` throwaway instead and prints only
+variable NAMES — plus a `bash -n` syntax self-check; both are exercised
+by the new test file, which also asserts the script source itself
+contains neither the old project ref nor a raw `eyJ...` literal, and
+that both Supabase variables are produced by a `pull(...)` call rather
+than a hardcoded value.
+
+**PostgREST error `message` is no longer persisted or logged (low-med,
+finding N3 — `apps/match/src/durable/MatchRoom.ts`):** `flushStatus.
+lastError` used to store `supabaseWriter.ts`'s sanitized `{code,
+message}` verbatim, and `attemptFlush`'s own log lines interpolated
+`message` too. `supabaseWriter.ts` already strips `details`/`hint` (finding
+2, round 2), but the `message` field it keeps can still embed row values
+on its own (e.g. a foreign-key violation's default Postgres message
+routinely echoes the offending key). Fixed: a new
+`classifyFlushErrorCode`/`FLUSH_ERROR_REASONS` allowlist maps a
+`SanitizedError.code` to one of a small fixed set of short reason
+categories (`duplicate_key`, `foreign_key_violation`,
+`check_constraint_violation`, `network_error`, ..., collapsing anything
+unlisted to `"other"`); `flushStatus.lastError` and every flush-failure
+log line now carry only `{code, reason}` — `result.error.message` is
+read nowhere else in this file. Tests cover both an allowlisted code and
+one deliberately absent from the list, assert the dangerous message text
+never appears in any logged string or in the JSON actually persisted to
+`flushStatus`, and updated the two round-2 tests that previously
+asserted the old `{code, message}` shape to the new `{code, reason}`
+one.
+
+**`attemptFlush`'s early returns now always re-arm the alarm (low,
+finding N4 — same file):** the alarm-driven half of the flush retry loop
+(`alarm()`'s `flushRetry` branch, and `handleRoomExpiry`'s safety-net
+call) never re-schedules after calling `attemptFlush()` itself — that
+responsibility belonged entirely to `attemptFlush`. Its terminal-check,
+phase-check, and "no MatchEnded event" bails all returned without
+calling `scheduleNextAlarm()`, so any one of them consumed a real
+platform alarm and never replaced it — silently dropping every other
+timer for that match, the room-expiry backstop included, until
+something unrelated happened to re-arm it (nothing would, for an
+already-`gameOver` match). Every return path in `attemptFlush` (see
+below, finding N5, for the two new claim-related exits) now calls
+`scheduleNextAlarm()` before returning. Regression test: forces the
+"gameOver with no MatchEnded event" case with a real `flushRetry` alarm
+due and a distant `roomExpiryAt` also armed, runs a real
+`runDurableObjectAlarm`, and asserts `ctx.storage.getAlarm()` is still
+non-null afterward and the unrelated `roomExpiryAt` value is untouched —
+this fails on the pre-fix code (`getAlarm()` is `null` after the bail).
+
+**Flush claim semantics close a waitUntil-vs-alarm race (low, finding N5
+— same file):** a `waitUntil`-scheduled `attemptFlush()` (fired right
+after a `MatchEnded` broadcast) racing a `flushRetry` alarm's own
+`attemptFlush()` call for the same match could both observe
+`flushStatus.state === "pending"` before either had written anything
+back, both would then make their own concurrent PostgREST calls, and
+whichever call's result landed LAST won the final, unconditional write —
+including a stale, now-irrelevant failure overwriting an
+already-`succeeded` flush. Fixed: `FlushStatus` gained an `inflight`
+state carrying a fresh `attemptId`. `claimFlushAttempt()` atomically
+(inside one synchronous `transactionSync`, so no other call can observe
+the state in between) transitions `pending -> inflight` before any
+`await` happens — a second, later call sees `inflight` instead of
+`pending` and bails immediately without ever starting its own network
+call. The eventual completion write (`tryCompleteFlush`) only applies if
+the CURRENT stored status is still `inflight` with that SAME
+`attemptId`; a stale attempt's result is silently discarded instead of
+clobbering whatever the winning attempt already wrote. Two tests: two
+`attemptFlush()` calls fired together via `Promise.all` (only one makes
+any network calls; the other bails at the claim step) and a direct
+unit test of `tryCompleteFlush` itself (claim, supersede the stored
+status out from under it, then prove the stale completion is rejected
+and the superseding status survives untouched).
+
+**Gates, this pass:** `pnpm -r typecheck` / `pnpm -r lint` — 0 errors
+across all 6 packages/apps (same pre-existing `<img>` warnings only).
+`pnpm -r test` — **928 passed, 0 failed** (engine 213, protocol 127,
+content 209, ai 20, apps/match 116 [up from 111 by this pass's N3/N4/N5
+persistence tests], apps/web 243 [up from 239 by the new
+`hydrate-secrets.test.ts`]). Isolated `pnpm --filter @gom/web build`
+(`env -i`) — clean, same pre-existing `ox`/`viem` webpack warning.
+`wrangler deploy --dry-run` for `apps/match` — clean bundle (747.86 KiB
+/ gzip 118.37 KiB), same three DO bindings.
+
+**Unresolved:** none of N1-N5 are left open. This pass did not re-run
+the live Supabase / Playwright verification from the round-2 pass (no
+code path this pass touched affects the leaderboard query itself, the
+migrations, or the client-visible match flow) — everything the previous
+passes left unresolved (Phase 5 still pending, content version 0.4.0
+still never through `content:publish`, `gom_balance_flags` still
+unpopulated) is unchanged and still applies.
