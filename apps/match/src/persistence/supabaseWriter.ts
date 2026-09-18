@@ -4,8 +4,8 @@ import type { PlayerId } from "@gom/engine";
  * Phase 6 persistence: writes a completed match's result + event log +
  * command log to the dedicated Supabase project over PostgREST, using
  * `fetch` directly — no `@supabase/supabase-js` dependency in this Worker
- * (a service-role write is three small HTTP calls; the SDK buys nothing
- * here and this package doesn't otherwise need it).
+ * (a service-role write is a handful of small HTTP calls; the SDK buys
+ * nothing here and this package doesn't otherwise need it).
  *
  * IDEMPOTENCY: every insert uses `Prefer: resolution=ignore-duplicates`
  * (PostgREST's `INSERT ... ON CONFLICT DO NOTHING`), which only works
@@ -15,13 +15,28 @@ import type { PlayerId } from "@gom/engine";
  * whole point of `MatchRoom.attemptFlush`'s backoff loop) re-sends rows
  * that may already exist; the database silently drops the duplicates
  * instead of erroring or double-counting. `gom_player_stats` is NOT
- * written here at all — it's maintained by `gom_apply_match_result()`, an
- * `AFTER INSERT` trigger on `gom_matches` (see the migration's comment on
- * why: the trigger only ever fires on a row that was ACTUALLY inserted,
- * which is a strictly stronger idempotency guarantee than anything an
- * app-level retry could implement against a plain counter increment — an
- * `UPDATE ... SET wins = wins + 1` sent twice has no way to tell "this is
- * a retry" from "this player really won twice").
+ * written here at all — it's maintained by `gom_apply_match_result()`, a
+ * trigger on `gom_matches` that fires only on the transition to
+ * `complete = true` (see the migration's comment on why: this is what
+ * makes an accidental double-flush, or a flush that partially failed
+ * partway through, safe).
+ *
+ * FINDING 6 (partial-write correctness): `gom_matches` is inserted with
+ * `complete: false` FIRST, then `gom_match_events`/`gom_match_commands`,
+ * and only once every row has landed is `complete` flipped to `true` via
+ * a final PATCH. If this writer crashes/fails partway through (e.g.
+ * events insert succeeds but the commands insert 500s), the match row
+ * exists but `complete` stays `false` forever until a retry finishes the
+ * job — the stats trigger never fires on a false `complete` flag, and the
+ * leaderboard view only counts `complete = true` matches, so a
+ * half-written match can never be double-counted or counted before its
+ * event/command rows actually landed.
+ *
+ * FINDING 9 (no fetch timeout): every request carries `AbortSignal.
+ * timeout(cfg.timeoutMs)` (default 10s) — a hung PostgREST connection
+ * used to be able to wedge a flush attempt (and therefore the DO's
+ * `waitUntil`) indefinitely instead of failing fast into the existing
+ * retry/backoff loop.
  *
  * No `@supabase/supabase-js`, no ORM: this is intentionally the simplest
  * thing that can be idempotent and testable with an injected `fetch`.
@@ -73,14 +88,45 @@ export interface SupabaseWriterConfig {
    * event/command log is at most a few hundred rows) — chunking exists so
    * an unusually long match never risks one oversized request body. */
   chunkSize?: number;
+  /** Finding 9: per-request timeout, milliseconds. Defaults to 10s — a
+   * PostgREST insert/patch of a few hundred rows at most has no business
+   * taking longer, and a hung connection should fail fast into the
+   * existing retry/backoff loop rather than block the DO's `waitUntil`
+   * indefinitely. */
+  timeoutMs?: number;
+}
+
+/** Sanitized failure detail — NEVER `details`/`hint`/the raw response
+ * body (finding 2: a real PostgREST error body embeds the failing row,
+ * which for these tables means player ids and full deck contents). Only
+ * `code` (e.g. a Postgres error code like `"23514"`, or a synthetic one
+ * for a non-JSON/network failure) and `message` survive, each truncated. */
+export interface SanitizedError {
+  code: string;
+  message: string;
 }
 
 export type FlushResult =
   | { ok: true; skipped?: false }
   | { ok: true; skipped: true; reason: string }
-  | { ok: false; reason: string };
+  | {
+      ok: false;
+      /** "http" — the server responded, just not with 2xx (status is set).
+       * "network" — the request never got a response at all (DNS, TCP
+       * reset, timeout abort, ...). This is exactly the signal
+       * `MatchRoom.attemptFlush` needs to classify a failure as terminal
+       * (a real 4xx rejection of the data itself) vs transient (anything
+       * that might succeed on retry) — see finding 1. */
+      kind: "http" | "network";
+      status?: number;
+      table: string;
+      error: SanitizedError;
+    };
 
 const DEFAULT_CHUNK_SIZE = 200;
+const DEFAULT_TIMEOUT_MS = 10_000;
+const MAX_CODE_LEN = 64;
+const MAX_MESSAGE_LEN = 300;
 
 let loggedMissingConfigOnce = false;
 
@@ -90,6 +136,37 @@ export interface SupabaseWriter {
     events: PersistedEventRow[],
     commands: PersistedCommandRow[],
   ): Promise<FlushResult>;
+}
+
+function truncate(value: string, max: number): string {
+  return value.length > max ? `${value.slice(0, max)}…` : value;
+}
+
+/**
+ * Finding 2: parses a PostgREST error body and extracts ONLY `code` and
+ * `message` — `details`/`hint` (which routinely embed the offending row,
+ * e.g. `Key (match_id)=(...) already exists` is harmless, but a check
+ * constraint violation's `details` can echo back full column values) are
+ * never read, let alone returned or logged. A non-JSON or unexpectedly-
+ * shaped body degrades to a generic sanitized error rather than ever
+ * falling back to including the raw text.
+ */
+function sanitizePostgrestError(bodyText: string): SanitizedError {
+  try {
+    const parsed = JSON.parse(bodyText) as Record<string, unknown>;
+    const code = typeof parsed.code === "string" ? parsed.code : "UNKNOWN";
+    const message =
+      typeof parsed.message === "string" ? parsed.message : "no message";
+    return {
+      code: truncate(code, MAX_CODE_LEN),
+      message: truncate(message, MAX_MESSAGE_LEN),
+    };
+  } catch {
+    return {
+      code: "UNPARSEABLE_ERROR_BODY",
+      message: "response body was not valid JSON",
+    };
+  }
 }
 
 /**
@@ -131,14 +208,11 @@ export function createSupabaseWriter(
   const cfg = config;
   const fetchImpl = cfg.fetchImpl ?? fetch;
   const chunkSize = cfg.chunkSize ?? DEFAULT_CHUNK_SIZE;
+  const timeoutMs = cfg.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const baseHeaders = {
     apikey: cfg.serviceRoleKey,
     Authorization: `Bearer ${cfg.serviceRoleKey}`,
     "Content-Type": "application/json",
-    // Insert-if-not-exists: PostgREST maps this to
-    // `INSERT ... ON CONFLICT DO NOTHING` against the table's primary
-    // key. `return=minimal` — the writer never needs the row(s) back.
-    Prefer: "resolution=ignore-duplicates,return=minimal",
   };
 
   async function postgrestInsert(
@@ -153,22 +227,82 @@ export function createSupabaseWriter(
       try {
         response = await fetchImpl(`${cfg.url}/rest/v1/${table}`, {
           method: "POST",
-          headers: baseHeaders,
+          headers: {
+            ...baseHeaders,
+            // Insert-if-not-exists: PostgREST maps this to
+            // `INSERT ... ON CONFLICT DO NOTHING` against the table's
+            // primary key. `return=minimal` — the writer never needs the
+            // row(s) back.
+            Prefer: "resolution=ignore-duplicates,return=minimal",
+          },
           body: JSON.stringify(chunk),
+          signal: AbortSignal.timeout(timeoutMs),
         });
       } catch (err) {
         return {
           ok: false,
-          reason: `${table}: network error (${(err as Error).message})`,
+          kind: "network",
+          table,
+          error: {
+            code: "NETWORK_ERROR",
+            message: truncate((err as Error).message, MAX_MESSAGE_LEN),
+          },
         };
       }
       if (!response.ok) {
         const body = await response.text().catch(() => "");
         return {
           ok: false,
-          reason: `${table}: HTTP ${response.status} ${body.slice(0, 500)}`,
+          kind: "http",
+          status: response.status,
+          table,
+          error: sanitizePostgrestError(body),
         };
       }
+    }
+    return { ok: true };
+  }
+
+  /** Finding 6: the final step of a flush — flips `complete` to `true`
+   * for a match row that was inserted `complete: false` and now has every
+   * event/command row landed alongside it. A plain `PATCH` (not an
+   * upsert): idempotent on its own terms since setting the same value
+   * twice has no side effect, and the migration's trigger additionally
+   * guards `WHEN new.complete AND NOT old.complete` so even a genuinely
+   * concurrent double-PATCH can't double-apply stats. */
+  async function postgrestMarkComplete(matchId: string): Promise<FlushResult> {
+    const table = "gom_matches";
+    let response: Response;
+    try {
+      response = await fetchImpl(
+        `${cfg.url}/rest/v1/${table}?match_id=eq.${encodeURIComponent(matchId)}`,
+        {
+          method: "PATCH",
+          headers: { ...baseHeaders, Prefer: "return=minimal" },
+          body: JSON.stringify({ complete: true }),
+          signal: AbortSignal.timeout(timeoutMs),
+        },
+      );
+    } catch (err) {
+      return {
+        ok: false,
+        kind: "network",
+        table,
+        error: {
+          code: "NETWORK_ERROR",
+          message: truncate((err as Error).message, MAX_MESSAGE_LEN),
+        },
+      };
+    }
+    if (!response.ok) {
+      const body = await response.text().catch(() => "");
+      return {
+        ok: false,
+        kind: "http",
+        status: response.status,
+        table,
+        error: sanitizePostgrestError(body),
+      };
     }
     return { ok: true };
   }
@@ -188,6 +322,9 @@ export function createSupabaseWriter(
         final_state_hash: record.finalStateHash,
         started_at: new Date(record.startedAt).toISOString(),
         ended_at: new Date(record.endedAt).toISOString(),
+        // Finding 6: inserted false, flipped true only once events AND
+        // commands have also landed — see this file's own doc comment.
+        complete: false,
       };
 
       // Match row FIRST: `gom_match_events`/`gom_match_commands` both
@@ -219,6 +356,9 @@ export function createSupabaseWriter(
       );
       if (!commandsResult.ok) return commandsResult;
 
+      const completeResult = await postgrestMarkComplete(record.matchId);
+      if (!completeResult.ok) return completeResult;
+
       return { ok: true };
     },
   };
@@ -236,4 +376,32 @@ export function supabaseWriterConfigFromEnv(env: {
     url: env.SUPABASE_URL,
     serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY,
   };
+}
+
+/**
+ * Finding 1: classifies an HTTP failure as terminal (retrying can never
+ * help — the data itself was rejected) vs transient (worth another
+ * attempt). 408 (Request Timeout) and 429 (Too Many Requests) are the
+ * two 4xx codes that are NOT terminal despite being 4xx — both describe
+ * the SERVER's momentary state, not a defect in the row being inserted.
+ * Every other 4xx (400 malformed body, 404 unknown table/FK target, 409
+ * conflict, 422 unprocessable, and critically a Postgres CHECK-constraint
+ * violation like `23514` surfaced as HTTP 400) means retrying the exact
+ * same bytes will fail forever. A network failure (no `status` at all)
+ * is never terminal on its own — see `isTerminalFailure`.
+ */
+export function isTerminalHttpStatus(status: number): boolean {
+  if (status === 408 || status === 429) return false;
+  return status >= 400 && status < 500;
+}
+
+/** Finding 1: the one place that decides "stop retrying" vs "back off and
+ * try again" from a `FlushResult` failure — a network error is always
+ * transient (the request never even reached PostgREST), an HTTP failure
+ * is terminal iff `isTerminalHttpStatus` says so. */
+export function isTerminalFailure(
+  result: Extract<FlushResult, { ok: false }>,
+): boolean {
+  if (result.kind === "network") return false;
+  return result.status !== undefined && isTerminalHttpStatus(result.status);
 }
