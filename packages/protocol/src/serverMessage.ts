@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { EngineErrorCode } from "@gom/engine";
+import { CardDefinitionSchema } from "@gom/content";
 import { MatchEventSchema } from "./event";
 import { PlayerViewSchema } from "./view";
 import { PROTOCOL_VERSION } from "./version";
@@ -120,6 +121,25 @@ type _RejectedCodeIsExactlyEngineCodesPlusProtocolOnly = Expect<
  */
 const deadlineAtField = z.number().int().nullable().optional();
 
+/**
+ * Phase 2c: server-DERIVED `CardDefinition`s for any PENDING id either
+ * seat's deck references — populated only by `Lobby.ts`'s
+ * `resolvePending.ts` verification at ready-time (never empty-vs-absent
+ * distinguishing anything meaningful; both mean "no pending cards in this
+ * match"). Sent in `welcome`/`resync` so BOTH clients can render a
+ * pending card's real name/art/stats even when it's the OTHER seat's
+ * card and their own wallet never saw it via `/api/collection` — see
+ * `apps/match/src/content/resolvePending.ts`'s header comment for the
+ * full verification contract. Keyed by `definitionId`; `.optional()`
+ * (additive) so a fixture/test written before this field existed still
+ * round-trips as `undefined` (never present-but-empty by convention
+ * either — a real `MatchRoom` sends this only when its own match meta
+ * actually has at least one derived definition).
+ */
+const derivedDefinitionsField = z
+  .record(z.string(), CardDefinitionSchema)
+  .optional();
+
 const EventsMessageSchema = z
   .object({
     type: z.literal("events"),
@@ -138,6 +158,7 @@ const ResyncMessageSchema = z
     serverSeq: z.number().int().min(-1),
     view: PlayerViewSchema,
     deadlineAt: deadlineAtField,
+    definitions: derivedDefinitionsField,
   })
   .strict();
 
@@ -211,6 +232,7 @@ const WelcomeMessageSchema = z
     view: PlayerViewSchema,
     deadlineAt: deadlineAtField,
     lastAppliedClientSeq: z.number().int().min(-1).optional(),
+    definitions: derivedDefinitionsField,
   })
   .strict();
 

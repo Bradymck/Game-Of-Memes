@@ -50,6 +50,9 @@ export {
   RoomCodeSchema,
   CreateLobbyResponseSchema,
   JoinLobbyRequestSchema,
+  PendingDeckEntrySchema,
+  DeckEntrySchema,
+  deckEntryDefinitionId,
   LobbyStatusSchema,
   LobbySeatSchema,
   LobbyStateResponseSchema,
@@ -63,6 +66,8 @@ export {
 export type {
   CreateLobbyResponse,
   JoinLobbyRequest,
+  PendingDeckEntry,
+  DeckEntry,
   LobbyStatus,
   LobbySeat,
   LobbyStateResponse,

@@ -3,6 +3,8 @@ import {
   CreateLobbyResponseSchema,
   IdentityPayloadSchema,
   JoinLobbyRequestSchema,
+  PendingDeckEntrySchema,
+  deckEntryDefinitionId,
   LobbyStateResponseSchema,
   MatchTicketPayloadSchema,
   ReadyRequestSchema,
@@ -53,10 +55,77 @@ describe("JoinLobbyRequestSchema", () => {
     ).toThrow();
   });
 
-  it("rejects an individual definition id longer than 64 characters", () => {
+  it("rejects an individual definition id longer than 160 characters", () => {
     expect(() =>
-      JoinLobbyRequestSchema.parse({ deck: ["x".repeat(65)] }),
+      JoinLobbyRequestSchema.parse({ deck: ["x".repeat(161)] }),
     ).toThrow();
+  });
+
+  it("accepts a real Phase 2c rich-collection id shape (slug/name-hex8) well under the cap", () => {
+    const id = "vibe-most-wanted/vitalik-jumpterin-69815149";
+    expect(id.length).toBeLessThan(160);
+    expect(JoinLobbyRequestSchema.parse({ deck: [id] })).toEqual({
+      deck: [id],
+    });
+  });
+
+  // Phase 2c: a deck entry may also be a pending-card token reference —
+  // the server independently re-derives and verifies the claimed id from
+  // `contractAddress`/`tokenId` rather than trusting it (see
+  // `PendingDeckEntrySchema`'s own doc comment).
+  it("round-trips a deck mixing plain ids and pending-card token references", () => {
+    const req = {
+      deck: [
+        "common-pup",
+        {
+          definitionId: "mythic-y2kgames/tekken-1234abcd",
+          contractAddress: "0x3eA4861190176BcB192764B1496EbEB7e38bC366",
+          tokenId: "256",
+        },
+      ],
+    };
+    expect(JoinLobbyRequestSchema.parse(req)).toEqual(req);
+  });
+
+  it("rejects a pending-card entry with a malformed contractAddress", () => {
+    expect(() =>
+      JoinLobbyRequestSchema.parse({
+        deck: [
+          {
+            definitionId: "mythic-y2kgames/tekken-1234abcd",
+            contractAddress: "not-an-address",
+            tokenId: "256",
+          },
+        ],
+      }),
+    ).toThrow();
+  });
+
+  it("rejects a pending-card entry carrying an extra unknown field", () => {
+    expect(() =>
+      PendingDeckEntrySchema.parse({
+        definitionId: "mythic-y2kgames/tekken-1234abcd",
+        contractAddress: "0x3eA4861190176BcB192764B1496EbEB7e38bC366",
+        tokenId: "256",
+        owner: "0xSneakyExtraField000000000000000000000",
+      }),
+    ).toThrow();
+  });
+});
+
+describe("deckEntryDefinitionId", () => {
+  it("returns the string itself for a plain entry", () => {
+    expect(deckEntryDefinitionId("common-pup")).toBe("common-pup");
+  });
+
+  it("returns the claimed definitionId for a pending entry", () => {
+    expect(
+      deckEntryDefinitionId({
+        definitionId: "mythic-y2kgames/tekken-1234abcd",
+        contractAddress: "0x3eA4861190176BcB192764B1496EbEB7e38bC366",
+        tokenId: "256",
+      }),
+    ).toBe("mythic-y2kgames/tekken-1234abcd");
   });
 });
 

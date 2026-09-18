@@ -37,14 +37,61 @@ export type CreateLobbyResponse = z.infer<typeof CreateLobbyResponseSchema>;
  * out immediately instead of quietly acting on the wrong assumption.
  * `deck` is capped (finding 7: unbounded deck at join let a client send an
  * arbitrarily large array/strings before `validateDeck` ever ran at
- * `ready`) — `.max(deckSize)` items, each `.max(64)` chars, generous above
- * `DEFAULT_RULESET.deckSize` real definition-id lengths but nowhere near
- * unbounded; `apps/match`'s `Lobby` DO additionally runs the real
- * `validateDeck` at JOIN time now, not only at ready.
+ * `ready`) — `.max(deckSize)` items; `apps/match`'s `Lobby` DO
+ * additionally runs the real `validateDeck` at JOIN time now, not only at
+ * ready.
+ *
+ * Phase 2c: a deck ENTRY is either a plain definitionId string (a
+ * starter or already-PUBLISHED card — the server trusts nothing extra
+ * about these beyond what `validateDeckAgainstFormat` already checks), or
+ * a `PendingDeckEntrySchema` object carrying the owned NFT reference
+ * behind a claimed PENDING id (a design resolved locally but not yet in
+ * the published content manifest — see `@gom/content`'s
+ * `resolveOwnedInstances`). The server (`apps/match/src/content/
+ * resolvePending.ts`) NEVER trusts the client's own `definitionId` claim
+ * for one of these — it independently re-derives the id from
+ * `contractAddress`/`tokenId` (on-chain ownership + the vendor's resolved
+ * metadata) and rejects the whole deck (`INVALID_DECK_CLAIM`) if the
+ * claim doesn't match. A definitionId can run longer than a UUID once a
+ * rich design's picked name is folded in (`"<slug>/<name>-<hex8>"`) —
+ * `.max(160)` is generous headroom above the longest real id observed
+ * (43 chars as of Phase 2c) without being effectively unbounded.
  */
+const DEFINITION_ID_MAX_LENGTH = 160;
+
+export const PendingDeckEntrySchema = z
+  .object({
+    definitionId: z.string().min(1).max(DEFINITION_ID_MAX_LENGTH),
+    contractAddress: z
+      .string()
+      .regex(
+        /^0x[0-9a-fA-F]{40}$/,
+        "contractAddress must be 0x + 40 hex chars",
+      ),
+    tokenId: z.string().min(1).max(78),
+  })
+  .strict();
+export type PendingDeckEntry = z.infer<typeof PendingDeckEntrySchema>;
+
+export const DeckEntrySchema = z.union([
+  z.string().min(1).max(DEFINITION_ID_MAX_LENGTH),
+  PendingDeckEntrySchema,
+]);
+export type DeckEntry = z.infer<typeof DeckEntrySchema>;
+
+/** The definitionId a `DeckEntry` claims — the CLAIM only; the server
+ * never trusts this alone for a `PendingDeckEntry` (see the schema's own
+ * doc comment above) — `validateDeckAgainstFormat`'s structural checks
+ * (size, copy caps, known-id lookup) run against this claimed id for
+ * every entry, while `resolvePending.ts` separately re-derives and
+ * verifies it for the pending ones. */
+export function deckEntryDefinitionId(entry: DeckEntry): string {
+  return typeof entry === "string" ? entry : entry.definitionId;
+}
+
 export const JoinLobbyRequestSchema = z
   .object({
-    deck: z.array(z.string().min(1).max(64)).max(DEFAULT_RULESET.deckSize),
+    deck: z.array(DeckEntrySchema).max(DEFAULT_RULESET.deckSize),
   })
   .strict();
 export type JoinLobbyRequest = z.infer<typeof JoinLobbyRequestSchema>;
