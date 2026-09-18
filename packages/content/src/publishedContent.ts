@@ -46,6 +46,49 @@ const GENERATED_COLLECTIONS: readonly unknown[][] = [
   vibeMostWantedRaw,
 ];
 
+/**
+ * Finding 5 (Phase 6 review): a replay is only genuinely reproducible
+ * "from the database alone" if the database records enough to rebuild the
+ * EXACT `ContentRegistry` a match was played against — a version string +
+ * checksum (what `gom_content_versions` stored before this fix) proves
+ * nothing changed, but can't rebuild the registry itself. This is the
+ * shape `content:register-version` now writes into that table's
+ * `manifest` jsonb column: the full manifest metadata plus every raw
+ * `CardDefinition` (`definitions` — pre-validation, exactly what
+ * `parseCardDefinition` expects) needed to reconstruct
+ * `loadPublishedContent()`'s own `definitions`/`registry` independent of
+ * whatever content this repo currently has deployed.
+ */
+export interface StoredContentSnapshot {
+  manifest: ContentManifest;
+  /** Raw (unvalidated) card definitions, re-validated by
+   * `contentFromStoredSnapshot` via `parseCardDefinition` — the same
+   * "never trust already-stored JSON as already-correct" posture
+   * `loadPublishedContent()` itself takes for the generated files. */
+  definitions: unknown[];
+}
+
+/** Finding 5: rebuilds a `ContentRegistry` (+ validated definitions) from
+ * a `StoredContentSnapshot` — e.g. one read back out of
+ * `gom_content_versions.manifest` by `content_version`, entirely
+ * independent of whatever `generated/*.json` this repo currently ships.
+ * This is what makes a match's replay a genuine database-only guarantee:
+ * `createMatch` + folding `gom_match_commands` needs an `EngineContext`
+ * whose registry matches the content the match was ACTUALLY played
+ * against, not merely "whatever is deployed today". */
+export function contentFromStoredSnapshot(stored: StoredContentSnapshot): {
+  definitions: CardDefinition[];
+  registry: ContentRegistry;
+  contentVersion: string;
+} {
+  const definitions = stored.definitions.map((raw) => parseCardDefinition(raw));
+  return {
+    definitions,
+    registry: createRegistry(definitions),
+    contentVersion: stored.manifest.contentVersion,
+  };
+}
+
 export interface PublishedContent {
   /** The published snapshot's own manifest — `designs`/`joinIndex`/
    * `collections` metadata, per `manifest.ts`. */

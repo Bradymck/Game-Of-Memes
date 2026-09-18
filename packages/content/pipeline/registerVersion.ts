@@ -28,12 +28,22 @@
  * already registered updates its checksum/changelog rather than silently
  * no-op'ing, since a human might legitimately re-run it after editing the
  * changelog text.
+ *
+ * FINDING 5 (Phase 6 review): the row this script writes now also carries
+ * a `manifest` jsonb column — `{manifest, definitions}`, i.e. the full
+ * published `ContentManifest` PLUS every raw `CardDefinition` (both from
+ * `loadPublishedContent()`, the SAME loader `apps/web`/`apps/match` build
+ * their live `ContentRegistry` from) — not just a version string and a
+ * checksum. A version + checksum alone proves nothing changed but can't
+ * REBUILD the registry a match was played against; this column is what
+ * makes a match's replay genuinely reproducible from the database alone,
+ * independent of whatever content this repo happens to have deployed
+ * later. See `@gom/content`'s `contentFromStoredSnapshot`, the read side
+ * of this same shape.
  */
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { fnv1a32, toHex32 } from "../src/classifier/hash";
-import { ContentManifestSchema } from "../src/manifest";
+import { loadPublishedContent } from "../src/publishedContent";
+import type { StoredContentSnapshot } from "../src/publishedContent";
 
 function parseChangelogArg(): string | null {
   const args = process.argv.slice(2);
@@ -70,18 +80,12 @@ export function computeManifestChecksum(manifest: {
 }
 
 async function main(): Promise<void> {
-  const packageRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
-  const manifestPath = join(packageRoot, "generated", "manifest.json");
-  if (!existsSync(manifestPath)) {
-    throw new Error(
-      `content:register-version: ${manifestPath} does not exist — run ` +
-        "content:build (and content:publish) first.",
-    );
-  }
-
-  const manifest = ContentManifestSchema.parse(
-    JSON.parse(readFileSync(manifestPath, "utf8")),
-  );
+  // The SAME loader `apps/web`/`apps/match` build their live
+  // `ContentRegistry` from — see this file's own header comment on why
+  // (finding 5) this is what makes the row this script writes usable as
+  // the ACTUAL replay input, not just an audit trail.
+  const content = loadPublishedContent();
+  const manifest = content.manifest;
   // `publishedAt` is only set once `content:publish` has stamped this
   // manifest (see that script's own doc comment). Registering a
   // not-yet-`content:publish`-ed manifest is still allowed — this
@@ -105,6 +109,16 @@ async function main(): Promise<void> {
   const checksum = computeManifestChecksum(manifest);
   const changelog = parseChangelogArg();
 
+  // Finding 5: the full snapshot this version was actually built from —
+  // enough for `contentFromStoredSnapshot` to rebuild the exact
+  // `ContentRegistry` a match with this `content_version` was played
+  // against, read back by `content_version` alone, independent of
+  // whatever `generated/*.json` this repo ships later.
+  const snapshot: StoredContentSnapshot = {
+    manifest,
+    definitions: content.definitions,
+  };
+
   const response = await fetch(`${supabaseUrl}/rest/v1/gom_content_versions`, {
     method: "POST",
     headers: {
@@ -119,6 +133,7 @@ async function main(): Promise<void> {
         checksum,
         published_at: publishedAt,
         changelog,
+        manifest: snapshot,
       },
     ]),
   });

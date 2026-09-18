@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { computeManifestChecksum } from "../pipeline/registerVersion";
+import {
+  contentFromStoredSnapshot,
+  loadPublishedContent,
+  type StoredContentSnapshot,
+} from "../src/publishedContent";
 
 describe("computeManifestChecksum (content:register-version)", () => {
   it("is deterministic and independent of key insertion order", () => {
@@ -40,5 +45,25 @@ describe("computeManifestChecksum (content:register-version)", () => {
       },
     });
     expect(one).not.toBe(two);
+  });
+});
+
+// Finding 5: `content:register-version`'s POST body's `manifest` field
+// (built in `main()` exactly this way — see that file) must be a real,
+// reconstructable `StoredContentSnapshot`, not just documentation of the
+// shape. This exercises the exact construction `main()` performs (minus
+// the network call, which needs real env vars and isn't this test's job)
+// and round-trips it through `contentFromStoredSnapshot`.
+describe("the manifest snapshot content:register-version writes (finding 5)", () => {
+  it("built the same way main() builds it, is directly consumable by contentFromStoredSnapshot", () => {
+    const content = loadPublishedContent();
+    const snapshot: StoredContentSnapshot = {
+      manifest: content.manifest,
+      definitions: content.definitions,
+    };
+
+    const rebuilt = contentFromStoredSnapshot(snapshot);
+    expect(rebuilt.contentVersion).toBe(content.contentVersion);
+    expect(rebuilt.definitions.length).toBe(content.definitions.length);
   });
 });
