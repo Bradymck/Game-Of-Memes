@@ -1,4 +1,4 @@
-import type { CardDefinition } from "@gom/engine";
+import type { CardDefinition, ContentRegistry } from "@gom/engine";
 import type { CardInstance } from "../schema";
 import type { CollectionRegistryEntry } from "../registry/schema";
 import { isClassifiable } from "../registry/policy";
@@ -34,6 +34,17 @@ export interface ResolveOwnedInstancesInput {
   registry: readonly CollectionRegistryEntry[];
   contentVersion: string;
   manifest?: PublishedDesignLookup;
+  /**
+   * Finding #1 (BLOCKER): the published content snapshot's own
+   * `ContentRegistry` (`loadPublishedContent().registry`) — the ONLY
+   * correct source for a PUBLISHED definition's real `CardDefinition`
+   * object. See the block below for why `classify()` can never safely
+   * stand in for this lookup once a design is published. Optional so a
+   * pre-publish bootstrap caller (or an existing test with no real
+   * snapshot at all) still gets a usable, if classify()-derived, result
+   * instead of a required argument it doesn't have yet.
+   */
+  publishedRegistry?: ContentRegistry;
 }
 
 export interface DroppedOwnedItem {
@@ -255,17 +266,52 @@ export async function resolveOwnedInstances(
       instances.push(result.instance);
 
       if (!definitionsById.has(result.definitionId)) {
-        const meta = metadata as RawTokenMetadata;
-        const normalized = normalizeAttributes(
-          Array.isArray(meta.attributes) ? meta.attributes : undefined,
-        );
-        const displayName =
-          typeof meta.name === "string" ? meta.name : undefined;
-        const image = typeof meta.image === "string" ? meta.image : undefined;
-        definitionsById.set(
+        // Finding #1 (BLOCKER, verified live): a PUBLISHED id must be
+        // resolved BY ID from the published registry — never by calling
+        // `classify()` again here. `classify()` recomputes its own id
+        // (`designKey(normalized, ...)`) from THIS token's own live
+        // `normalized` attributes, which for a rich collection never
+        // include the collection's custom traits (a live tokenURI only
+        // ever carries the six standard attributes — see `resolveInstance
+        // .ts`'s header comment). `isRichDesign` therefore sees zero
+        // custom traits and `classify` falls through to the SPARSE
+        // `"<slug>/<rarity>-generic"` shape, whether or not this
+        // collection is actually rich — a definition whose `.id` does
+        // NOT match `result.definitionId` (the correct id, already
+        // resolved via the manifest's image join index above). Storing
+        // that mismatched object under the correct MAP key doesn't help:
+        // `createRegistry` indexes by the definition's OWN `.id` field,
+        // so the real id silently resolves to nothing (`UNKNOWN_CARD`)
+        // while a phantom, unreachable id sits in the registry instead.
+        const publishedDefinition = input.publishedRegistry?.get(
           result.definitionId,
-          classify(normalized, registryEntry, { displayName, image }),
         );
+        if (publishedDefinition) {
+          definitionsById.set(result.definitionId, publishedDefinition);
+        } else {
+          // Not published (the pending sentinel, or a not-yet-published
+          // sparse generic id) — there is no published definition to look
+          // up, so this is the one legitimate case left for classify() to
+          // synthesize a placeholder-art definition. Its own computed id
+          // is forced to `result.definitionId` regardless of what
+          // `classify` itself would have picked, so the map key and the
+          // definition's `.id` always agree.
+          const meta = metadata as RawTokenMetadata;
+          const normalized = normalizeAttributes(
+            Array.isArray(meta.attributes) ? meta.attributes : undefined,
+          );
+          const displayName =
+            typeof meta.name === "string" ? meta.name : undefined;
+          const image = typeof meta.image === "string" ? meta.image : undefined;
+          const definition = classify(normalized, registryEntry, {
+            displayName,
+            image,
+          });
+          definitionsById.set(result.definitionId, {
+            ...definition,
+            id: result.definitionId,
+          });
+        }
       }
     }
   }

@@ -1,4 +1,9 @@
-import { createRegistry, loadPublishedContent } from "@gom/content";
+import {
+  createRegistry,
+  loadPublishedContent,
+  manifestToPublishedDesignLookup,
+  type PublishedDesignLookup,
+} from "@gom/content";
 import type { CardDefinition, ContentRegistry } from "@gom/engine";
 
 /**
@@ -20,6 +25,15 @@ import type { CardDefinition, ContentRegistry } from "@gom/engine";
 export interface ContentSource {
   definitions: CardDefinition[];
   contentVersion: string;
+  /** Finding #3: the published manifest's own design lookup — the
+   * AUTHORITY `Lobby.ts` derives its `pendingDefinitionIds` set from
+   * (every id in a submitted deck that ISN'T in this manifest, and isn't
+   * a starter id, is pending). Deliberately the manifest, not
+   * `definitions`/the registry: the registry additionally contains the
+   * free starter set, which is never "pending" despite never appearing
+   * in `manifest.designs` either (it's synthetic, not classified from
+   * raw token data). */
+  manifest: PublishedDesignLookup;
 }
 
 export function getContentSource(_env: unknown): ContentSource {
@@ -27,6 +41,7 @@ export function getContentSource(_env: unknown): ContentSource {
   return {
     definitions: content.definitions,
     contentVersion: content.contentVersion,
+    manifest: manifestToPublishedDesignLookup(content.manifest),
   };
 }
 

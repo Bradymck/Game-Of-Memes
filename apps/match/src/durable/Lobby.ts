@@ -1,5 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
-import { validateDeckAgainstFormat, type DeckFormat } from "@gom/content";
+import {
+  validateDeckAgainstFormat,
+  isStarterDefinitionId,
+  type DeckFormat,
+} from "@gom/content";
 import type { PlayerId } from "@gom/engine";
 import {
   generateJti,
@@ -8,7 +12,11 @@ import {
   type LobbyStateResponse,
   type LobbyStatus,
 } from "@gom/protocol";
-import { buildContentRegistry, getContentSource } from "../content/registry";
+import {
+  buildContentRegistry,
+  getContentSource,
+  type ContentSource,
+} from "../content/registry";
 import type { Env } from "../env";
 import type { SeedRequestBody } from "./MatchRoom";
 
@@ -67,6 +75,33 @@ interface LobbyState {
 
 interface JoinRequestBody {
   deck: string[];
+}
+
+/**
+ * Finding #3 (MAJOR, verified live): both call sites below used to call
+ * `validateDeckAgainstFormat(deck, registry, ONLINE_FORMAT)` with NO
+ * fifth `options` argument — `ONLINE_FORMAT.allowPending: false` reads as
+ * "pending cards are rejected online", but `deck/format.ts`'s own pending
+ * check is gated on `options.pendingDefinitionIds` ALSO being supplied
+ * (`if (!format.allowPending && options.pendingDefinitionIds)`), so
+ * omitting it silently skipped the check entirely — the described
+ * protection never actually ran, for any deck, ever. The manifest (never
+ * the caller's own claim about which of ITS cards are pending) is the
+ * authority: any non-starter id in the deck that isn't in the published
+ * manifest is pending by definition. Starter ids are excluded even though
+ * they too are absent from `manifest.designs` (they're synthetic, never
+ * classified from raw token data) — they are never pending.
+ */
+function computePendingDefinitionIds(
+  deck: readonly string[],
+  source: ContentSource,
+): Set<string> {
+  const pending = new Set<string>();
+  for (const definitionId of deck) {
+    if (isStarterDefinitionId(definitionId)) continue;
+    if (!source.manifest.has(definitionId)) pending.add(definitionId);
+  }
+  return pending;
 }
 
 function emptyLobby(roomCode: string): LobbyState {
@@ -191,7 +226,14 @@ export class Lobby extends DurableObject<Env> {
     // `ONLINE_FORMAT` (rejects pending/unpublished designs).
     const source = getContentSource(this.env);
     const registry = buildContentRegistry(source);
-    const deckCheck = validateDeckAgainstFormat(deck, registry, ONLINE_FORMAT);
+    const pendingDefinitionIds = computePendingDefinitionIds(deck, source);
+    const deckCheck = validateDeckAgainstFormat(
+      deck,
+      registry,
+      ONLINE_FORMAT,
+      undefined,
+      { pendingDefinitionIds },
+    );
     if (!deckCheck.ok) {
       return new Response(
         JSON.stringify({
@@ -272,10 +314,17 @@ export class Lobby extends DurableObject<Env> {
     const registry = buildContentRegistry(source);
     const deckErrors: Record<PlayerId, unknown> = {};
     for (const id of lobby.seatOrder) {
+      const seatDeck = lobby.seats[id]!.deck;
+      const pendingDefinitionIds = computePendingDefinitionIds(
+        seatDeck,
+        source,
+      );
       const result = validateDeckAgainstFormat(
-        lobby.seats[id]!.deck,
+        seatDeck,
         registry,
         ONLINE_FORMAT,
+        undefined,
+        { pendingDefinitionIds },
       );
       if (!result.ok) deckErrors[id] = result.errors;
     }

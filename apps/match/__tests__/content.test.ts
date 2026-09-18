@@ -106,6 +106,39 @@ describe("apps/match content loading (stage 2b)", () => {
     expect(body.reason).toBe("INVALID_DECK");
   });
 
+  it("MAJOR regression (finding #3): a deck id absent from the published manifest is rejected with a PENDING_CARD error, not silently skipped", async () => {
+    // Before the fix, `Lobby.ts` never passed `pendingDefinitionIds` to
+    // `validateDeckAgainstFormat`, so `ONLINE_FORMAT.allowPending: false`
+    // never actually ran the pending check — the described protection was
+    // dead code. A namespaced, well-formed-looking id that simply isn't
+    // in the published manifest (never a starter id) exercises the exact
+    // code path `computePendingDefinitionIds` adds.
+    const deck = Array<string>(30).fill("based-kids/not-yet-published");
+    const identityToken = await mintIdentityToken("pending-p1");
+    const createRes = await callWorker("/lobby", {
+      method: "POST",
+      headers: authHeader(identityToken),
+    });
+    const { roomCode } = await jsonBody<CreateLobbyResponse>(createRes);
+
+    const joinRes = await callWorker(`/lobby/${roomCode}/join`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...authHeader(identityToken),
+      },
+      body: JSON.stringify({ deck }),
+    });
+    expect(joinRes.status).toBe(422);
+    const body = await jsonBody<{
+      ok: false;
+      reason: string;
+      errors: { code: string; message: string }[];
+    }>(joinRes);
+    expect(body.reason).toBe("INVALID_DECK");
+    expect(body.errors.some((e) => e.code === "PENDING_CARD")).toBe(true);
+  });
+
   it("a legal all-starter deck (unaffected by the cutover) still joins fine", async () => {
     const identityToken = await mintIdentityToken("starter-p1");
     const createRes = await callWorker("/lobby", {

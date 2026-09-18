@@ -5,6 +5,7 @@ import {
   isGenericDefinitionId,
   type DeckError,
 } from "../validateDeck";
+import { STARTER_SET } from "../starter";
 
 /**
  * Format-level rules layered on top of `validateDeck`'s fixed structural
@@ -57,18 +58,28 @@ export const UNRESTRICTED_FORMAT: DeckFormat = Object.freeze({
   allowPending: true,
 });
 
-const STARTER_ID_PATTERN = /^(common|rare|epic|legendary|mythic)-/;
+/**
+ * Finding #2 (BLOCKER, verified live): this used to be a regex,
+ * `/^(common|rare|epic|legendary|mythic)-/`, matching any id whose first
+ * path segment happens to START WITH one of those five words — which
+ * isn't unique to `starter.ts`'s own `"<rarity>-<name>"` shape at all. A
+ * real generated COLLECTION SLUG can (and does) start with the same
+ * words: every one of `mythic-y2kgames`'s 40 real definition ids (e.g.
+ * `"mythic-y2kgames/final-fantasy"`) matched this pattern, so
+ * `/api/collection` classified all 40 as "starter" and the deck builder
+ * hid a real y2k holder's entire collection. Membership in a Set built
+ * from the real `STARTER_SET` ids is the only check that can't have this
+ * false-positive: a starter id is exactly one of these 41 literal
+ * strings, never a prefix match against an unrelated collection slug.
+ */
+const STARTER_DEFINITION_IDS: ReadonlySet<string> = new Set(
+  STARTER_SET.map((d) => d.id),
+);
 
-/** Whether `definitionId` looks like one of `starter.ts`'s own ids
- * (`"common-pup"`, `"legendary-titan"`, ...). Pattern-based rather than an
- * imported list from `starter.ts` to avoid a format-rules module needing
- * to import the entire starter set just to build a lookup Set — every
- * `STARTER_SET` id already follows this exact `"<rarity>-<name>"` shape
- * (`starter.ts`'s own `creature`/`spell`/`artifact` helpers never produce
- * anything else), and it's covered by a test that walks the real
- * `STARTER_SET` and asserts every id matches. */
+/** Whether `definitionId` is one of `starter.ts`'s own `STARTER_SET` ids
+ * — exact membership, not a pattern (see the BLOCKER fix note above). */
 export function isStarterDefinitionId(definitionId: string): boolean {
-  return STARTER_ID_PATTERN.test(definitionId);
+  return STARTER_DEFINITION_IDS.has(definitionId);
 }
 
 export type FormatDeckError = DeckError;

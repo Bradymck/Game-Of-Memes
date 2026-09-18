@@ -1,6 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
+import { readFileSync, readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { resolveOwnedInstances } from "../src/chain/resolveOwnedInstances";
 import { COLLECTION_REGISTRY } from "../src/registry/index";
+import { createRegistry } from "../src/registry";
+import { loadPublishedContent } from "../src/publishedContent";
+import { manifestToPublishedDesignLookup } from "../src/manifest";
+import {
+  TokenSampleFileSchema,
+  type TokenSampleFile,
+} from "../src/pipeline/tokenSample";
 import type {
   ChainReader,
   WieldOwnerFetch,
@@ -315,5 +325,149 @@ describe("resolveOwnedInstances", () => {
     expect(result.instances).toHaveLength(2);
     expect(result.definitions).toHaveLength(1);
     expect(result.definitions[0]!.id).toBe("based-kids/common-generic");
+  });
+});
+
+/**
+ * BLOCKER regression (finding #1): before this fix, the `definitionsById`
+ * map in `resolveOwnedInstances` stored `classify(...)`'s output — whose
+ * OWN `.id` field is recomputed from the live token's incomplete
+ * attributes — under the correct `result.definitionId` key. For a rich,
+ * PUBLISHED collection this produced a definition object whose `.id`
+ * never matched the map key it was stored under (always the sparse
+ * `"<slug>/<rarity>-generic"` shape instead of the real per-design id).
+ * `createRegistry` indexes by a definition's OWN `.id`, so the real,
+ * correctly-resolved id silently became unreachable (`UNKNOWN_CARD`) even
+ * though `resolveOwnedInstances` returned it as the instance's
+ * `definitionId` — the real bug a `vibe-most-wanted`/`mythic-y2kgames`
+ * holder hit in production. Replaying every committed live token sample
+ * (`raw/tokens/*.json`, the same fixtures the round-trip gate uses)
+ * through the REAL wrapper (not just `resolveInstance`) is the only way
+ * to catch this: `roundTrip.test.ts` calls `resolveInstance` directly and
+ * never exercises this file's own `definitionsById`/`classify()` bug.
+ */
+describe("resolveOwnedInstances — finding #1 (BLOCKER): every returned definition's .id matches its instance's definitionId", () => {
+  const __dirname = dirname(fileURLToPath(import.meta.url));
+  const TOKENS_DIR = join(__dirname, "..", "raw", "tokens");
+
+  function loadTokenSampleFiles(): TokenSampleFile[] {
+    return readdirSync(TOKENS_DIR)
+      .filter((f) => f.endsWith(".json"))
+      .map((f) =>
+        TokenSampleFileSchema.parse(
+          JSON.parse(readFileSync(join(TOKENS_DIR, f), "utf8")),
+        ),
+      );
+  }
+
+  /** Resolves every committed sample for one collection through the real
+   * `resolveOwnedInstances` wrapper, wiring `wieldFetch`/`chain`/
+   * `metadataFetch` fakes straight off the committed fixture data (no
+   * network) but exercising every real line of production code from
+   * pagination through `classify()`/registry lookup. */
+  async function resolveSampleFile(file: TokenSampleFile) {
+    const registryEntry = COLLECTION_REGISTRY.find(
+      (e) => e.collectionSlug === file.collectionSlug,
+    )!;
+    const owner = "0xSampleOwner000000000000000000000000000";
+    const metadataByTokenId = new Map(
+      file.samples.map((s) => [s.tokenId, s.metadata]),
+    );
+
+    const wieldFetch: WieldOwnerFetch = vi.fn().mockResolvedValue({
+      items: file.samples.map((s) => ({
+        contractAddress: file.contractAddress,
+        tokenId: s.tokenId,
+      })),
+    });
+    const chain: ChainReader = {
+      getOwners: vi.fn().mockResolvedValue(file.samples.map(() => owner)),
+      // The exact numeric value doesn't matter to classification (only
+      // the metadata's own Rarity string does) — just needs to be > 0 so
+      // the "unopened" gate doesn't drop every sample.
+      getRarities: vi.fn().mockResolvedValue(file.samples.map(() => 1)),
+      getTokenURIs: vi
+        .fn()
+        .mockResolvedValue(file.samples.map((s) => `sample://${s.tokenId}`)),
+    };
+    const metadataFetch: MetadataFetch = vi
+      .fn()
+      .mockImplementation(async (uri: string) => {
+        const tokenId = uri.replace("sample://", "");
+        return metadataByTokenId.get(tokenId);
+      });
+
+    const content = loadPublishedContent();
+    const manifest = manifestToPublishedDesignLookup(content.manifest);
+
+    return resolveOwnedInstances({
+      owner,
+      wieldFetch,
+      chain,
+      metadataFetch,
+      registry: COLLECTION_REGISTRY,
+      contentVersion: content.contentVersion,
+      manifest,
+      publishedRegistry: content.registry,
+    });
+  }
+
+  it("resolves every committed sample (rich and sparse collections) with definitions whose .id matches the instance's definitionId", async () => {
+    const files = loadTokenSampleFiles();
+    expect(files.length).toBeGreaterThan(0);
+
+    let checked = 0;
+    for (const file of files) {
+      const result = await resolveSampleFile(file);
+      for (const instance of result.instances) {
+        checked++;
+        const match = result.definitions.find(
+          (d) => d.id === instance.definitionId,
+        );
+        expect(
+          match,
+          `${file.collectionSlug}#${instance.tokenId}: no returned definition has .id === "${instance.definitionId}"`,
+        ).toBeDefined();
+        expect(match!.id).toBe(instance.definitionId);
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  it("the client-composed registry (this file's own definitions) and the server's published registry agree on both a rich card and a sparse card", async () => {
+    const files = loadTokenSampleFiles();
+    const richFile = files.find(
+      (f) =>
+        COLLECTION_REGISTRY.find((e) => e.collectionSlug === f.collectionSlug)!
+          .richTraitKeys.length > 0,
+    )!;
+    const sparseFile = files.find(
+      (f) =>
+        COLLECTION_REGISTRY.find((e) => e.collectionSlug === f.collectionSlug)!
+          .richTraitKeys.length === 0,
+    )!;
+    expect(richFile).toBeDefined();
+    expect(sparseFile).toBeDefined();
+
+    const serverRegistry = loadPublishedContent().registry;
+
+    for (const file of [richFile, sparseFile]) {
+      const result = await resolveSampleFile(file);
+      const clientRegistry = createRegistry(result.definitions);
+      const publishedInstances = result.instances.filter((i) => !i.pending);
+      expect(publishedInstances.length).toBeGreaterThan(0);
+      for (const instance of publishedInstances) {
+        const id = instance.definitionId;
+        // Finding #1's actual claim: a client composing its OWN registry
+        // from resolveOwnedInstances' output validates a deck containing
+        // this card EXACTLY as the server (which only ever sees the
+        // published snapshot) would — same has(), same get() — for both a
+        // rich card (vibe-most-wanted/mythic-y2kgames) and a sparse card
+        // (based-kids and friends).
+        expect(clientRegistry.has(id)).toBe(true);
+        expect(serverRegistry.has(id)).toBe(true);
+        expect(clientRegistry.get(id)).toEqual(serverRegistry.get(id));
+      }
+    }
   });
 });

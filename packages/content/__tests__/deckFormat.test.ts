@@ -23,6 +23,24 @@ describe("isStarterDefinitionId", () => {
     expect(isStarterDefinitionId("legacy/0xabc-1")).toBe(false);
     expect(isStarterDefinitionId("synthetic/token-1-1")).toBe(false);
   });
+
+  it("BLOCKER regression (finding #2): a real mythic-y2kgames id is NOT treated as a starter card, even though it starts with a rarity word", () => {
+    // The old regex (`/^(common|rare|epic|legendary|mythic)-/`) matched
+    // ANY id whose first path segment starts with one of these words —
+    // including a real generated collection SLUG that happens to, like
+    // this one. Every one of `mythic-y2kgames`'s 40 real ids has this
+    // exact shape.
+    expect(isStarterDefinitionId("mythic-y2kgames/final-fantasy")).toBe(false);
+    expect(isStarterDefinitionId("mythic-y2kgames/final-fantasy-174700")).toBe(
+      false,
+    );
+  });
+
+  it("still matches a real starter id that happens to share a rarity-word prefix with the y2k collection slug", () => {
+    // Confirms the fix isn't simply "exclude anything with a slash" — a
+    // literal STARTER_SET id starting with "mythic-" must still match.
+    expect(isStarterDefinitionId("mythic-worldstone")).toBe(true);
+  });
 });
 
 describe("isGenericDefinitionId — stage 2a collapsed-sparse-design ids", () => {

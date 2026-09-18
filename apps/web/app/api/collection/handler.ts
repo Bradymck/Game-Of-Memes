@@ -119,6 +119,11 @@ export async function handleCollectionRequest(
       registry: COLLECTION_REGISTRY,
       contentVersion: content.contentVersion,
       manifest,
+      // Finding #1: resolve a PUBLISHED id's real `CardDefinition` by id
+      // from the published snapshot's own registry — never by
+      // re-classifying a live token's own (necessarily incomplete)
+      // attributes. See `resolveOwnedInstances.ts`'s own comment.
+      publishedRegistry: content.registry,
     });
   } catch (err) {
     // Never publish a raw upstream error to the client — a Wield/RPC
