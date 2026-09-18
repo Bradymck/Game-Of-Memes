@@ -139,22 +139,31 @@ describe("GET /api/collection", () => {
     });
   });
 
-  it("counts a NO_DESIGN_MATCH resolution as pending", async () => {
+  it("counts a NO_METADATA resolution (rich collection, on-chain-tokenURI fallback, no computedMetadataId) as pending", async () => {
+    // Phase 2c: the owner-listing item carries no `computedMetadataId`/
+    // `metadata` (a malformed upstream row — the only way this fallback
+    // path is ever reached for a real, opened token, since a normal
+    // `includeMetadata=true` fetch always carries both), so
+    // `resolveOwnedInstances` falls back to the on-chain `tokenURI()` +
+    // `metadataFetch` flow. A RICH collection's fallback token has no
+    // safe way to identify which design it is (a tokenURI never carries
+    // a vendor `computedMetadataId`) — it resolves `pending` with
+    // `NO_METADATA`, unlike a sparse collection's fallback token, which
+    // still resolves cleanly from on-chain rarity alone.
+    const MYTHIC = COLLECTION_REGISTRY.find(
+      (e) => e.collectionSlug === "mythic-y2kgames",
+    )!;
     const wieldFetch: WieldOwnerFetch = vi.fn().mockResolvedValue({
-      items: [{ contractAddress: BASED_KIDS.contractAddress, tokenId: "2" }],
+      items: [{ contractAddress: MYTHIC.contractAddress, tokenId: "2" }],
     });
     const chain: ChainReader = {
       getOwners: vi.fn().mockResolvedValue([OWNER]),
       getRarities: vi.fn().mockResolvedValue([1]),
       getTokenURIs: vi.fn().mockResolvedValue(["https://example.test/2.json"]),
     };
-    // An image from a host that is NOT one of based-kids' own known
-    // image hosts — resolveInstance can't safely fall back to the
-    // sparse generic id for it, so it resolves as pending with no real
-    // definition match.
     const metadataFetch: MetadataFetch = vi.fn().mockResolvedValue({
-      name: "Based Kids #2",
-      image: "https://untrusted-host.example/2.png",
+      name: "Mythic y2kGames #2",
+      image: "https://example.test/2.png",
       attributes: [{ trait_type: "Rarity", value: "Common" }],
     });
 

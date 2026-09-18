@@ -8,29 +8,40 @@
  * published content snapshot, proxied through this same-origin route so
  * no third-party image host is ever embedded directly in a page an
  * opponent's browser loads. The allowlist is BY DEFINITION ID, resolved
- * server-side against the published manifest — never a client-supplied
- * URL. An id absent from `manifest.designs` (unknown, or a real but
- * still-`pending` design that hasn't been published yet) 404s; nothing
- * about this route can be used to fetch an arbitrary URL.
+ * server-side — never a client-supplied URL.
+ *
+ * Phase 2c: a PENDING id (absent from `manifest.designs`) is no longer
+ * an automatic 404 — pending cards are now playable online (verified
+ * server-side by `apps/match`'s `resolvePending.ts`), so their art needs
+ * to render too, including the OPPONENT's pending card, whose owning
+ * wallet this browser never called `/api/collection` for. This route
+ * resolves a pending id's real vendor image URL from `/api/collection`'s
+ * own cache (`getCachedPendingDefinition` — the SAME cache that route
+ * already populated; no second network/chain call, no client-supplied
+ * URL, no owner parameter needed at all — see that function's own doc
+ * comment for why a pending id is globally, not per-owner, unique). An
+ * id that's neither published nor found in the cache still 404s, exactly
+ * as before.
  *
  * Finding #7 (MINOR, verified live): the ALLOWLIST already stops this
  * route from fetching an arbitrary URL, but it did nothing to bound a
  * slow, huge, or wrongly-typed response from the one host it DOES trust
- * (`entry.sourceImageUrl`, the third-party vendor's own image host) — no
- * fetch timeout (a hanging upstream held the request open indefinitely),
- * no response size cap (an upstream returning gigabytes would be buffered
- * into memory in full via `arrayBuffer()` before this route could reject
- * it), no content-type check (a compromised/misconfigured upstream
- * returning `text/html` or an octet stream would still be served to the
- * client with whatever content-type it claims), and no rate limit (every
- * OTHER route this app exposes — `/api/collection`, `/api/lobby/
- * identity` — already has one; this was the one gap). All four added
- * below, same postures already established elsewhere in this app.
+ * (the third-party vendor's own image host) — no fetch timeout (a
+ * hanging upstream held the request open indefinitely), no response size
+ * cap (an upstream returning gigabytes would be buffered into memory in
+ * full via `arrayBuffer()` before this route could reject it), no
+ * content-type check (a compromised/misconfigured upstream returning
+ * `text/html` or an octet stream would still be served to the client
+ * with whatever content-type it claims), and no rate limit (every OTHER
+ * route this app exposes — `/api/collection`, `/api/lobby/identity` —
+ * already has one; this was the one gap). All four added below, same
+ * postures already established elsewhere in this app.
  */
 import { NextRequest, NextResponse } from "next/server";
 import { loadPublishedContent } from "@gom/content";
 import { clientIp } from "../../../lib/identity/handleIdentityRequest";
 import { checkRateLimit } from "../../../lib/identity/rateLimit";
+import { getCachedPendingDefinition } from "../collection/handler";
 
 export interface CardImageRouteDeps {
   /** Fetches the manifest's recorded `sourceImageUrl` for a known id,
@@ -143,12 +154,21 @@ export async function handleCardImageRequest(
   }
 
   const { manifest } = loadPublishedContent();
-  const entry = manifest.designs[id];
-  if (!entry) {
-    // Unknown id, OR a real id that simply isn't published yet — both
-    // get the same 404. Distinguishing "pending" from "never existed"
-    // here would let a caller enumerate which not-yet-published designs
-    // exist, which this route has no business revealing.
+  const publishedEntry = manifest.designs[id];
+
+  let sourceImageUrl: string | undefined = publishedEntry?.sourceImageUrl;
+  if (!sourceImageUrl) {
+    // Phase 2c: not published — try resolving a PENDING id's real vendor
+    // image from `/api/collection`'s own cache (never a client-supplied
+    // URL — see `getCachedPendingDefinition`'s own doc comment for why
+    // no owner parameter is needed).
+    sourceImageUrl = getCachedPendingDefinition(id)?.metadata.image;
+  }
+  if (!sourceImageUrl) {
+    // Unknown id, a real id that simply isn't published AND isn't in the
+    // cache yet either. Distinguishing these here would let a caller
+    // enumerate which not-yet-published designs exist, which this route
+    // has no business revealing — one 404 for all of them.
     return new NextResponse(null, { status: 404 });
   }
 
@@ -156,7 +176,7 @@ export async function handleCardImageRequest(
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   let upstream: Response;
   try {
-    upstream = await deps.imageFetch(entry.sourceImageUrl, controller.signal);
+    upstream = await deps.imageFetch(sourceImageUrl, controller.signal);
   } catch (err) {
     console.error("/api/card-image: upstream fetch failed", err);
     return new NextResponse(null, { status: 502 });

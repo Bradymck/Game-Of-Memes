@@ -20,6 +20,7 @@ import {
   LobbyStateResponseSchema,
   ReadyResponseSchema,
   type CreateLobbyResponse,
+  type DeckEntry,
   type LobbyStateResponse,
   type ReadyResponse,
 } from "@gom/protocol";
@@ -116,12 +117,15 @@ export async function createLobby(
 }
 
 /** `POST /lobby/:code/join` — occupies the next open seat with `deck`
- * (definition ids; validated server-side by the real `validateDeck`, not
- * re-checked here). */
+ * (definition ids, validated server-side by the real `validateDeck`; a
+ * PENDING id must instead be a `PendingDeckEntry` object carrying the
+ * owned NFT's `{contractAddress, tokenId}`, independently re-verified
+ * server-side by `resolvePending.ts` — see `@gom/protocol`'s
+ * `PendingDeckEntrySchema` doc comment). */
 export async function joinLobby(
   identityToken: string,
   roomCode: string,
-  deck: string[],
+  deck: DeckEntry[],
 ): Promise<LobbyStateResponse> {
   const response = await lobbyFetch(identityToken, `/lobby/${roomCode}/join`, {
     method: "POST",

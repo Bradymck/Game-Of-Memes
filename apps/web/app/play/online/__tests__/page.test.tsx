@@ -153,6 +153,10 @@ describe("OnlinePlayPage", () => {
       rejection: null,
       matchId: "m1",
       disconnect: vi.fn(),
+      // Phase 2c: server-derived pending-card definitions — `{}` (the
+      // common case, no pending cards in this match) for every one of
+      // this suite's own mocked sessions.
+      definitions: {},
     });
     sessionStorage.clear();
   });

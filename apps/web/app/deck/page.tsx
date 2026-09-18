@@ -155,7 +155,7 @@ export default function DeckBuilderPage() {
             >
               {pending} card{pending === 1 ? "" : "s"} still pending review: not
               shown here yet, but usable directly from Play with my collection
-              for solo practice.
+              for solo practice, or online — verified at match start.
             </p>
           )}
         </div>

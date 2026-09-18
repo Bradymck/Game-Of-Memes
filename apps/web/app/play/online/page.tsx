@@ -1,10 +1,22 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { validateDeckAgainstFormat, type DeckFormat } from "@gom/content";
-import type { ContentRegistry } from "@gom/engine";
-import type { LobbyStateResponse, ReadyResponse } from "@gom/protocol";
+import { createRegistry } from "@gom/content";
+import type { CardDefinition, ContentRegistry } from "@gom/engine";
+import type {
+  DeckEntry,
+  LobbyStateResponse,
+  ReadyResponse,
+} from "@gom/protocol";
 import { GameBoard } from "@/components/game-board";
 import {
   buildCollectionDeck,
@@ -27,18 +39,19 @@ import { useOnlineMatch } from "@/lib/useOnlineMatch";
 import { cn } from "@/lib/utils";
 
 /**
- * Stage 2b: mirrors `apps/match`'s own `Lobby.ts` `ONLINE_FORMAT` exactly
- * (`allowPending: false` — a match pins one published `contentVersion`,
- * so a card only locally visible because it isn't published yet can't
- * ride along). This is a CLIENT-SIDE PREVIEW only, so a player sees a
- * clean deck get submitted instead of a surprise 422 — the match server's
- * own copy of this same format is still the actual authority; nothing
- * here weakens that.
+ * Mirrors `apps/match`'s own `Lobby.ts` `ONLINE_FORMAT` exactly. Phase
+ * 2c: `allowPending: true` — a pending card (a design resolved locally
+ * but not yet in the published manifest) is now allowed online, verified
+ * server-side by `resolvePending.ts` from the token reference
+ * `lib/decks.ts`'s `buildCollectionDeck` attaches to it (copy: "verified
+ * at match start"). This is a CLIENT-SIDE PREVIEW only — the match
+ * server's own copy of this same format is still the actual authority;
+ * nothing here weakens that.
  */
 const ONLINE_FORMAT: DeckFormat = Object.freeze({
   name: "online",
   policy: "unrestricted",
-  allowPending: false,
+  allowPending: true,
 });
 
 /**
@@ -136,9 +149,16 @@ function OnlineMatchContent() {
    * component state (nothing here needs a re-render just because the
    * TOKEN rotated). */
   const identityRef = useRef<MintedIdentity | null>(null);
-  const deckRef = useRef<{ registry: ContentRegistry; deck: string[] } | null>(
-    null,
-  );
+  const deckRef = useRef<{
+    registry: ContentRegistry;
+    deck: DeckEntry[];
+    /** Phase 2c: the definitions `registry` was built from — kept so
+     * `OnlineMatch` can re-merge them with `useOnlineMatch`'s own
+     * server-derived `definitions` (the OPPONENT's pending cards, or
+     * this seat's own if this wallet's `/api/collection` cache happened
+     * to be stale) into one combined registry once the match connects. */
+    definitions: CardDefinition[];
+  } | null>(null);
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const refreshTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   /** Finding 10: consecutive poll-tick failures — reset to 0 on every
@@ -153,20 +173,31 @@ function OnlineMatchContent() {
   }, []);
 
   /**
-   * Stage 2b: offers, in order — a saved built deck (`lib/deckStore.ts`,
-   * from `app/deck/page.tsx`) if it's still legal against the wallet's
-   * current collection; otherwise a fresh `buildCollectionDeck` sample of
-   * the wallet's own collection; otherwise the starter-set default this
-   * page always used before. Both wallet-backed options are validated
-   * against `ONLINE_FORMAT` (`allowPending: false`) — a pending card
-   * never reaches the match server's own join check having looked legal
-   * here first. Reads whatever `collectionRef` already has AT THIS
-   * MOMENT rather than awaiting `useCollection`'s fetch — this mount
-   * effect joins the room immediately (unchanged timing from before this
-   * stage); a collection that hasn't finished loading yet simply falls
-   * back to the starter deck, same as a wallet with no collection at all.
+   * Offers, in order — a saved built deck (`lib/deckStore.ts`, from
+   * `app/deck/page.tsx`) if it's still legal against the wallet's current
+   * collection; otherwise a fresh `buildCollectionDeck` sample of the
+   * wallet's own collection; otherwise the starter-set default this page
+   * always used before. Reads whatever `collectionRef` already has AT
+   * THIS MOMENT rather than awaiting `useCollection`'s fetch — this mount
+   * effect joins the room immediately; a collection that hasn't finished
+   * loading yet simply falls back to the starter deck, same as a wallet
+   * with no collection at all.
+   *
+   * Phase 2c: a saved built deck (`getBuiltDeck()`) is still submitted as
+   * bare id strings — `lib/deckStore.ts` doesn't (yet) persist a pending
+   * card's token reference alongside its id, so a saved deck containing a
+   * pending card will fail the ONLINE join (the server can't verify a
+   * claim with no reference attached) even though `ONLINE_FORMAT.
+   * allowPending` is `true`. A freshly-sampled `buildCollectionDeck` call
+   * (the fallback right below, and the common case for a wallet with no
+   * saved deck yet) DOES attach the reference for every pending slot —
+   * see that function's own `BuildCollectionDeckResult.deck` doc comment.
    */
-  function chooseOnlineDeck(): { registry: ContentRegistry; deck: string[] } {
+  function chooseOnlineDeck(): {
+    registry: ContentRegistry;
+    deck: DeckEntry[];
+    definitions: CardDefinition[];
+  } {
     const current = collectionRef.current;
     // Regardless of which deck this SEAT submits, the local `GameBoard`
     // also has to render whatever the OPPONENT plays — a different
@@ -175,8 +206,12 @@ function OnlineMatchContent() {
     // catalog plus this wallet's own possibly-pending extras) resolves
     // any real card either seat could hold; a truly deck-illegal id never
     // reaches either seat's board regardless (the match server rejects it
-    // at join, per `Lobby.ts`'s own `ONLINE_FORMAT` check).
+    // at join, per `Lobby.ts`'s own `ONLINE_FORMAT` check). The OPPONENT's
+    // own pending cards aren't in `current.definitions` at all — those
+    // arrive later via `useOnlineMatch`'s `definitions` (server-derived,
+    // from `welcome`/`resync`) and get merged in by `OnlineMatch` below.
     const registry = fullCatalogRegistry(current.definitions);
+    const definitions = current.definitions;
     if (current.instances.length > 0) {
       const built = getBuiltDeck();
       if (built) {
@@ -186,7 +221,7 @@ function OnlineMatchContent() {
           ONLINE_FORMAT,
         );
         if (validation.ok) {
-          return { registry, deck: built.definitionIds };
+          return { registry, deck: built.definitionIds, definitions };
         }
       }
       const sampled = buildCollectionDeck(
@@ -195,10 +230,14 @@ function OnlineMatchContent() {
         { format: ONLINE_FORMAT },
       );
       if (sampled.info.validation.ok) {
-        return { registry, deck: sampled.deck };
+        return { registry, deck: sampled.deck, definitions };
       }
     }
-    return { registry, deck: getStarterDeck(randomSeed()).deck };
+    return {
+      registry,
+      deck: getStarterDeck(randomSeed()).deck,
+      definitions,
+    };
   }
 
   const stopPolling = useCallback(() => {
@@ -405,8 +444,8 @@ function OnlineMatchContent() {
   }, [router, stopPolling]);
 
   if (state.kind === "match") {
-    const registry = deckRef.current?.registry;
-    if (!registry) {
+    const baseDefinitions = deckRef.current?.definitions;
+    if (!baseDefinitions) {
       // Structurally unreachable — `deckRef.current` is set in the same
       // `start()` call that eventually produces a "match" state — but
       // typed defensively rather than a non-null assertion.
@@ -417,7 +456,7 @@ function OnlineMatchContent() {
         matchId={state.matchId}
         ticket={state.ticket}
         identityToken={state.identityToken}
-        registry={registry}
+        baseDefinitions={baseDefinitions}
         getIdentityToken={getIdentityToken}
         onExit={handleLeave}
       />
@@ -563,14 +602,20 @@ function OnlineMatch({
   matchId,
   ticket,
   identityToken,
-  registry,
+  baseDefinitions,
   getIdentityToken,
   onExit,
 }: {
   matchId: string;
   ticket?: string;
   identityToken: string;
-  registry: ContentRegistry;
+  /** This seat's own wallet-resolved definitions (`chooseOnlineDeck`'s
+   * `fullCatalogRegistry` input) — merged below with `session.
+   * definitions` (server-derived, from `welcome`/`resync`) into the ONE
+   * registry `GameBoard` renders from, so a pending card is correctly
+   * resolvable whether this wallet already knew about it or only learned
+   * of it (the OPPONENT's own pending card) once the match connected. */
+  baseDefinitions: CardDefinition[];
   getIdentityToken: () => Promise<string>;
   onExit: () => void;
 }) {
@@ -580,6 +625,19 @@ function OnlineMatch({
     ticket,
     getIdentityToken,
   });
+
+  // Phase 2c: recomputed whenever the server delivers a new derived
+  // definition (rare — at most once per match, on the first welcome/
+  // resync that carries any) — `session.definitions` starts `{}` and
+  // only grows, so this never drops a definition already merged in.
+  const registry = useMemo(
+    () =>
+      createRegistry([
+        ...baseDefinitions,
+        ...Object.values(session.definitions ?? {}),
+      ]),
+    [baseDefinitions, session.definitions],
+  );
 
   return (
     <main className="h-screen w-screen overflow-hidden">

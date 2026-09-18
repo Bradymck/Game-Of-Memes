@@ -111,6 +111,39 @@ export function resetCollectionCacheForTests(): void {
   cache.clear();
 }
 
+/**
+ * Phase 2c: `/api/card-image`'s only way to resolve a PENDING id's real
+ * vendor image URL server-side — never from a client-supplied URL (per
+ * the plan's "Art" rule), and never keyed by a specific owner: a pending
+ * `definitionId` is globally unique (keyed on the design's own
+ * `computedMetadataId` — see `@gom/content`'s `classifier/designKey.ts`)
+ * and its `metadata.image` is a property of the DESIGN, not of whichever
+ * wallet happens to hold it, so `game-board.tsx`'s rendering code (which
+ * may be drawing the OPPONENT's card, whose wallet this browser never
+ * called `/api/collection` for at all) doesn't need to know or send an
+ * owner address to resolve it — only the id.
+ *
+ * Scans every currently-cached owner's `/api/collection` response (the
+ * SAME `Map` that route's own handler reads/writes — no second cache,
+ * bounded by that Map's own `MAX_CACHED_OWNERS` eviction) for a
+ * definition whose `.id` matches. A linear scan is fine here: this is a
+ * low-QPS, already-rate-limited proxy route with a generous fetch
+ * budget, not a hot path. Deliberately ignores `expiresAt` — a stale-
+ * but-still-cached image URL is harmless (the vendor's own image host is
+ * still the one serving it either way) and a player mid-match should
+ * never have a card's art vanish out from under them just because the
+ * 60s TTL happened to lapse.
+ */
+export function getCachedPendingDefinition(
+  definitionId: string,
+): CardDefinition | undefined {
+  for (const entry of cache.values()) {
+    const match = entry.body.definitions.find((d) => d.id === definitionId);
+    if (match) return match;
+  }
+  return undefined;
+}
+
 export async function handleCollectionRequest(
   req: NextRequest,
   deps: CollectionRouteDeps,

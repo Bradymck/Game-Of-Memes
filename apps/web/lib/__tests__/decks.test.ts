@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_RULESET } from "@gom/engine";
 import type { CardDefinition } from "@gom/engine";
+import { deckEntryDefinitionId } from "@gom/protocol";
 import {
   STARTER_SET,
   UNRESTRICTED_FORMAT,
@@ -178,7 +179,16 @@ describe("buildCollectionDeck", () => {
       "seed-e",
       { format: UNRESTRICTED_FORMAT },
     );
-    expect(deck).toContain(richDef.id);
+    // Phase 2c: a pending instance's slot is a `PendingDeckEntry` object
+    // (carrying the token reference), not a bare string — see
+    // `BuildCollectionDeckResult.deck`'s own doc comment.
+    expect(deck.map(deckEntryDefinitionId)).toContain(richDef.id);
+    const entry = deck.find((e) => deckEntryDefinitionId(e) === richDef.id);
+    expect(entry).toEqual({
+      definitionId: richDef.id,
+      contractAddress: CONTRACT,
+      tokenId: "1",
+    });
     expect(info.pendingExcludedCount).toBe(0);
     expect(info.validation).toEqual({ ok: true });
   });

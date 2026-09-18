@@ -7,7 +7,12 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import type { Command, MatchEvent, PlayerView } from "@gom/engine";
+import type {
+  CardDefinition,
+  Command,
+  MatchEvent,
+  PlayerView,
+} from "@gom/engine";
 import { buildCandidates } from "@gom/ai";
 import {
   createAnimationQueue,
@@ -110,6 +115,13 @@ export interface UseOnlineMatchResult {
   rejection: RejectionInfo | null;
   matchId: string;
   disconnect: () => void;
+  /** Phase 2c: server-derived pending-card definitions accumulated from
+   * every `welcome`/`resync` — merge into the local card registry (e.g.
+   * `lib/decks.ts`'s `fullCatalogRegistry(extraDefinitions)`) so a
+   * pending card (this seat's own, OR the opponent's) renders correctly
+   * even when this wallet never resolved it via `/api/collection`. `{}`
+   * for the common case (no pending cards in this match). */
+  definitions: Record<string, CardDefinition>;
 }
 
 /**
@@ -176,6 +188,16 @@ export function useOnlineMatch(
   const [deadlineAt, setDeadlineAt] = useState<number | null>(null);
   const [rejection, setRejection] = useState<RejectionInfo | null>(null);
   const [queue, setQueue] = useState<AnimationQueue | null>(null);
+  /** Phase 2c: server-derived pending-card definitions, accumulated
+   * across every `welcome`/`resync` this connection has seen (a
+   * reconnect's fresh `welcome` re-sends the same match-wide set, so
+   * merging — never replacing — is a safe no-op for the common case and
+   * correctly retains a definition a LATER `resync` happens to omit for
+   * any reason). See `gameClient.ts`'s `ViewMeta.definitions` doc
+   * comment. */
+  const [definitions, setDefinitions] = useState<
+    Record<string, CardDefinition>
+  >({});
 
   const queueRef = useRef<AnimationQueue | null>(null);
   const clientRef = useRef<GameClient | null>(null);
@@ -199,6 +221,9 @@ export function useOnlineMatch(
       onView: (view: PlayerView, meta) => {
         setAuthoritativeView(view);
         setDeadlineAt(meta.deadlineAt);
+        if (meta.definitions) {
+          setDefinitions((prev) => ({ ...prev, ...meta.definitions }));
+        }
 
         let q = queueRef.current;
         if (!q) {
@@ -357,5 +382,6 @@ export function useOnlineMatch(
     rejection,
     matchId: options.matchId,
     disconnect,
+    definitions,
   };
 }

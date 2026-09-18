@@ -16,6 +16,7 @@ import type {
   FormatValidationResult,
 } from "@gom/content";
 import { createRng, fisherYates } from "@gom/engine";
+import type { DeckEntry } from "@gom/protocol";
 
 /**
  * Deck-building helpers for the local (solo) match runtime
@@ -144,7 +145,13 @@ export interface BuildCollectionDeckInfo {
 
 export interface BuildCollectionDeckResult {
   registry: ContentRegistry;
-  deck: string[];
+  /** Phase 2c: a PENDING owned instance's slot is a `PendingDeckEntry`
+   * object (`{definitionId, contractAddress, tokenId}`), never a bare
+   * string — the online lobby needs the token reference to submit
+   * alongside the claim so the match server can independently verify it
+   * (`apps/match`'s `resolvePending.ts`); every other slot (published,
+   * starter-fill) is still a plain string id. */
+  deck: DeckEntry[];
   info: BuildCollectionDeckInfo;
 }
 
@@ -159,13 +166,17 @@ export interface BuildCollectionDeckOptions {
   /**
    * `UNRESTRICTED_FORMAT` (default, `allowPending: true`) for solo
    * practice — a card whose design resolved but isn't in the published
-   * manifest yet is still playable, with a placeholder image, so a
-   * player can practice with their newest pulls immediately. Pass a
-   * format with `allowPending: false` for the online seat (per the
-   * plan's "contentVersion pinned per match" rule) — pending instances
-   * are excluded from the deck entirely before slotting, not merely
-   * flagged, since the match server's own registry never contains an
-   * unpublished design either.
+   * manifest yet is still playable immediately, art/name-and-all once the
+   * owning wallet's own `/api/collection` response carries the vendor-
+   * resolved metadata. Phase 2c: the ONLINE seat also uses
+   * `allowPending: true` now (mirroring `apps/match`'s own
+   * `ONLINE_FORMAT`) — a pending instance is no longer excluded here;
+   * `buildCollectionDeck` instead emits it as a `PendingDeckEntry` (see
+   * `BuildCollectionDeckResult.deck`'s doc comment) carrying the token
+   * reference the match server independently verifies
+   * (`resolvePending.ts`) before trusting the claim. `allowPending:
+   * false` is no longer how a caller opts out of pending cards online —
+   * that gate now lives entirely server-side.
    */
   format?: DeckFormat;
 }
@@ -208,10 +219,27 @@ export function buildCollectionDeck(
   // happened to list first" every time.
   const shuffled = fisherYates([...eligibleInstances], createRng(seed, 0));
 
+  // Phase 2c: a PENDING instance's token reference (`contractAddress`/
+  // `tokenId`), keyed by its OWN `definitionId` — a pending id is always
+  // this wallet's own real, distinct NFT (never a generic/collapsed
+  // shared id), so at most one owned instance ever maps to a given
+  // pending id. Consulted below to turn that one slot into a
+  // `PendingDeckEntry` instead of a bare string.
+  const pendingRefById = new Map<
+    string,
+    { contractAddress: string; tokenId: string }
+  >();
+
   const copyCounts = new Map<string, number>();
   const ownedIds: string[] = [];
   for (const instance of shuffled) {
     const id = instance.definitionId;
+    if (instance.pending) {
+      pendingRefById.set(id, {
+        contractAddress: instance.contractAddress,
+        tokenId: instance.tokenId,
+      });
+    }
     if (isGenericDefinitionId(id)) {
       ownedIds.push(id);
       continue;
@@ -235,10 +263,15 @@ export function buildCollectionDeck(
   const capped = truncated ? ownedIds.slice(0, rules.deckSize) : ownedIds;
 
   const starterFillerStart = capped.length;
-  const deck = fillWithStarterCards(capped, rules.deckSize, starterPool());
-  const starterFillerCount = deck.length - starterFillerStart;
+  const idDeck = fillWithStarterCards(capped, rules.deckSize, starterPool());
+  const starterFillerCount = idDeck.length - starterFillerStart;
 
-  const validation = validateDeckAgainstFormat(deck, registry, format, rules);
+  const validation = validateDeckAgainstFormat(idDeck, registry, format, rules);
+
+  const deck: DeckEntry[] = idDeck.map((id) => {
+    const ref = pendingRefById.get(id);
+    return ref ? { definitionId: id, ...ref } : id;
+  });
 
   return {
     registry,

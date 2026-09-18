@@ -6,6 +6,7 @@ import { usePrivy } from "@privy-io/react-auth";
 import type { Difficulty } from "@gom/ai";
 import type { ContentRegistry } from "@gom/engine";
 import { validateDeck } from "@gom/content";
+import { deckEntryDefinitionId } from "@gom/protocol";
 import { toast } from "sonner";
 import { GameBoard } from "@/components/game-board";
 import { ArcadeWalletButton } from "@/components/arcade-wallet-button";
@@ -235,7 +236,11 @@ function PreMatchScreen({
     const ai = getAiDeck(randomSeed());
     onStart(
       {
-        playerDeck: built.deck,
+        // Solo/local play never needs a pending card's token reference
+        // (there's no server to verify a claim against — this wallet's
+        // own `/api/collection` read is already the full trust boundary
+        // here) — `deckEntryDefinitionId` drops it back to a plain id.
+        playerDeck: built.deck.map(deckEntryDefinitionId),
         aiDeck: ai.deck,
         registry: fullCatalogRegistry(definitions),
       },
