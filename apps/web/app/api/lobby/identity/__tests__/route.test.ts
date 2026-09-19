@@ -18,8 +18,18 @@ import { GUEST_COOKIE_NAME, resolveGuestId } from "@/lib/identity/guestCookie";
 
 const SECRET = "test-only-lobby-identity-secret";
 
-function stubVerifier(result: { userId: string } | null): PrivyVerifier {
-  return { verify: vi.fn().mockResolvedValue(result) };
+function stubVerifier(
+  result: { userId: string; wallets?: string[] } | null,
+): PrivyVerifier {
+  return {
+    verify: vi
+      .fn()
+      .mockResolvedValue(
+        result
+          ? { userId: result.userId, wallets: result.wallets ?? [] }
+          : null,
+      ),
+  };
 }
 
 function makeRequest(
@@ -102,6 +112,51 @@ describe("POST /api/lobby/identity", () => {
       expect(verified.payload.sub).toBe("did:privy:abc123");
       expect(verified.payload.aud).toBe("gom-lobby");
       expect(verified.payload.exp - verified.payload.iat).toBe(300);
+    }
+  });
+
+  it("REGRESSION (review finding #2, BLOCKER): the identity token carries the verifier's resolved wallets in a separate `wallets` field, never folded into `sub`", async () => {
+    const verifier = stubVerifier({
+      userId: "did:privy:abc123",
+      wallets: [
+        "0xaaaa000000000000000000000000000000aaaa",
+        "0xbbbb000000000000000000000000000000bbbb",
+      ],
+    });
+    const req = makeRequest({ authorization: "Bearer privy-access-token" });
+
+    const res = await handleIdentityRequest(req, {
+      verifier,
+      now: () => FIXED_NOW_MS,
+    });
+    const body = (await res.json()) as { token: string };
+    const iatSeconds = Math.floor(FIXED_NOW_MS / 1000);
+    const verified = await verifyIdentity(body.token, SECRET, iatSeconds);
+    expect(verified.ok).toBe(true);
+    if (verified.ok) {
+      expect(verified.payload.sub).toBe("did:privy:abc123");
+      expect(verified.payload.wallets).toEqual([
+        "0xaaaa000000000000000000000000000000aaaa",
+        "0xbbbb000000000000000000000000000000bbbb",
+      ]);
+    }
+  });
+
+  it("a guest identity always carries an empty wallets array", async () => {
+    process.env.PVP_DEV_GUESTS = "true";
+    const req = makeRequest({});
+
+    const res = await handleIdentityRequest(req, {
+      verifier: stubVerifier(null),
+      now: () => FIXED_NOW_MS,
+    });
+    const body = (await res.json()) as { token: string };
+    const iatSeconds = Math.floor(FIXED_NOW_MS / 1000);
+    const verified = await verifyIdentity(body.token, SECRET, iatSeconds);
+    expect(verified.ok).toBe(true);
+    if (verified.ok) {
+      expect(verified.payload.sub.startsWith("guest:")).toBe(true);
+      expect(verified.payload.wallets).toEqual([]);
     }
   });
 

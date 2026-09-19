@@ -9,7 +9,12 @@ import {
   type CardInstance,
   type DeckFormat,
 } from "@gom/content";
-import { buildCollectionDeck, getAiDeck, getStarterDeck } from "../decks";
+import {
+  buildCollectionDeck,
+  fullCatalogRegistry,
+  getAiDeck,
+  getStarterDeck,
+} from "../decks";
 
 const CONTRACT = "0xTestContract00000000000000000000000000";
 
@@ -34,7 +39,7 @@ function fakeDefinition(
 function fakeInstance(
   definitionId: string,
   tokenId: string,
-  opts: { pending?: boolean } = {},
+  opts: { pending?: boolean; pendingReason?: "NO_METADATA" } = {},
 ): CardInstance {
   return {
     contractAddress: CONTRACT,
@@ -43,6 +48,7 @@ function fakeInstance(
     definitionId,
     contentVersion: "test-0.0.0",
     ...(opts.pending ? { pending: true } : {}),
+    ...(opts.pendingReason ? { pendingReason: opts.pendingReason } : {}),
   };
 }
 
@@ -53,8 +59,18 @@ function fakeInstance(
 const GENERIC_ID = "test-collection/common-generic";
 const GENERIC_DEF = fakeDefinition(GENERIC_ID);
 
-const ONLINE_FORMAT: DeckFormat = Object.freeze({
-  name: "online",
+/**
+ * REVIEW FINDING #11 (MINOR, fixed): renamed from `ONLINE_FORMAT`. Naming
+ * this after "online" was itself the stale-behavior bug: this collection's
+ * REAL online format (`apps/match`'s `ONLINE_FORMAT`, `Lobby.ts`) sets
+ * `allowPending: true` (Phase 2c's server-side pending-card verification
+ * — a verified pending card IS playable online). This fixture is just a
+ * generic `allowPending: false` format for exercising that mechanism in
+ * general (still a real, supported option — e.g. a hypothetical future
+ * ranked format), no longer implying it's what "online" currently uses.
+ */
+const PENDING_DISALLOWED_FORMAT: DeckFormat = Object.freeze({
+  name: "pending-disallowed",
   policy: "unrestricted",
   allowPending: false,
 });
@@ -193,7 +209,7 @@ describe("buildCollectionDeck", () => {
     expect(info.validation).toEqual({ ok: true });
   });
 
-  it("online format (allowPending: false) excludes pending instances entirely", () => {
+  it("a format with allowPending: false excludes pending instances entirely (review finding #11: this is no longer what apps/match's real ONLINE_FORMAT does — see PENDING_DISALLOWED_FORMAT's own doc comment)", () => {
     const richDef = fakeDefinition("rich/pending-hero-2", "Common");
     const instances = [
       fakeInstance(richDef.id, "1", { pending: true }),
@@ -202,7 +218,7 @@ describe("buildCollectionDeck", () => {
     const { deck, info } = buildCollectionDeck(
       { instances, definitions: [richDef, GENERIC_DEF, ...STARTER_SET] },
       "seed-f",
-      { format: ONLINE_FORMAT },
+      { format: PENDING_DISALLOWED_FORMAT },
     );
     expect(deck).not.toContain(richDef.id);
     expect(info.pendingExcludedCount).toBe(1);
@@ -246,5 +262,103 @@ describe("buildCollectionDeck", () => {
     expect(info.ownedCount).toBe(2);
     expect(info.starterFillerCount).toBe(4);
     expect(info.validation).toEqual({ ok: true });
+  });
+
+  describe("review finding #3 (MAJOR): NO_METADATA instances", () => {
+    it("excludes a NO_METADATA instance from the deck entirely, even when the format allows pending cards, and counts it separately", () => {
+      const richDef = fakeDefinition("rich/pending-hero-3", "Common");
+      const instances = [
+        fakeInstance("rich/pending-no-metadata", "1", {
+          pending: true,
+          pendingReason: "NO_METADATA",
+        }),
+        fakeInstance(GENERIC_ID, "2"),
+      ];
+      const { deck, info } = buildCollectionDeck(
+        { instances, definitions: [richDef, GENERIC_DEF, ...STARTER_SET] },
+        "seed-nometa",
+        { format: UNRESTRICTED_FORMAT },
+      );
+      expect(deck).not.toContain("rich/pending-no-metadata");
+      expect(
+        deck.some(
+          (e) => deckEntryDefinitionId(e) === "rich/pending-no-metadata",
+        ),
+      ).toBe(false);
+      expect(info.noMetadataExcludedCount).toBe(1);
+      expect(info.pendingExcludedCount).toBe(0); // never double-counted
+      expect(info.ownedCount).toBe(1); // only the generic instance
+    });
+
+    it("REGRESSION (review finding #3, MAJOR): two DIFFERENT NO_METADATA instances (sharing the SAME sentinel id) never overwrite each other's token reference — both are simply excluded, never one silently standing in for the other", () => {
+      const instances = [
+        fakeInstance("rich/pending-no-metadata", "1", {
+          pending: true,
+          pendingReason: "NO_METADATA",
+        }),
+        fakeInstance("rich/pending-no-metadata", "2", {
+          pending: true,
+          pendingReason: "NO_METADATA",
+        }),
+        fakeInstance(GENERIC_ID, "3"),
+      ];
+      const { deck, info } = buildCollectionDeck(
+        { instances, definitions: [GENERIC_DEF, ...STARTER_SET] },
+        "seed-nometa2",
+        { format: UNRESTRICTED_FORMAT },
+      );
+      expect(info.noMetadataExcludedCount).toBe(2);
+      expect(
+        deck.some(
+          (e) => deckEntryDefinitionId(e) === "rich/pending-no-metadata",
+        ),
+      ).toBe(false);
+    });
+  });
+
+  it("REGRESSION (review finding #3, MAJOR): two legitimate pending instances sharing the SAME (non-NO_METADATA) definitionId each keep their OWN token reference — the old by-id map silently overwrote one with the other's contractAddress/tokenId", () => {
+    const richDef = fakeDefinition("rich/pending-hero-4", "Common");
+    const instances = [
+      fakeInstance(richDef.id, "aaa", { pending: true }),
+      fakeInstance(richDef.id, "bbb", { pending: true }),
+    ];
+    const { deck } = buildCollectionDeck(
+      { instances, definitions: [richDef, ...STARTER_SET] },
+      "seed-dup-pending",
+      { format: UNRESTRICTED_FORMAT },
+    );
+    const pendingEntries = deck.filter(
+      (e) => typeof e === "object" && e.definitionId === richDef.id,
+    ) as { definitionId: string; contractAddress: string; tokenId: string }[];
+    expect(pendingEntries).toHaveLength(2);
+    const tokenIds = pendingEntries.map((e) => e.tokenId).sort();
+    expect(tokenIds).toEqual(["aaa", "bbb"]); // both real refs preserved, neither lost
+  });
+});
+
+describe("fullCatalogRegistry", () => {
+  // A real, currently-published id (committed `generated/based-kids.json`)
+  // — stable across a content rebuild since a sparse collection's
+  // rarity-generic id never changes shape.
+  const PUBLISHED_ID = "based-kids/common-generic";
+
+  it("REGRESSION (review finding #10, MINOR): a published id's definition always wins over a same-id entry in extraDefinitions — extraDefinitions used to be spread LAST into createRegistry's array, so a stale/server-derived definition could silently overwrite the real published one", () => {
+    const staleServerDerived = fakeDefinition(PUBLISHED_ID);
+    staleServerDerived.name =
+      "STALE SERVER-DERIVED DEFINITION — SHOULD NEVER WIN";
+
+    const registry = fullCatalogRegistry([staleServerDerived]);
+    const resolved = registry.get(PUBLISHED_ID);
+
+    expect(resolved).toBeDefined();
+    expect(resolved!.name).not.toBe(staleServerDerived.name);
+  });
+
+  it("still uses extraDefinitions for an id that is NOT in the published set", () => {
+    const pendingOnlyDef = fakeDefinition(
+      "some-collection/never-published-1234567890abcd",
+    );
+    const registry = fullCatalogRegistry([pendingOnlyDef]);
+    expect(registry.get(pendingOnlyDef.id)).toEqual(pendingOnlyDef);
   });
 });

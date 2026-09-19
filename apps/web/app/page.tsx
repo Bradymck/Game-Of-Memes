@@ -233,6 +233,14 @@ function PreMatchScreen({
         `${built.info.pendingExcludedCount} card${built.info.pendingExcludedCount === 1 ? "" : "s"} still pending review, playable here with placeholder art.`,
       );
     }
+    // Review finding #3 (MAJOR): a visible, honest reason for a
+    // NO_METADATA exclusion — never a card that just silently vanishes
+    // from the deck with no explanation.
+    if (built.info.noMetadataExcludedCount > 0) {
+      toast.info(
+        `${built.info.noMetadataExcludedCount} card${built.info.noMetadataExcludedCount === 1 ? "" : "s"} could not be identified yet and ${built.info.noMetadataExcludedCount === 1 ? "was" : "were"} left out of this deck.`,
+      );
+    }
     const ai = getAiDeck(randomSeed());
     onStart(
       {

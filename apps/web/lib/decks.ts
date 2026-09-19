@@ -110,12 +110,33 @@ export function getAiDeck(
  * (a wallet's own `pending` instance — still a real, freshly-classified
  * `CardDefinition`, just not rolled into a publish yet; see
  * `useCollection`'s/`/api/collection`'s own `pending` field).
+ *
+ * REVIEW FINDING #10 (MINOR, fixed) — deploy-skew ordering bug: this used
+ * to build the registry from `[...content.definitions, ...
+ * extraDefinitions]`. `createRegistry` keys a plain `Map` from that array
+ * in order, so a LATER entry with the same `id` silently overwrites an
+ * earlier one — `extraDefinitions` (server-derived, e.g. `apps/match`'s
+ * `resolvePending.ts` output relayed through `welcome`/`resync`, which can
+ * be stale the moment a NEWER `content:publish` ships a real, reviewed
+ * definition under that same id once it's no longer pending) came LAST,
+ * so a server-derived definition could silently override the correct,
+ * currently-published `CardDefinition` for the same id. The published
+ * snapshot is the reviewed, versioned source of truth and must always
+ * win; `extraDefinitions` exists ONLY to cover ids the published snapshot
+ * doesn't have yet. Fixed by filtering `extraDefinitions` down to ids
+ * absent from the published set before ever handing them to
+ * `createRegistry` — an explicit "published wins" precedence rather than
+ * one that happens to fall out of array-spread order.
  */
 export function fullCatalogRegistry(
   extraDefinitions: readonly CardDefinition[] = [],
 ): ContentRegistry {
   const content = loadPublishedContent();
-  return createRegistry([...content.definitions, ...extraDefinitions]);
+  const publishedIds = new Set(content.definitions.map((d) => d.id));
+  const unpublishedExtras = extraDefinitions.filter(
+    (d) => !publishedIds.has(d.id),
+  );
+  return createRegistry([...content.definitions, ...unpublishedExtras]);
 }
 
 export interface CollectionForDeck {
@@ -132,8 +153,26 @@ export interface BuildCollectionDeckInfo {
   ownedCount: number;
   /** How many owned instances were excluded because they're `pending`
    * (not yet in the published manifest) and `options.format` doesn't
-   * allow pending cards (`allowPending: false` — the online default). */
+   * allow pending cards. REVIEW FINDING #11 (MINOR, fixed) — this doc
+   * comment used to say "`allowPending: false` — the online default",
+   * which stopped being true once Phase 2c's server-side pending-card
+   * verification shipped: `apps/match`'s `ONLINE_FORMAT` sets
+   * `allowPending: true` (a verified pending card IS playable online now
+   * — see that file's own doc comment). `allowPending: false` is still a
+   * real, supported format option (e.g. a hypothetical future ranked
+   * format), just no longer what "online" itself uses. */
   pendingExcludedCount: number;
+  /** Review finding #3 (MAJOR, new field): how many owned instances were
+   * excluded because they're a `NO_METADATA` pending instance (a rich
+   * collection's on-chain-tokenURI-fallback token with no vendor-
+   * resolvable design identity at all — see `@gom/content`'s `instances/
+   * resolveInstance.ts` doc comment). Excluded from EVERY format,
+   * regardless of `allowPending` — there is no way to verify a claim for
+   * a token with no identifiable design, so it is never worth submitting;
+   * this count is the caller's visible, honest reason (distinct from
+   * `pendingExcludedCount`, which covers a normal, verifiable pending
+   * card just excluded by format policy). */
+  noMetadataExcludedCount: number;
   /** How many starter-set cards were added to reach `rules.deckSize`. */
   starterFillerCount: number;
   /** True if the wallet's eligible collection exceeded `rules.deckSize`
@@ -207,11 +246,26 @@ export function buildCollectionDeck(
 
   const registry = createRegistry(collection.definitions);
 
+  // Review finding #3 (MAJOR, fixed): a `NO_METADATA` instance (no
+  // resolvable vendor design identity at all) is excluded from EVERY
+  // format unconditionally, before the `allowPending` branch even runs —
+  // there is no server-derivable `CardDefinition` to verify it against
+  // (`apps/match`'s `resolvePendingCards` can only ever reject it as
+  // `NO_METADATA_CARD`), so submitting it is never worth attempting. The
+  // exclusion is counted separately (`noMetadataExcludedCount`) so a
+  // caller/UI can show an honest, specific reason instead of the card
+  // silently vanishing.
+  const withoutNoMetadata = collection.instances.filter(
+    (instance) => instance.pendingReason !== "NO_METADATA",
+  );
+  const noMetadataExcludedCount =
+    collection.instances.length - withoutNoMetadata.length;
+
   const eligibleInstances = allowPending
-    ? collection.instances
-    : collection.instances.filter((instance) => instance.pending !== true);
+    ? withoutNoMetadata
+    : withoutNoMetadata.filter((instance) => instance.pending !== true);
   const pendingExcludedCount =
-    collection.instances.length - eligibleInstances.length;
+    withoutNoMetadata.length - eligibleInstances.length;
 
   // Seeded shuffle BEFORE slot/cap assignment: which of a wallet's owned
   // instances end up in a truncated deck (more than `rules.deckSize`
@@ -219,29 +273,34 @@ export function buildCollectionDeck(
   // happened to list first" every time.
   const shuffled = fisherYates([...eligibleInstances], createRng(seed, 0));
 
-  // Phase 2c: a PENDING instance's token reference (`contractAddress`/
-  // `tokenId`), keyed by its OWN `definitionId` — a pending id is always
-  // this wallet's own real, distinct NFT (never a generic/collapsed
-  // shared id), so at most one owned instance ever maps to a given
-  // pending id. Consulted below to turn that one slot into a
-  // `PendingDeckEntry` instead of a bare string.
-  const pendingRefById = new Map<
-    string,
-    { contractAddress: string; tokenId: string }
-  >();
+  // Review finding #3 (MAJOR, fixed): each accepted slot carries its OWN
+  // instance's token reference directly, rather than being looked up
+  // afterward from a `Map` keyed by (shared) `definitionId`. The old
+  // by-id map broke the moment two owned instances legitimately shared
+  // one pending id (the ORIGINAL, most severe case: every `NO_METADATA`
+  // instance in a collection collapsed onto the SAME sentinel id and
+  // overwrote each other's token reference; more subtly, two genuine
+  // pending copies of the identical rich design — a wallet holding 2
+  // copies of a not-yet-published Legendary — would collide too) — the
+  // second slot would silently submit the FIRST slot's token reference
+  // twice while losing the real one. Tracking the ref per-slot (`keyed
+  // by contract+tokenId` in spirit: every slot's `ref`, when present, IS
+  // that instance's own `{contractAddress, tokenId}`) makes this
+  // structurally impossible regardless of id collisions.
+  interface OwnedSlot {
+    id: string;
+    ref?: { contractAddress: string; tokenId: string };
+  }
 
   const copyCounts = new Map<string, number>();
-  const ownedIds: string[] = [];
+  const ownedSlots: OwnedSlot[] = [];
   for (const instance of shuffled) {
     const id = instance.definitionId;
-    if (instance.pending) {
-      pendingRefById.set(id, {
-        contractAddress: instance.contractAddress,
-        tokenId: instance.tokenId,
-      });
-    }
+    const ref = instance.pending
+      ? { contractAddress: instance.contractAddress, tokenId: instance.tokenId }
+      : undefined;
     if (isGenericDefinitionId(id)) {
-      ownedIds.push(id);
+      ownedSlots.push({ id, ref });
       continue;
     }
     const definition = registry.get(id);
@@ -251,7 +310,7 @@ export function buildCollectionDeck(
         : 2;
     const count = copyCounts.get(id) ?? 0;
     if (count < cap) {
-      ownedIds.push(id);
+      ownedSlots.push({ id, ref });
       copyCounts.set(id, count + 1);
     }
     // Else: this specific NFT can't add a legal extra copy of `id` to
@@ -259,18 +318,23 @@ export function buildCollectionDeck(
     // graying out a card once its cap is reached.
   }
 
-  const truncated = ownedIds.length > rules.deckSize;
-  const capped = truncated ? ownedIds.slice(0, rules.deckSize) : ownedIds;
+  const truncated = ownedSlots.length > rules.deckSize;
+  const capped = truncated ? ownedSlots.slice(0, rules.deckSize) : ownedSlots;
 
-  const starterFillerStart = capped.length;
-  const idDeck = fillWithStarterCards(capped, rules.deckSize, starterPool());
+  const cappedIds = capped.map((slot) => slot.id);
+  const starterFillerStart = cappedIds.length;
+  const idDeck = fillWithStarterCards(cappedIds, rules.deckSize, starterPool());
   const starterFillerCount = idDeck.length - starterFillerStart;
 
   const validation = validateDeckAgainstFormat(idDeck, registry, format, rules);
 
-  const deck: DeckEntry[] = idDeck.map((id) => {
-    const ref = pendingRefById.get(id);
-    return ref ? { definitionId: id, ...ref } : id;
+  // `fillWithStarterCards` preserves `cappedIds` unchanged as the deck's
+  // first `capped.length` entries and only ever APPENDS filler ids after
+  // — so positional zipping against `capped` for exactly that prefix is
+  // safe; every index beyond it is a starter filler (never a `ref`).
+  const deck: DeckEntry[] = idDeck.map((id, index) => {
+    const slot = index < capped.length ? capped[index] : undefined;
+    return slot?.ref ? { definitionId: id, ...slot.ref } : id;
   });
 
   return {
@@ -279,6 +343,7 @@ export function buildCollectionDeck(
     info: {
       ownedCount: capped.length,
       pendingExcludedCount,
+      noMetadataExcludedCount,
       starterFillerCount,
       truncated,
       validation,

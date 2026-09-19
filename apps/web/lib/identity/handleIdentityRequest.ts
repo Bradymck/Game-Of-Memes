@@ -150,6 +150,7 @@ export async function handleIdentityRequest(
   const privyToken = bearerMatch?.[1]?.trim();
 
   let playerId: string;
+  let wallets: string[] = [];
   let guestCookieValue: string | null = null;
 
   if (privyToken) {
@@ -161,6 +162,12 @@ export async function handleIdentityRequest(
       );
     }
     playerId = verified.userId;
+    // Review finding #2 (BLOCKER): `wallets` is the ONLY field that
+    // carries ownership-capable addresses — `playerId`/`sub` stays the
+    // Privy DID, never a wallet, so it can never be mistaken for one
+    // downstream (see `@gom/protocol`'s `IdentityPayloadSchema` doc
+    // comment for the full story this fixes).
+    wallets = verified.wallets;
   } else if (isDevGuestModeEnabled()) {
     const existing = req.cookies.get(GUEST_COOKIE_NAME)?.value;
     const resolved = await resolveGuestId(
@@ -170,6 +177,11 @@ export async function handleIdentityRequest(
     );
     playerId = resolved.guestId;
     guestCookieValue = resolved.cookieValue;
+    // A guest has no linked wallet by construction and therefore can
+    // never own an NFT — `apps/match`'s `resolvePendingCards` rejects a
+    // guest's pending-card claim outright (`GUEST_CANNOT_USE_PENDING`)
+    // based on this being empty, never by inspecting `sub`.
+    wallets = [];
   } else {
     return NextResponse.json(
       { error: "missing Authorization: Bearer <privy token>" },
@@ -181,6 +193,7 @@ export async function handleIdentityRequest(
   const exp = iat + IDENTITY_TTL_SECONDS;
   const payload: IdentityPayload = {
     sub: playerId,
+    wallets,
     iat,
     exp,
     aud: "gom-lobby",
