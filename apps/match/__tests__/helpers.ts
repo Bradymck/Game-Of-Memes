@@ -78,16 +78,24 @@ export async function jsonBody<T>(res: Response): Promise<T> {
 
 /** Mints a real identity token (finding 1) for `playerId`, signed with the
  * same `IDENTITY_HMAC_SECRET` the running Worker verifies against
- * (`vitest.config.ts`'s `TEST_BINDINGS`) — stands in for stage 4b's
- * Next.js route, which would mint this after verifying a wallet login. */
+ * (`vitest.config.ts`'s `TEST_BINDINGS`) — stands in for `apps/web`'s
+ * `POST /api/lobby/identity` route, which would mint this after verifying
+ * a real Privy login (or issuing a dev guest identity).
+ *
+ * Review finding #2 (BLOCKER): `wallets` defaults to `[]` (a guest-shaped
+ * identity — most of this suite's tests exercise lobby/match plumbing
+ * unrelated to pending-card ownership and don't need a real wallet) —
+ * pass `opts.wallets` explicitly for any test that DOES exercise a
+ * pending-card claim end-to-end. */
 export async function mintIdentityToken(
   playerId: string,
-  opts: { expiresInSeconds?: number } = {},
+  opts: { expiresInSeconds?: number; wallets?: string[] } = {},
 ): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
   return mintIdentity(
     {
       sub: playerId,
+      wallets: opts.wallets ?? [],
       iat: now,
       exp: now + (opts.expiresInSeconds ?? 300),
       aud: "gom-lobby",

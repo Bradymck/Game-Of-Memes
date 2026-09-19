@@ -20,7 +20,14 @@ import { objectIdBufferToHex, type ResolvedTokenMetadata } from "@gom/content";
 import type { VendorResolvedToken } from "./resolvePending";
 
 const BOOSTERBOX_URL = "https://build.wield.xyz/vibe/boosterbox/";
-const FETCH_TIMEOUT_MS = 15_000;
+/** Review finding #7 (MINOR, fixed): lowered from 15s. A join/ready call
+ * can re-verify up to a full deck's worth (30) of pending refs — even
+ * bounded to `VENDOR_FETCH_CONCURRENCY` (4) in-flight fetches
+ * (`resolvePending.ts`), a slow/hung upstream at 15s per fetch could hold
+ * a single request open for minutes. 5s is generous for a same-vendor
+ * per-token JSON fetch and bounds the worst case sharply without
+ * meaningfully raising the false-timeout rate for a healthy upstream. */
+const FETCH_TIMEOUT_MS = 5_000;
 
 interface WieldObjectId {
   buffer?: Record<string, number>;
@@ -43,7 +50,9 @@ interface WieldBoosterBoxResponse {
   };
 }
 
-function mapTraits(raw: WieldTrait[] | undefined): { key: string; value: string }[] {
+function mapTraits(
+  raw: WieldTrait[] | undefined,
+): { key: string; value: string }[] {
   if (!Array.isArray(raw)) return [];
   const traits: { key: string; value: string }[] = [];
   for (const entry of raw) {
@@ -81,26 +90,48 @@ export function createWieldVendorTokenFetch(apiKey: string) {
     }
     const body = (await response.json()) as WieldBoosterBoxResponse;
     const box = body.boosterBox;
-    if (!box || !box.computedMetadataId || typeof box.rarity !== "number") {
+    // Review finding #3 (MAJOR, fixed): a genuinely malformed/absent
+    // response (the vendor itself is broken/unreachable) is the ONLY
+    // case that returns `undefined` — `resolvePendingCards` maps that to
+    // `VENDOR_FETCH_FAILED` (HTTP 502), a real upstream failure. A box
+    // that DID come back but has no `computedMetadataId` is a
+    // DIFFERENT, expected condition (a rich collection's token whose
+    // design the vendor has no resolvable identity for at all — see
+    // `@gom/content`'s `instances/resolveInstance.ts`'s `NO_METADATA`
+    // doc comment) — that is reported below via `computedMetadataId:
+    // undefined` on an otherwise-real `VendorResolvedToken`, which
+    // `resolvePendingCards` maps to the typed `NO_METADATA_CARD` (422),
+    // never a 502. Conflating the two (the pre-fix behavior) told a
+    // completely normal, expected case's caller "the vendor is down."
+    if (!box || typeof box.rarity !== "number") {
       return undefined;
     }
 
-    const computedMetadataId = objectIdBufferToHex(box.computedMetadataId);
-    if (computedMetadataId.length === 0) return undefined;
+    const computedMetadataId = box.computedMetadataId
+      ? objectIdBufferToHex(box.computedMetadataId)
+      : "";
 
     const metadata: ResolvedTokenMetadata = {
-      name: typeof box.metadata?.name === "string" ? box.metadata.name : undefined,
+      name:
+        typeof box.metadata?.name === "string" ? box.metadata.name : undefined,
       imageUrl:
         typeof box.metadata?.imageUrl === "string"
           ? box.metadata.imageUrl
           : undefined,
       traits: mapTraits(box.metadata?.traits),
-      wear: typeof box.metadata?.wear === "string" ? box.metadata.wear : undefined,
-      foil: typeof box.metadata?.foil === "string" ? box.metadata.foil : undefined,
+      wear:
+        typeof box.metadata?.wear === "string" ? box.metadata.wear : undefined,
+      foil:
+        typeof box.metadata?.foil === "string" ? box.metadata.foil : undefined,
     };
 
     return {
-      computedMetadataId,
+      // `""` (a failed/absent decode) is treated identically to a
+      // missing `computedMetadataId` — both mean "no resolvable design
+      // identity for this token" (`NO_METADATA_CARD`), never a fetch
+      // failure.
+      computedMetadataId:
+        computedMetadataId.length > 0 ? computedMetadataId : undefined,
       rarityOnChain: box.rarity,
       metadata,
     };

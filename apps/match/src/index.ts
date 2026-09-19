@@ -10,6 +10,7 @@ import {
 } from "@gom/protocol";
 import type { Env } from "./env";
 import { generateRoomCode } from "./lobby/roomCode";
+import { checkRateLimit } from "./rateLimiterClient";
 
 export { Lobby } from "./durable/Lobby";
 export { MatchRoom } from "./durable/MatchRoom";
@@ -68,26 +69,6 @@ function ipRateLimitTarget(
     return { key: `${routeLabel}:no-ip`, budget: NO_IP_RATE_LIMIT };
   }
   return { key: `${routeLabel}:${ip}`, budget };
-}
-
-/**
- * Calls the authoritative `RateLimiter` Durable Object for `key` (finding
- * 9). One DO instance per distinct key (`idFromName(key)`), so the limit
- * is enforced globally for that key regardless of which Worker
- * isolate/colo handled the request.
- */
-async function checkRateLimit(
-  env: Env,
-  key: string,
-  budget: { capacity: number; refillPerSecond: number },
-): Promise<boolean> {
-  const stub = env.RATE_LIMITER.get(env.RATE_LIMITER.idFromName(key));
-  const res = await stub.fetch(
-    `http://rate-limiter/consume?capacity=${budget.capacity}&refillPerSecond=${budget.refillPerSecond}`,
-    { method: "POST" },
-  );
-  const body = (await res.json()) as { allowed: boolean };
-  return body.allowed;
 }
 
 function json(
@@ -201,12 +182,20 @@ async function createLobby(
  * even has a `playerId` field, so a body that still carries one fails
  * `.strict()` parsing outright (a stale/malicious client finds out
  * immediately rather than being silently ignored).
+ *
+ * Review finding #2 (BLOCKER, new param): `verifiedWallets` — the SAME
+ * verified identity's linked wallets (`IdentityAuthOk.wallets`) —
+ * forwarded to the `Lobby` DO alongside `verifiedPlayerId` so it can
+ * store them on the seat (`Lobby.ts`'s `LobbySeatState.wallets`) for
+ * `resolvePendingCards` to check ownership against, never `playerId`
+ * (a Privy DID/guest id, never a wallet address).
  */
 async function joinLobby(
   env: Env,
   roomCode: string,
   request: Request,
   verifiedPlayerId: string,
+  verifiedWallets: readonly string[],
 ): Promise<Response> {
   let body: unknown;
   try {
@@ -228,6 +217,7 @@ async function joinLobby(
     headers: {
       "content-type": "application/json",
       "X-GoM-Player-Id": verifiedPlayerId,
+      "X-GoM-Player-Wallets": JSON.stringify(verifiedWallets),
     },
     body: JSON.stringify(parsed.data),
   });
@@ -489,7 +479,13 @@ export default {
       ) {
         return json({ error: "rate limited" }, 429, corsHeaders(request, env));
       }
-      return joinLobby(env, joinMatch[1]!, request, identity.playerId);
+      return joinLobby(
+        env,
+        joinMatch[1]!,
+        request,
+        identity.playerId,
+        identity.wallets,
+      );
     }
 
     const readyMatch = url.pathname.match(

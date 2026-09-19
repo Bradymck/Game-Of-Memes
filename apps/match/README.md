@@ -80,9 +80,9 @@ secrets for local dev):
   `resolvePending.ts` independently re-derives a claimed PENDING card's
   real design from the vendor's per-token resolved-metadata endpoint
   (`content/wieldClient.ts`). Same key as `packages/content`'s
-  `WIELD_API_KEY` and `apps/web`'s `WIELD_API_KEY` (Keychain:
-  `gom-wield-api-key`). A real deployment sets this via `wrangler secret
-  put WIELD_API_KEY`, never `.dev.vars`.
+  `WIELD_API_KEY` and `apps/web`'s `WIELD_API_KEY` — export it from your
+  secret store into this env var name. A real deployment sets this via
+  `wrangler secret put WIELD_API_KEY`, never `.dev.vars`.
 - `GOM_BASE_RPC_URL` — optional Base mainnet RPC URL (`content/
   chainReader.ts`'s on-chain ownership/rarity verification for a pending
   card claim). Falls back to Base's public RPC (`https://mainnet.base.org`)

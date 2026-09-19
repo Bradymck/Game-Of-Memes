@@ -33,10 +33,10 @@ ALLOW_NO_ORIGIN=
 # sends as the `API-KEY` header when `resolvePending.ts` independently
 # re-derives a claimed pending card's real design from the vendor's
 # per-token resolved-metadata endpoint. Same key as `packages/content`'s
-# `WIELD_API_KEY` (Keychain: `security find-generic-password -a openclaw
-# -s gom-wield-api-key -w`) and `apps/web`'s `WIELD_API_KEY`. A real
-# deployment reads this from a Worker secret (`wrangler secret put
-# WIELD_API_KEY`), never from `.dev.vars`.
+# `WIELD_API_KEY` and `apps/web`'s `WIELD_API_KEY` — export it from your
+# secret store into this env var name for local dev. A real deployment
+# reads this from a Worker secret (`wrangler secret put WIELD_API_KEY`),
+# never from `.dev.vars`.
 WIELD_API_KEY=
 
 # Optional: a Base mainnet RPC URL (e.g. an Alchemy endpoint) for

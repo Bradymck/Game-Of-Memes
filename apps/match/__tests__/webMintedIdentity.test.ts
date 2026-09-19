@@ -21,6 +21,7 @@ describe("cross-package: a web-minted identity token verifies against the real W
     const token = await mintIdentity(
       {
         sub: "web-minted-player",
+        wallets: [],
         iat: now,
         exp: now + 300,
         aud: "gom-lobby",
@@ -46,6 +47,7 @@ describe("cross-package: a web-minted identity token verifies against the real W
     const token = await mintIdentity(
       {
         sub: "web-minted-player",
+        wallets: [],
         iat: now,
         exp: now + 300,
         aud: "gom-lobby",
@@ -72,6 +74,7 @@ describe("cross-package: a web-minted identity token verifies against the real W
     const token = await mintIdentity(
       {
         sub: "web-minted-player",
+        wallets: [],
         iat: now,
         exp: now + 300,
         aud: "gom-match" as unknown as "gom-lobby",

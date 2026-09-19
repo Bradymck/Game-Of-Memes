@@ -28,7 +28,7 @@ const PENDING_TOKEN_ID = "999001";
  * (a real design would never hash to this many leading zeros/repeats) —
  * this design is genuinely `pending` for the whole test file. */
 const PENDING_COMPUTED_METADATA_ID = "abcdefabcdefabcdefabcdef";
-const PENDING_DEFINITION_ID = `mythic-y2kgames/madeupgamexyz-${PENDING_COMPUTED_METADATA_ID}`;
+const PENDING_DEFINITION_ID = `mythic-y2kgames/${PENDING_COMPUTED_METADATA_ID}`;
 
 type ChainState = {
   owner: string;
@@ -96,7 +96,7 @@ describe("Phase 2c: server-side pending-card verification through the real Lobby
     chainState.rarityOnChain = 1;
     vendorState.fail = "none";
 
-    const identityTokenP1 = await mintIdentityToken(p1);
+    const identityTokenP1 = await mintIdentityToken(p1, { wallets: [p1] });
     const identityTokenP2 = await mintIdentityToken(p2);
 
     const createRes = await callWorker("/lobby", {
@@ -177,7 +177,7 @@ describe("Phase 2c: server-side pending-card verification through the real Lobby
     chainState.rarityOnChain = 1;
     vendorState.fail = "none";
 
-    const identityToken = await mintIdentityToken(p1);
+    const identityToken = await mintIdentityToken(p1, { wallets: [p1] });
     const createRes = await callWorker("/lobby", {
       method: "POST",
       headers: authHeader(identityToken),
@@ -211,7 +211,11 @@ describe("Phase 2c: server-side pending-card verification through the real Lobby
     chainState.rarityOnChain = 1;
     vendorState.fail = "none";
 
-    const identityToken = await mintIdentityToken(p1);
+    // p1's identity DOES carry a linked wallet — just not the one that
+    // actually owns this token (chainState.owner, above) — proving
+    // TOKEN_NOT_OWNED is a real ownership mismatch, not just "guest with
+    // no wallets at all" (see the GUEST_CANNOT_USE_PENDING-specific test).
+    const identityToken = await mintIdentityToken(p1, { wallets: [p1] });
     const createRes = await callWorker("/lobby", {
       method: "POST",
       headers: authHeader(identityToken),
@@ -237,7 +241,7 @@ describe("Phase 2c: server-side pending-card verification through the real Lobby
     chainState.rarityOnChain = 1;
     vendorState.fail = "throw";
 
-    const identityToken = await mintIdentityToken(p1);
+    const identityToken = await mintIdentityToken(p1, { wallets: [p1] });
     const createRes = await callWorker("/lobby", {
       method: "POST",
       headers: authHeader(identityToken),
@@ -259,5 +263,36 @@ describe("Phase 2c: server-side pending-card verification through the real Lobby
     expect(body.reason).toBe("VENDOR_FETCH_FAILED");
 
     vendorState.fail = "none";
+  });
+
+  it("REGRESSION (review finding #2, BLOCKER): a guest identity (no linked wallet) is rejected with 422 GUEST_CANNOT_USE_PENDING at join, never TOKEN_NOT_OWNED and never a VENDOR_FETCH_FAILED 502", async () => {
+    const guestP1 = `pending-guest-p1-${crypto.randomUUID()}`;
+    chainState.owner = guestP1;
+    chainState.rarityOnChain = 1;
+    vendorState.fail = "none";
+
+    // Deliberately mints a wallet-less (guest-shaped) identity even
+    // though `chainState.owner` is set to a value that WOULD satisfy
+    // ownership if this identity carried it as a wallet — proving the
+    // rejection is specifically "this identity has no wallet to check
+    // ownership against at all", not an incidental ownership mismatch.
+    const identityToken = await mintIdentityToken(guestP1);
+    const createRes = await callWorker("/lobby", {
+      method: "POST",
+      headers: authHeader(identityToken),
+    });
+    const { roomCode } = await jsonBody<CreateLobbyResponse>(createRes);
+
+    const joinRes = await callWorker(`/lobby/${roomCode}/join`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...authHeader(identityToken),
+      },
+      body: JSON.stringify({ deck: pendingDeck() }),
+    });
+    expect(joinRes.status).toBe(422);
+    const body = await jsonBody<{ ok: false; reason: string }>(joinRes);
+    expect(body.reason).toBe("GUEST_CANNOT_USE_PENDING");
   });
 });

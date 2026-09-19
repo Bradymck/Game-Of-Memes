@@ -21,6 +21,10 @@ import {
 
 const MYTHIC_CONTRACT = "0x3eA4861190176BcB192764B1496EbEB7e38bC366";
 const OWNER = "0xseatwallet00000000000000000000000000001";
+/** The seat's identity token linked-wallet list — review finding #2
+ * (BLOCKER): `resolvePendingCards` now takes `wallets: readonly
+ * string[]`, never a single `owner`/`sub` string. */
+const WALLETS = [OWNER];
 
 function tekkenToken(): VendorResolvedToken {
   return {
@@ -34,12 +38,13 @@ function tekkenToken(): VendorResolvedToken {
   };
 }
 
-/** The real, server-derived id for `tekkenToken()` — `mythic-y2kgames`
- * is rich on `game`, so the id is `<slug>/tekken-<computedMetadataId>`
- * (the FULL id, per `@gom/content`'s `designKey.ts` — a truncated prefix
- * was tried and found to collide at real scale, see that file's
- * "EVIDENCE-BASED DEVIATION" doc comment). */
-const REAL_DERIVED_ID = "mythic-y2kgames/tekken-000000000000000000000abc";
+/** The real, server-derived id for `tekkenToken()` — review finding #1
+ * (BLOCKER): a rich id is EXACTLY `<slug>/<computedMetadataId>`, the
+ * design's own FULL vendor ObjectId, with NO name slug at all (see
+ * `@gom/content`'s `designKey.ts`'s `definitionIdForToken` doc comment —
+ * a name-bearing id diverged between vendor shapes and broke this exact
+ * verification flow). */
+const REAL_DERIVED_ID = "mythic-y2kgames/000000000000000000000abc";
 
 function fakeChain(overrides: Partial<ChainReader> = {}): ChainReader {
   return {
@@ -73,7 +78,7 @@ describe("resolvePendingCards", () => {
   it("returns {ok:true, definitions:{}} for an empty ref list without touching chain/vendorFetch", async () => {
     let chainCalled = false;
     let vendorCalled = false;
-    const result = await resolvePendingCards(OWNER, [], {
+    const result = await resolvePendingCards(WALLETS, [], {
       chain: fakeChain({
         getOwners: async () => {
           chainCalled = true;
@@ -93,7 +98,7 @@ describe("resolvePendingCards", () => {
 
   it("happy path: an owned, opened token whose claimed id matches the server-derived id resolves with the real CardDefinition", async () => {
     const result = await resolvePendingCards(
-      OWNER,
+      WALLETS,
       [ref(REAL_DERIVED_ID)],
       deps(),
     );
@@ -107,7 +112,7 @@ describe("resolvePendingCards", () => {
 
   it("rejects a forged definitionId claim with INVALID_DECK_CLAIM (never returns a definition under the client's fabricated id)", async () => {
     const result = await resolvePendingCards(
-      OWNER,
+      WALLETS,
       [ref("mythic-y2kgames/totally-made-up-00000000")],
       deps(),
     );
@@ -122,7 +127,7 @@ describe("resolvePendingCards", () => {
 
   it("rejects a token not owned by the calling seat with TOKEN_NOT_OWNED", async () => {
     const result = await resolvePendingCards(
-      OWNER,
+      WALLETS,
       [ref(REAL_DERIVED_ID)],
       deps({
         chain: fakeChain({
@@ -138,7 +143,7 @@ describe("resolvePendingCards", () => {
 
   it("rejects an unopened token (on-chain rarity 0) with TOKEN_NOT_OWNED", async () => {
     const result = await resolvePendingCards(
-      OWNER,
+      WALLETS,
       [ref(REAL_DERIVED_ID)],
       deps({
         chain: fakeChain({
@@ -153,7 +158,7 @@ describe("resolvePendingCards", () => {
 
   it("maps a thrown vendorFetch error to VENDOR_FETCH_FAILED, never leaking the raw error", async () => {
     const result = await resolvePendingCards(
-      OWNER,
+      WALLETS,
       [ref(REAL_DERIVED_ID)],
       deps({
         vendorFetch: async () => {
@@ -169,7 +174,7 @@ describe("resolvePendingCards", () => {
 
   it("maps an empty vendorFetch response (undefined) to VENDOR_FETCH_FAILED", async () => {
     const result = await resolvePendingCards(
-      OWNER,
+      WALLETS,
       [ref(REAL_DERIVED_ID)],
       deps({ vendorFetch: fakeVendorFetch(undefined) }),
     );
@@ -180,7 +185,7 @@ describe("resolvePendingCards", () => {
 
   it("rejects a contract that isn't a classifiable registry entry with COLLECTION_NOT_CLASSIFIABLE", async () => {
     const result = await resolvePendingCards(
-      OWNER,
+      WALLETS,
       [
         {
           definitionId: "whatever",
@@ -195,10 +200,213 @@ describe("resolvePendingCards", () => {
     expect(result.code).toBe("COLLECTION_NOT_CLASSIFIABLE");
   });
 
+  it("rejects a vendor/on-chain rarity mismatch with RARITY_MISMATCH (review finding #6: rarityOnChain was fetched and documented as cross-checked, but never actually compared)", async () => {
+    const result = await resolvePendingCards(
+      WALLETS,
+      [ref(REAL_DERIVED_ID)],
+      deps({
+        // fakeChain() defaults every rarity to 1; the vendor fixture
+        // (`tekkenToken()`) also claims rarityOnChain 1 — force the
+        // independently-fetched on-chain value to disagree.
+        chain: fakeChain({
+          getRarities: async (_addr, tokenIds) => tokenIds.map(() => 3),
+        }),
+      }),
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe("RARITY_MISMATCH");
+  });
+
+  describe("review finding #2 (BLOCKER): ownership checks against wallets, never sub", () => {
+    const UNRELATED_ADDRESS = "0xUnrelated00000000000000000000000000000";
+    const WALLET_1 = "0xseatwallet00000000000000000000000000aaa";
+    const WALLET_2 = "0xseatwallet00000000000000000000000000bbb";
+
+    it("accepts a token owned by the SECOND of several linked wallets", async () => {
+      const result = await resolvePendingCards(
+        [WALLET_1, WALLET_2],
+        [ref(REAL_DERIVED_ID)],
+        deps({
+          chain: fakeChain({
+            getOwners: async (_addr, tokenIds) => tokenIds.map(() => WALLET_2),
+          }),
+        }),
+      );
+      expect(result.ok).toBe(true);
+    });
+
+    it("rejects a token owned by an address unrelated to ANY linked wallet", async () => {
+      const result = await resolvePendingCards(
+        [WALLET_1, WALLET_2],
+        [ref(REAL_DERIVED_ID)],
+        deps({
+          chain: fakeChain({
+            getOwners: async (_addr, tokenIds) =>
+              tokenIds.map(() => UNRELATED_ADDRESS),
+          }),
+        }),
+      );
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.code).toBe("TOKEN_NOT_OWNED");
+    });
+
+    it("a guest identity (empty wallets) cannot submit pending cards — typed 422-mapped GUEST_CANNOT_USE_PENDING, rejected before any chain/vendor call", async () => {
+      let chainCalled = false;
+      let vendorCalled = false;
+      const result = await resolvePendingCards(
+        [],
+        [ref(REAL_DERIVED_ID)],
+        deps({
+          chain: fakeChain({
+            getOwners: async () => {
+              chainCalled = true;
+              return [];
+            },
+          }),
+          vendorFetch: async () => {
+            vendorCalled = true;
+            return undefined;
+          },
+        }),
+      );
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.code).toBe("GUEST_CANNOT_USE_PENDING");
+      expect(chainCalled).toBe(false);
+      expect(vendorCalled).toBe(false);
+    });
+
+    it("an empty wallets array with an EMPTY ref list still succeeds trivially (a guest with an all-published/starter deck is fine)", async () => {
+      const result = await resolvePendingCards([], [], deps());
+      expect(result).toEqual({ ok: true, definitions: {} });
+    });
+  });
+
+  describe("review finding #7 (MINOR): bounded concurrency, per-lobby cache, vendor budget", () => {
+    function manyRefs(count: number): PendingDeckEntry[] {
+      return Array.from({ length: count }, (_, i) =>
+        ref(REAL_DERIVED_ID, String(300 + i)),
+      );
+    }
+
+    it("bounds concurrent vendor fetches to 4 in flight, even with 10 pending refs", async () => {
+      let inFlight = 0;
+      let maxInFlight = 0;
+      let totalCalls = 0;
+      const vendorFetch: VendorTokenFetch = async () => {
+        inFlight++;
+        totalCalls++;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        inFlight--;
+        return tekkenToken();
+      };
+
+      const result = await resolvePendingCards(
+        WALLETS,
+        manyRefs(10),
+        deps({
+          vendorFetch,
+          chain: fakeChain({
+            getOwners: async (_addr, tokenIds) => tokenIds.map(() => OWNER),
+          }),
+        }),
+      );
+
+      expect(result.ok).toBe(true);
+      expect(totalCalls).toBe(10);
+      expect(maxInFlight).toBeLessThanOrEqual(4);
+      expect(maxInFlight).toBeGreaterThan(1); // proves this actually parallelizes, not fully serial
+    });
+
+    it("a per-lobby cache avoids re-fetching the same contract+tokenId a second time (ready re-verifying what join already resolved)", async () => {
+      let vendorCalls = 0;
+      const vendorFetch: VendorTokenFetch = async () => {
+        vendorCalls++;
+        return tekkenToken();
+      };
+      const cache = new Map<string, VendorResolvedToken>();
+      const fakeCache = {
+        get: (contractAddress: string, tokenId: string) =>
+          cache.get(`${contractAddress.toLowerCase()}:${tokenId}`),
+        set: (
+          contractAddress: string,
+          tokenId: string,
+          vendor: VendorResolvedToken,
+        ) =>
+          void cache.set(`${contractAddress.toLowerCase()}:${tokenId}`, vendor),
+      };
+
+      const callDeps = deps({ vendorFetch, cache: fakeCache });
+      const first = await resolvePendingCards(
+        WALLETS,
+        [ref(REAL_DERIVED_ID)],
+        callDeps,
+      );
+      expect(first.ok).toBe(true);
+      expect(vendorCalls).toBe(1);
+
+      // Second call (simulating `ready` re-verifying the SAME deck `join`
+      // already verified) shares the same cache instance.
+      const second = await resolvePendingCards(
+        WALLETS,
+        [ref(REAL_DERIVED_ID)],
+        callDeps,
+      );
+      expect(second.ok).toBe(true);
+      expect(vendorCalls).toBe(1); // no second fetch — served from cache
+    });
+
+    it("rejects with VENDOR_BUDGET_EXCEEDED (never VENDOR_FETCH_FAILED) when the injected budget check denies a fetch, without ever calling vendorFetch for that ref", async () => {
+      let vendorCalled = false;
+      const result = await resolvePendingCards(
+        WALLETS,
+        [ref(REAL_DERIVED_ID)],
+        deps({
+          budgetCheck: async () => false,
+          vendorFetch: async () => {
+            vendorCalled = true;
+            return tekkenToken();
+          },
+        }),
+      );
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.code).toBe("VENDOR_BUDGET_EXCEEDED");
+      expect(vendorCalled).toBe(false);
+    });
+
+    it("a cache hit never consults the budget check at all", async () => {
+      let budgetCalls = 0;
+      const cache = new Map<string, VendorResolvedToken>();
+      cache.set(`${MYTHIC_CONTRACT.toLowerCase()}:256`, tekkenToken());
+      const fakeCache = {
+        get: (contractAddress: string, tokenId: string) =>
+          cache.get(`${contractAddress.toLowerCase()}:${tokenId}`),
+        set: () => {},
+      };
+      const result = await resolvePendingCards(
+        WALLETS,
+        [ref(REAL_DERIVED_ID)],
+        deps({
+          cache: fakeCache,
+          budgetCheck: async () => {
+            budgetCalls++;
+            return true;
+          },
+        }),
+      );
+      expect(result.ok).toBe(true);
+      expect(budgetCalls).toBe(0);
+    });
+  });
+
   it("verifies every ref across multiple contracts, batching on-chain reads per contract", async () => {
     const calls: string[] = [];
     const result = await resolvePendingCards(
-      OWNER,
+      WALLETS,
       [ref(REAL_DERIVED_ID, "256")],
       deps({
         chain: fakeChain({

@@ -25,12 +25,73 @@ import { createWieldVendorTokenFetch } from "../content/wieldClient";
 import {
   resolvePendingCards,
   type ResolvePendingDeps,
+  type VendorResolveCache,
+  type VendorResolvedToken,
 } from "../content/resolvePending";
 import type { Env } from "../env";
 import type { SeedRequestBody } from "./MatchRoom";
+import { checkRateLimit } from "../rateLimiterClient";
 
 const LOBBY_EXPIRY_MS = 10 * 60 * 1000;
 const TICKET_TTL_SECONDS = 30;
+
+/** Review finding #7 (MINOR, fixed): the per-identity vendor-fetch
+ * budget — 60 fetches per 10 minutes, enforced by the SAME authoritative
+ * `RateLimiter` DO `index.ts` already uses for every other lobby-route
+ * limit (`rateLimiterClient.ts`). Deliberately generous relative to one
+ * deck's 30-card cap: a single join legitimately re-verifying a full
+ * pending deck from cold (no cache hits yet) spends at most 30, leaving
+ * headroom for a `ready` re-check of a handful of newly-added cards
+ * without hitting the budget under NORMAL play, while still bounding a
+ * script hammering join/ready with fabricated pending refs purely to
+ * burn vendor quota. */
+const VENDOR_FETCH_BUDGET = { capacity: 60, refillPerSecond: 60 / 600 };
+
+/** Review finding #7 (MINOR, fixed): a per-lobby (per-DO-instance),
+ * in-memory-only cache of vendor lookups already resolved during THIS
+ * lobby's lifetime — never persisted to `ctx.storage`. Deliberately
+ * simple: an eviction of this DO instance between `join` and `ready`
+ * just costs an extra fetch (falls straight through to a real one),
+ * never a correctness issue, so there's no need to pay for durable-
+ * storage reads/writes on every single pending-card check just to
+ * survive an uncommon eviction. A 10-minute TTL mirrors `LOBBY_EXPIRY_
+ * MS` — a stale entry from a lobby's own earlier life is never served
+ * past the point the lobby itself would already be `expired`. */
+class InMemoryVendorResolveCache implements VendorResolveCache {
+  private readonly entries = new Map<
+    string,
+    { vendor: VendorResolvedToken; cachedAt: number }
+  >();
+  private readonly ttlMs = LOBBY_EXPIRY_MS;
+
+  private key(contractAddress: string, tokenId: string): string {
+    return `${contractAddress.toLowerCase()}:${tokenId}`;
+  }
+
+  get(
+    contractAddress: string,
+    tokenId: string,
+  ): VendorResolvedToken | undefined {
+    const entry = this.entries.get(this.key(contractAddress, tokenId));
+    if (!entry) return undefined;
+    if (Date.now() - entry.cachedAt > this.ttlMs) {
+      this.entries.delete(this.key(contractAddress, tokenId));
+      return undefined;
+    }
+    return entry.vendor;
+  }
+
+  set(
+    contractAddress: string,
+    tokenId: string,
+    vendor: VendorResolvedToken,
+  ): void {
+    this.entries.set(this.key(contractAddress, tokenId), {
+      vendor,
+      cachedAt: Date.now(),
+    });
+  }
+}
 
 /**
  * Online/ranked play is pinned to exactly one published `contentVersion`
@@ -62,8 +123,47 @@ const ONLINE_FORMAT: DeckFormat = Object.freeze({
  * only traffic, never reachable directly from the internet. */
 const PLAYER_ID_HEADER = "X-GoM-Player-Id";
 
+/** Review finding #2 (BLOCKER, new header): the Worker's own identity
+ * verification (`verifyIdentityFromRequest`) also resolves the caller's
+ * linked wallet addresses (`IdentityAuthOk.wallets`) — this is the
+ * SEPARATE internal channel `index.ts`'s `joinLobby` forwards them
+ * through, JSON-encoded (never comma-joined: a wallet address itself
+ * never contains a comma, but JSON keeps this header's parsing identical
+ * to every other structured value in this codebase rather than a bespoke
+ * format for just this one field). Only `handleJoin` reads this — a
+ * seat's wallets are captured once, at join, and reused from
+ * `LobbySeatState.wallets` for every later re-verification (see that
+ * field's own doc comment). Missing/malformed on `/internal/join`
+ * defaults to `[]` (never trusts a garbled header as "this seat can own
+ * anything") — never treated as `[]` meaning `"this is a guest"`
+ * specifically, just "no verified wallets on this request." */
+const PLAYER_WALLETS_HEADER = "X-GoM-Player-Wallets";
+
+function parseWalletsHeader(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((w): w is string => typeof w === "string");
+  } catch {
+    return [];
+  }
+}
+
 interface LobbySeatState {
   playerId: PlayerId;
+  /** Review finding #2 (BLOCKER, new field): this seat's identity token's
+   * linked wallet addresses, captured at JOIN time (`handleJoin`, from
+   * the `PLAYER_WALLETS_HEADER` the Worker forwards after verifying the
+   * identity token) and never re-derived from `playerId` — `playerId` is
+   * a Privy user id (DID) or a guest id, NEVER a wallet address, and can
+   * never be compared against an on-chain `ownerOf` result (see
+   * `@gom/protocol`'s `IdentityPayloadSchema` doc comment). Stored here
+   * (rather than re-read from a header at ready time) because
+   * `handleReady`'s re-verification loop iterates BOTH seats, not just
+   * the calling one — the other seat's own wallets have to come from
+   * somewhere other than the current request. `[]` for a guest. */
+  wallets: string[];
   /** Phase 2c: a full `DeckEntry[]` (plain ids AND pending token
    * references), not just `string[]` — `verifyPendingEntries` needs the
    * token references still attached to re-derive/verify a pending claim
@@ -166,7 +266,7 @@ type PendingVerification =
  * classification — see that module's own doc comment).
  */
 async function verifyPendingEntries(
-  playerId: PlayerId,
+  wallets: readonly string[],
   deck: readonly DeckEntry[],
   pendingIds: ReadonlySet<string>,
   /** Lazy: `createViemChainReader`/`createWieldVendorTokenFetch`
@@ -203,10 +303,18 @@ async function verifyPendingEntries(
     };
   }
 
-  const result = await resolvePendingCards(playerId, refs, deps);
+  const result = await resolvePendingCards(wallets, refs, deps);
   if (result.ok) return { ok: true, definitions: result.definitions };
 
-  const status = result.code === "VENDOR_FETCH_FAILED" ? 502 : 422;
+  // Review finding #7 (MINOR, fixed): `VENDOR_BUDGET_EXCEEDED` is a real
+  // rate limit, not a validation failure — HTTP 429, same convention
+  // `index.ts` already uses for every other rate-limited lobby route.
+  const status =
+    result.code === "VENDOR_FETCH_FAILED"
+      ? 502
+      : result.code === "VENDOR_BUDGET_EXCEEDED"
+        ? 429
+        : 422;
   return {
     ok: false,
     response: new Response(
@@ -238,6 +346,11 @@ async function verifyPendingEntries(
  * isn't yours" structurally impossible rather than merely unvalidated.
  */
 export class Lobby extends DurableObject<Env> {
+  /** Review finding #7 (MINOR, fixed): lives for this DO instance's
+   * lifetime — see `InMemoryVendorResolveCache`'s own doc comment for
+   * why in-memory (never `ctx.storage`) is the right trade-off here. */
+  private readonly vendorResolveCache = new InMemoryVendorResolveCache();
+
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
   }
@@ -253,12 +366,25 @@ export class Lobby extends DurableObject<Env> {
   /** Fresh per call — cheap (no connection is opened at construction
    * time; `viem`'s `http()` transport and the vendor `fetch` wrapper are
    * both request-scoped), and `this.env` never changes for the lifetime
-   * of this instance anyway. */
-  private pendingDeps(source: ContentSource): ResolvePendingDeps {
+   * of this instance anyway. `playerId` (review finding #7, new param)
+   * keys the per-identity vendor-fetch budget — the cache, unlike the
+   * budget, is shared across every seat in this lobby (a vendor lookup
+   * for a given token doesn't change depending on who's asking). */
+  private pendingDeps(
+    source: ContentSource,
+    playerId: PlayerId,
+  ): ResolvePendingDeps {
     return {
       chain: createViemChainReader(this.env.GOM_BASE_RPC_URL),
       vendorFetch: createWieldVendorTokenFetch(this.env.WIELD_API_KEY),
       contentVersion: source.contentVersion,
+      cache: this.vendorResolveCache,
+      budgetCheck: () =>
+        checkRateLimit(
+          this.env,
+          `vendor-fetch:sub:${playerId}`,
+          VENDOR_FETCH_BUDGET,
+        ),
     };
   }
 
@@ -271,7 +397,10 @@ export class Lobby extends DurableObject<Env> {
     }
     if (url.pathname === "/internal/join" && request.method === "POST") {
       if (!playerId) return new Response("missing player id", { status: 400 });
-      return this.handleJoin(playerId, await request.json());
+      const wallets = parseWalletsHeader(
+        request.headers.get(PLAYER_WALLETS_HEADER),
+      );
+      return this.handleJoin(playerId, wallets, await request.json());
     }
     if (url.pathname === "/internal/ready" && request.method === "POST") {
       if (!playerId) return new Response("missing player id", { status: 400 });
@@ -300,6 +429,7 @@ export class Lobby extends DurableObject<Env> {
 
   private async handleJoin(
     playerId: PlayerId,
+    wallets: readonly string[],
     body: unknown,
   ): Promise<Response> {
     const { deck } = body as JoinRequestBody;
@@ -339,10 +469,10 @@ export class Lobby extends DurableObject<Env> {
     const pendingDefinitionIds = computePendingDefinitionIds(deck, source);
 
     const verification = await verifyPendingEntries(
-      playerId,
+      wallets,
       deck,
       pendingDefinitionIds,
-      () => this.pendingDeps(source),
+      () => this.pendingDeps(source, playerId),
     );
     if (!verification.ok) return verification.response;
 
@@ -372,7 +502,14 @@ export class Lobby extends DurableObject<Env> {
       // Idempotent re-join: the same playerId may reconnect to the lobby
       // (e.g. a page refresh before the match starts) and simply refresh
       // its deck selection rather than being treated as a second seat.
-      lobby.seats[playerId] = { ...lobby.seats[playerId]!, deck };
+      // `wallets` is refreshed too (review finding #2) — a re-join
+      // presents a freshly-verified identity token, so its wallet list is
+      // at least as current as the one already on file.
+      lobby.seats[playerId] = {
+        ...lobby.seats[playerId]!,
+        deck,
+        wallets: [...wallets],
+      };
       await this.putState(lobby);
       return this.stateResponse(lobby, playerId, 200);
     }
@@ -384,7 +521,13 @@ export class Lobby extends DurableObject<Env> {
     }
 
     lobby.seatOrder.push(playerId);
-    lobby.seats[playerId] = { playerId, deck, ready: false, ticket: null };
+    lobby.seats[playerId] = {
+      playerId,
+      wallets: [...wallets],
+      deck,
+      ready: false,
+      ticket: null,
+    };
     lobby.status = lobby.seatOrder.length === 2 ? "connected" : "waiting";
     await this.putState(lobby);
     return this.stateResponse(lobby, playerId, 201);
@@ -447,18 +590,22 @@ export class Lobby extends DurableObject<Env> {
     let pendingFailureResponse: Response | null = null;
     const pendingIdsBySeat = new Map<PlayerId, Set<string>>();
     for (const id of lobby.seatOrder) {
-      const seatDeck = lobby.seats[id]!.deck;
+      const seat = lobby.seats[id]!;
+      const seatDeck = seat.deck;
       const pendingDefinitionIds = computePendingDefinitionIds(
         seatDeck,
         source,
       );
       pendingIdsBySeat.set(id, pendingDefinitionIds);
 
+      // Review finding #2: each seat's OWN stored wallets (from its own
+      // join-time identity token) — never the CALLING player's, since
+      // this loop re-verifies BOTH seats regardless of who called ready.
       const verification = await verifyPendingEntries(
-        id,
+        seat.wallets,
         seatDeck,
         pendingDefinitionIds,
-        () => this.pendingDeps(source),
+        () => this.pendingDeps(source, id),
       );
       if (!verification.ok) {
         pendingFailureResponse ??= verification.response;
