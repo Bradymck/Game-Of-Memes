@@ -237,12 +237,48 @@ describe("IdentityPayloadSchema", () => {
   it("round-trips with the gom-lobby audience", () => {
     const payload = {
       sub: "0xabc",
+      wallets: ["0xaaaa000000000000000000000000000000aaaa"],
       iat: 1_000,
       exp: 2_000,
       aud: "gom-lobby" as const,
       typ: "identity" as const,
     };
     expect(IdentityPayloadSchema.parse(payload)).toEqual(payload);
+  });
+
+  it("rejects a missing wallets field (review finding #2, BLOCKER)", () => {
+    const payload = {
+      sub: "0xabc",
+      iat: 1_000,
+      exp: 2_000,
+      aud: "gom-lobby" as const,
+      typ: "identity" as const,
+    };
+    expect(() => IdentityPayloadSchema.parse(payload)).toThrow();
+  });
+
+  it("accepts an empty wallets array (the guest case)", () => {
+    const payload = {
+      sub: "guest:abc",
+      wallets: [] as string[],
+      iat: 1_000,
+      exp: 2_000,
+      aud: "gom-lobby" as const,
+      typ: "identity" as const,
+    };
+    expect(IdentityPayloadSchema.parse(payload)).toEqual(payload);
+  });
+
+  it("rejects a wallets array longer than IDENTITY_MAX_WALLETS", () => {
+    const payload = {
+      sub: "0xabc",
+      wallets: Array.from({ length: 6 }, (_, i) => `0xwallet${i}`),
+      iat: 1_000,
+      exp: 2_000,
+      aud: "gom-lobby" as const,
+      typ: "identity" as const,
+    };
+    expect(() => IdentityPayloadSchema.parse(payload)).toThrow();
   });
 
   // Domain separation, the other direction: a ticket-shaped/audienced

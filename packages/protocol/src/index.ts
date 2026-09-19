@@ -59,6 +59,7 @@ export {
   ReadyRequestSchema,
   MatchTicketPayloadSchema,
   IdentityPayloadSchema,
+  IDENTITY_MAX_WALLETS,
   ReadyResponseSchema,
   formatWsSubprotocol,
   parseWsSubprotocol,

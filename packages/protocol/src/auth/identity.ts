@@ -38,10 +38,31 @@
  */
 import { signPayload, verifySignedPayload } from "./webCrypto";
 
+/** Review finding #2 (BLOCKER): kept in sync with `./lobby.ts`'s own
+ * `IdentityPayloadSchema.wallets.max(...)` — see that file's doc comment
+ * for the full reasoning. Duplicated here (rather than imported) because
+ * `auth/identity.ts` predates `lobby.ts` in this package's dependency
+ * order and this whole file is deliberately kept free of a `lobby.ts`
+ * import; `__tests__/identity.test.ts` pins both constants equal so they
+ * can never silently drift. */
+export const IDENTITY_MAX_WALLETS = 5;
+
 export interface IdentityPayload {
-  /** The authenticated player id: a wallet address (lowercased) or a
-   * `guest:<uuid>` id issued behind stage 4b's dev-only guest flag. */
+  /** The authenticated player's user id — a Privy DID (e.g.
+   * `did:privy:clxxxx...`) or a `guest:<uuid>` id issued behind the
+   * dev-only guest flag. REVIEW FINDING #2 (BLOCKER): this is NEVER a
+   * wallet address — a Privy DID cannot be compared against an on-chain
+   * `ownerOf` result. See `wallets` below for the field that actually
+   * carries ownership-capable addresses. */
   sub: string;
+  /** Review finding #2 (BLOCKER, new field): every wallet address linked
+   * to this user at mint time (embedded + external Privy accounts),
+   * lowercased, bounded to `IDENTITY_MAX_WALLETS`. Empty (`[]`) for a
+   * guest identity, which by construction owns no wallet and therefore no
+   * NFT — `apps/match`'s `resolvePendingCards` must treat an empty
+   * `wallets` array as "this identity can never own a pending card",
+   * never fall back to comparing `sub`. */
+  wallets: string[];
   /** Unix seconds, issued-at. */
   iat: number;
   /** Unix seconds, expiry — checked with `<=`, same convention as
@@ -93,12 +114,21 @@ export type VerifyIdentityResult =
         | "TTL_EXCEEDED";
     };
 
+function isValidWalletsField(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.length <= IDENTITY_MAX_WALLETS &&
+    value.every((w) => typeof w === "string" && w.length > 0)
+  );
+}
+
 function isIdentityPayload(value: unknown): value is IdentityPayload {
   if (typeof value !== "object" || value === null) return false;
   const v = value as Record<string, unknown>;
   return (
     typeof v.sub === "string" &&
     v.sub.length > 0 &&
+    isValidWalletsField(v.wallets) &&
     typeof v.iat === "number" &&
     Number.isFinite(v.iat) &&
     typeof v.exp === "number" &&
@@ -168,6 +198,12 @@ export function extractBearerToken(request: Request): string | null {
 export interface IdentityAuthOk {
   ok: true;
   playerId: string;
+  /** Review finding #2 (BLOCKER, new field): the verified identity's
+   * linked wallet addresses (`[]` for a guest) — `apps/match/src/
+   * index.ts` forwards this to the `Lobby` DO (`handleJoin`) so ownership
+   * checks in `resolvePendingCards` compare against real wallets, never
+   * `playerId`. */
+  wallets: string[];
 }
 export interface IdentityAuthFail {
   ok: false;
@@ -202,5 +238,9 @@ export async function verifyIdentityFromRequest(
       error: `invalid identity: ${result.reason}`,
     };
   }
-  return { ok: true, playerId: result.payload.sub };
+  return {
+    ok: true,
+    playerId: result.payload.sub,
+    wallets: result.payload.wallets,
+  };
 }

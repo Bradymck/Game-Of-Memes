@@ -173,31 +173,54 @@ export const MatchTicketPayloadSchema = z.object({
 export type MatchTicketPayload = z.infer<typeof MatchTicketPayloadSchema>;
 
 /**
+ * Review finding #2 (BLOCKER): the maximum number of linked wallet
+ * addresses an identity token may carry — bounded so a pathological Privy
+ * account (or a buggy/compromised minter) can't blow up the token size or
+ * the per-token ownership-check cost in `resolvePendingCards`. Five
+ * covers every real embedded+external linked-wallet combination Privy's
+ * own dashboard supports today with headroom to spare.
+ */
+export const IDENTITY_MAX_WALLETS = 5;
+
+/**
  * The identity credential (finding 1) every lobby HTTP route and the match
  * WebSocket now requires — `Authorization: Bearer <token>` for HTTP,
  * `identity.<token>` in `Sec-WebSocket-Protocol` for the WS upgrade (see
- * `formatWsSubprotocol`/`parseWsSubprotocol` below). Minted by stage 4b's
- * Next.js route AFTER it verifies the caller's wallet login (SIWE or
- * equivalent) — never by `apps/match` itself, and never accepted from an
- * unauthenticated caller. `sub` is the wallet address (lowercased) or a
- * `guest:<uuid>` id issued behind a dev-only flag; see
- * `apps/match/README.md`'s "Identity token contract for stage 4b" section
- * for the full minting contract this schema documents the shape of.
+ * `formatWsSubprotocol`/`parseWsSubprotocol` below). Minted by
+ * `apps/web`'s `POST /api/lobby/identity` route AFTER it verifies the
+ * caller's Privy access token (or, behind a dev-only flag, issues a guest
+ * identity) — never by `apps/match` itself, and never accepted from an
+ * unauthenticated caller.
  *
- * Domain-separated from `MatchTicketPayloadSchema` via `aud` (see that
- * schema's own comment) — this is what makes "a ticket cannot be used as
- * identity and vice versa" an enforced property, not just a naming
- * convention: `auth/identity.ts::verifyIdentity` requires
- * `aud === "gom-lobby"` exactly, so even a technically-well-signed ticket
- * (different shape AND different `aud`) is rejected as identity.
+ * REVIEW FINDING #2 (BLOCKER, fixed) — `sub` IS NOT A WALLET ADDRESS: it
+ * is the authenticated player's stable USER id — a Privy user id (DID,
+ * e.g. `did:privy:clxxxx...`) or a `guest:<uuid>` id issued behind the
+ * dev-only guest flag. A Privy DID can never be compared against an
+ * on-chain `ownerOf` result, so before this fix `apps/match`'s
+ * `resolvePendingCards` compared `sub` to a token's on-chain owner and
+ * ownership could NEVER pass for a real player — a real, live-blocking
+ * bug, not a theoretical one. `wallets` (below) is the ONLY field that
+ * carries actual ownership-capable wallet addresses; `resolvePendingCards`
+ * must check `wallets`, never `sub`.
  */
 export const IdentityPayloadSchema = z.object({
-  /** Subject — the authenticated player id (wallet address or dev guest
-   * id). Named `sub`/`aud`/`iat`/`exp` (not `playerId`/`matchId`/...) on
+  /** Subject — the authenticated player's user id (a Privy DID or a dev
+   * guest id), NEVER a wallet address — see this schema's own doc comment
+   * above. Named `sub`/`aud`/`iat`/`exp` (not `playerId`/`matchId`/...) on
    * purpose: these are the standard claim names, signaling "this is an
    * identity credential", structurally distinct from `TicketPayload`'s
    * match-scoped claim names even before the `aud` literal is checked. */
   sub: z.string().min(1),
+  /** Review finding #2 (BLOCKER, new field): every wallet address linked
+   * to this user's Privy account at mint time (embedded AND external —
+   * see `apps/web`'s `PrivyVerifier.verify()` doc comment for how these
+   * are resolved), lowercased, bounded to `IDENTITY_MAX_WALLETS`. Empty
+   * for a guest identity — a guest has no linked wallet and therefore can
+   * never own an NFT, so `resolvePendingCards` must reject (never
+   * silently allow) a guest's attempt to submit a pending card. This is
+   * the ONLY field `resolvePendingCards`'s ownership check may compare a
+   * token's on-chain `ownerOf` result against. */
+  wallets: z.array(z.string().min(1)).max(IDENTITY_MAX_WALLETS),
   iat: z.number().int().nonnegative(),
   exp: z.number().int().positive(),
   aud: z.literal("gom-lobby"),
