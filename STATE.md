@@ -1,5 +1,5 @@
 # Game of Memes - State & Revival Plan
-_Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial review findings fixed, then a second pass' 5 residuals fixed. Phase 4 stage 4a done — protocol + match server, local-only. Phase 4 stage 4b1 done — apps/web identity route, GameClient, useOnlineMatch; no UI yet. Phase 4 stage 4b2 done — dev-flagged online lobby + match screen; Milestone B reached LOCALLY, proven by a two-browser-context Playwright e2e including a mid-match reconnect. Phase 4 stage 4c done — the whole dev-flagged PVP flow verified live in a real browser pair (one real Chrome tab + one isolated headless Playwright context), 2 client bugs found and fixed, 1 reported. Phase 4 stage 4d done — an independent adversarial review of the `phase4b/pvp-client` branch, 14 findings fixed, including the stats-undercount-after-reconnect defect stage 4c reported but left open. Phase 2 stage 2a done, then independently reviewed and CORRECTED — the full content package on branch `phase2/content`: classifier, collection registry (7 collections), generic effect bank, curated lexicon, deck rules, ownership resolution, and the ingest/build/verify/diff/publish pipeline; content version 0.2.0 built from the REAL, COMPLETE Wield all-metadata catalog for all 7 collections (123 definitions total — see "What Phase 2 changed" for the corrected coverage table and the 15 review findings fixed). Phase 2 stage 2a THIRD pass (branch `phase2/content`) — a second independent review found 4 more findings (NEW-1 BLOCKER, NEW-2 HIGH, NEW-3 MEDIUM, NEW-4 LOW), all fixed, landing as content version 0.3.0; see "What Phase 2 changed (stage 2a — third pass..." below for the join-index design, the live-data finding that overrode part of the original fix recipe, and the permanent round-trip gate. Phase 2 stage 2b done — `packages/content`'s `loadPublishedContent()` is now the one content loader both `apps/web` and `apps/match` use; `apps/web`'s `/api/collection` (real Wield+viem wallet read path) and `/api/card-image` (allowlisted art proxy) replace every legacy card/pack-opening read path (all deleted); a real cross-registry bug the AI-deck-sampling change introduced was caught by the required full Playwright gate and fixed — see "What Phase 2 changed (stage 2b..." below, including what the owner still needs to verify against a real wallet. Phase 2c (branch `phase2/content`, content version 0.5.0) done — the previous stage's "vendor catalog lag" root cause was independently corrected to a catalog REPUBLISH (the creators retired and replaced designs; a re-ingest cadence could never have fixed this); rich-design identity is now the vendor's own `computedMetadataId` (full id — a truncated 8-hex-char prefix was tried and found to collide in practice at real scale) with no join/lookup table at all; `content:ingest` is unioned with a new `content:scan-tokens` (observes designs directly from real minted tokens, recovering retired-but-held designs the bulk catalog will never list again); a real production bug (`apps/web`'s owner-listing fetch missing `includeMetadata=true`, silently defeating the whole fix) was found and fixed; a registry exclusion mechanism (`registry/exclusions.ts`) permanently keeps one coincidentally-named vendor design out of every committed artifact; and `apps/match` gained full server-side pending-card verification (`resolvePending.ts` — on-chain ownership + vendor-resolved metadata + the same pure classification the client uses) so a pending card is now playable ONLINE, not just in solo practice — see "What Phase 2 changed (stage 2d / 'Phase 2c'..." below.)_
+_Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial review findings fixed, then a second pass' 5 residuals fixed. Phase 4 stage 4a done — protocol + match server, local-only. Phase 4 stage 4b1 done — apps/web identity route, GameClient, useOnlineMatch; no UI yet. Phase 4 stage 4b2 done — dev-flagged online lobby + match screen; Milestone B reached LOCALLY, proven by a two-browser-context Playwright e2e including a mid-match reconnect. Phase 4 stage 4c done — the whole dev-flagged PVP flow verified live in a real browser pair (one real Chrome tab + one isolated headless Playwright context), 2 client bugs found and fixed, 1 reported. Phase 4 stage 4d done — an independent adversarial review of the `phase4b/pvp-client` branch, 14 findings fixed, including the stats-undercount-after-reconnect defect stage 4c reported but left open. Phase 2 stage 2a done, then independently reviewed and CORRECTED — the full content package on branch `phase2/content`: classifier, collection registry (7 collections), generic effect bank, curated lexicon, deck rules, ownership resolution, and the ingest/build/verify/diff/publish pipeline; content version 0.2.0 built from the REAL, COMPLETE Wield all-metadata catalog for all 7 collections (123 definitions total — see "What Phase 2 changed" for the corrected coverage table and the 15 review findings fixed). Phase 2 stage 2a THIRD pass (branch `phase2/content`) — a second independent review found 4 more findings (NEW-1 BLOCKER, NEW-2 HIGH, NEW-3 MEDIUM, NEW-4 LOW), all fixed, landing as content version 0.3.0; see "What Phase 2 changed (stage 2a — third pass..." below for the join-index design, the live-data finding that overrode part of the original fix recipe, and the permanent round-trip gate. Phase 2 stage 2b done — `packages/content`'s `loadPublishedContent()` is now the one content loader both `apps/web` and `apps/match` use; `apps/web`'s `/api/collection` (real Wield+viem wallet read path) and `/api/card-image` (allowlisted art proxy) replace every legacy card/pack-opening read path (all deleted); a real cross-registry bug the AI-deck-sampling change introduced was caught by the required full Playwright gate and fixed — see "What Phase 2 changed (stage 2b..." below, including what the owner still needs to verify against a real wallet. Phase 2c (branch `phase2/content`, content version 0.5.0) done — the previous stage's "vendor catalog lag" root cause was independently corrected to a catalog REPUBLISH (the creators retired and replaced designs; a re-ingest cadence could never have fixed this); rich-design identity is now the vendor's own `computedMetadataId` (full id — a truncated 8-hex-char prefix was tried and found to collide in practice at real scale) with no join/lookup table at all; `content:ingest` is unioned with a new `content:scan-tokens` (observes designs directly from real minted tokens, recovering retired-but-held designs the bulk catalog will never list again); a real production bug (`apps/web`'s owner-listing fetch missing `includeMetadata=true`, silently defeating the whole fix) was found and fixed; a registry exclusion mechanism (`registry/exclusions.ts`) permanently keeps one coincidentally-named vendor design out of every committed artifact; and `apps/match` gained server-side pending-card verification (`resolvePending.ts` — on-chain ownership + vendor-resolved metadata + the same pure classification the client uses). **CORRECTED by an independent review, see "Phase 2c — review-corrected" at the end of this file (11 findings, content version 0.6.0): the sentence above overstated this — a pending card is playable online ONLY for a wallet-linked (real Privy) login; the wallet-binding itself was BLOCKED (comparing a Privy user id to an on-chain owner could never match, for any real player) until this pass fixed it, and a rich definition id's cross-vendor-shape divergence (another BLOCKER) made the whole feature unreliable even for a wallet-linked player. A dev guest identity can never submit a pending card by design (no wallet to prove ownership with) — see that section for the honest, current state.** — see "What Phase 2 changed (stage 2d / 'Phase 2c'..." below for the pre-review implementation this corrects.)_
 
 ## Phase status
 
@@ -3128,6 +3128,21 @@ committed-content-only concern, never a gameplay restriction).
 `__tests__/pipeline.test.ts` asserts the excluded design's full
 `computedMetadataId` never appears in any generated definition's id.
 
+**REVIEW FINDING #9 (MINOR): this branch MUST be squash-merged, never a
+regular merge.** The excluded design's real name (the coincidental match
+to this repo owner's own handle) still exists in this branch's OWN
+commit history — an earlier commit added it before the exclusion
+mechanism above was written, and the exclusion is a removal-only diff
+from that point forward, not a history rewrite. A regular merge carries
+every intermediate commit (and that string) into `main`'s permanent
+history; a squash merge collapses this branch into ONE commit on `main`
+containing only the final, already-excluded state — the string never
+lands in `main`'s history at all. This is a merge-time operational
+requirement, not a code fix: there is nothing left to change in this
+branch's files for it. Record this same requirement in the PR body when
+this branch is opened for merge (a checkbox or an explicit note, so a
+reviewer can't merge it the regular way by habit).
+
 ### Server-side pending-card verification (`apps/match`, new)
 
 Online play is pinned to one published `contentVersion` per match — a
@@ -3212,7 +3227,10 @@ bare id strings — that store doesn't yet persist a pending card's token
 reference alongside its id. A saved deck containing a pending card will
 still fail the online join (the server can't verify a claim with
 nothing to verify against) even though pending cards are otherwise
-playable online now. A freshly-sampled `buildCollectionDeck` call (the
+playable online for a WALLET-LINKED identity (see the "Phase 2c —
+review-corrected" section at the end of this file — this whole path was
+BLOCKED end-to-end until that pass, and a guest identity can never use
+it at all). A freshly-sampled `buildCollectionDeck` call (the
 fallback when no saved deck validates, and the common case for a wallet
 with no saved deck yet) DOES attach the reference for every pending
 slot.
@@ -3242,3 +3260,175 @@ session's own final gate run.
   during this session; the by-name-hash mechanism should catch any
   future republish automatically, but hasn't been observed doing so yet
   (no fourth mint has occurred).
+
+## Phase 2c — review-corrected (branch `phase2/content`, content version 0.6.0)
+
+**Review finding #5 (MAJOR): this section replaces the Phase 2c summary
+above, which overstated "a pending card is now playable online" and
+never mentioned the wallet-linked-login requirement at all.** An
+independent reviewer verified the stage-2d implementation live and
+found 11 issues, 2 of them BLOCKER: the online pending-card feature the
+previous section describes did not actually work end-to-end for ANY
+real player before this pass. Both are fixed and verified below.
+
+### What was actually broken
+
+1. **Rich definition ids embedded a picked name, not just the vendor's
+   `computedMetadataId`** (BLOCKER). The owner-listing endpoint
+   (`apps/web`'s `/api/collection` read path) can return a token with
+   `metadata.traits: []` for the SAME `computedMetadataId` the per-token
+   endpoint (`apps/match`'s `resolvePending.ts`) returns WITH real
+   traits — the old id picked a name from whichever traits were
+   present, so the CLIENT and the SERVER could compute two DIFFERENT
+   ids for the identical real token. Confirmed live during this fix's
+   own verification: `mythic-y2kgames` tokenId 280's owner-listing shape
+   and per-token shape disagree on traits for the exact same
+   `computedMetadataId` (`69237c1e932ae73b62f45b05`). Every legitimate
+   pending-card claim could be rejected as `INVALID_DECK_CLAIM`
+   depending on which shape resolved it, and a genuinely published
+   design could be wrongly flagged pending.
+2. **No wallet binding at all** (BLOCKER). The identity token's `sub`
+   is a Privy user id (DID, e.g. `did:privy:clxxxx...`) or a
+   `guest:<uuid>` id — NEVER a wallet address. `Lobby.ts` passed `sub`
+   straight into `resolvePendingCards` as the value to compare against
+   a token's on-chain `ownerOf` result. A DID can never equal a wallet
+   address — this comparison could not pass for ANY real, legitimately
+   logged-in player. The "server-side pending-card verification" the
+   previous section describes was, in effect, unusable in production
+   from the moment it shipped.
+
+### The fix
+
+- **Identity (finding #1):** a rich id is now EXACTLY
+  `"<collectionSlug>/<computedMetadataId>"` — the design's own full
+  vendor ObjectId, with NO name slug anywhere in the id, ever. One
+  shared function, `definitionIdForToken({collectionSlug,
+  computedMetadataId})` (`packages/content`'s `classifier/designKey.ts`),
+  used (directly or via `designKey`/`resolveInstance`/`classify`) by
+  `packages/content`'s build pipeline, `apps/web`'s `/api/collection`,
+  and `apps/match`'s `resolvePending.ts` — there is exactly one place
+  this computation happens. A display name is still shown in the UI
+  (`richDesignNameSlug`/`pickDesignName`), but is never load-bearing for
+  identity again. Content rebuilt clean to version 0.6.0 (byte-identical
+  across two consecutive `content:build` runs).
+- **Wallet binding (finding #2):** the identity token gained a new,
+  separate `wallets: string[]` field (bounded to 5, `[]` for a guest).
+  `apps/web`'s `POST /api/lobby/identity` route resolves it via an
+  injectable Privy user lookup (`privyVerifier.ts`'s
+  `createPrivyUserLookup`, `client.getUser(userId) -> linkedAccounts`
+  filtered to `type === "wallet"`, embedded and external both, never
+  filtered by client type) after verifying the caller's Privy access
+  token; `sub` stays the Privy DID, untouched. `apps/match`'s `Lobby.ts`
+  stores each seat's `wallets` at join time (`LobbySeatState.wallets`)
+  and `resolvePendingCards` now takes `wallets: readonly string[]` as
+  its first argument (never `owner: string`/`sub`) — a token's on-chain
+  owner is checked against this list. A guest's `wallets` is always
+  `[]`, so `refs.length > 0 && wallets.length === 0` is rejected
+  immediately, before any chain/vendor call, as a typed 422
+  `GUEST_CANNOT_USE_PENDING` — a guest identity can NEVER submit a
+  pending card, by construction, not merely by convention.
+
+### Honest current state
+
+- **Published cards** (already in the committed content snapshot):
+  playable by anyone — wallet-linked or guest — exactly as before. This
+  was never affected by either BLOCKER.
+- **Pending cards** (a real, owned NFT whose design isn't published
+  yet): playable online ONLY for a wallet-linked identity (a real Privy
+  login with at least one linked wallet). This is now genuinely true —
+  it was not before this pass, for any player, regardless of login
+  type.
+- **Guest identities** (the dev-only `PVP_DEV_GUESTS` flag): can play
+  online with published/starter cards, exactly as before. Can NEVER
+  submit a pending card — there is no wallet to prove ownership with,
+  and the server now says so explicitly (`GUEST_CANNOT_USE_PENDING`)
+  instead of failing some other, less honest way.
+- A Privy login with NO linked wallet (email/social-only account) is
+  treated identically to a guest for pending-card purposes:
+  `wallets: []`, same `GUEST_CANNOT_USE_PENDING` rejection. Not a bug —
+  there is genuinely no wallet to verify ownership against.
+
+### Other findings fixed this pass (MAJOR/MINOR)
+
+- **#3 (MAJOR):** a `NO_METADATA` token (no vendor-resolvable design
+  identity at all) used to collapse onto one shared sentinel id
+  client-side (silently losing every owned instance but the last one in
+  a `Map` keyed by that shared id) and produce a scary 502
+  `VENDOR_FETCH_FAILED` server-side. Now excluded from an online deck
+  entirely client-side (a new, visible `noMetadataExcludedCount`,
+  surfaced as a toast in `app/page.tsx`) and rejected server-side as a
+  typed 422 `NO_METADATA_CARD`. `apps/web/lib/decks.ts`'s deck builder
+  was also restructured so every deck slot carries its OWN instance's
+  token reference directly (never looked up afterward from an id-keyed
+  map) — this also fixes the more general case of a wallet legitimately
+  owning 2 copies of the identical not-yet-published rich design, which
+  had the same silent-overwrite bug.
+- **#4 (MAJOR):** no gate had ever exercised the owner-listing vendor
+  shape — every round-trip/probe tool only ever read the per-token
+  endpoint, which is exactly why finding #1 shipped undetected. A new
+  `content:sample-owner-items` script captures real owner-listing
+  samples (a public holder's wallet, never this project's own — the
+  committed fixture format has no owner-address field at all) into
+  `raw/tokens-owner/<slug>.json`; a new `verifyOwnerListingRoundTrip`
+  gate (wired into `content:verify`) asserts each owner-listing sample
+  resolves to the SAME id as its per-token counterpart for the same
+  token id. Both collections' committed fixtures include a real,
+  live-captured case where the two shapes' traits genuinely diverge
+  (asserted by a dedicated test) — proving this gate would have caught
+  finding #1.
+- **#6 (MINOR):** `VendorResolvedToken.rarityOnChain` was fetched and
+  documented as cross-checked but never actually compared to anything.
+  Now compared to the independently-fetched on-chain rarity; a mismatch
+  is rejected as a typed `RARITY_MISMATCH`.
+- **#7 (MINOR):** vendor-quota hardening in `resolvePendingCards` —
+  bounded to 4 concurrent vendor fetches (was fully sequential), 5s
+  per-fetch timeout (was 15s), a per-lobby in-memory cache keyed by
+  (contractAddress, tokenId) so `ready` doesn't re-fetch what `join`
+  already resolved, and a per-identity vendor-fetch budget (60 per 10
+  minutes, via the same authoritative `RateLimiter` Durable Object every
+  other lobby route already uses) enforced as a typed 429
+  `VENDOR_BUDGET_EXCEEDED`.
+- **#8 (MINOR):** `apps/match/.dev.vars.example` and `README.md`
+  referenced a real Keychain account/service name for `WIELD_API_KEY`;
+  both now say only "export it from your secret store" with env var
+  names.
+- **#9 (MINOR):** documented here — **this branch must be squash-merged**
+  (the excluded owner-named design still exists in this branch's own
+  commit history from before the exclusion mechanism was written; a
+  regular merge would carry it into `main`'s permanent history, a
+  squash merge collapses it away). Record this in the PR body too.
+- **#10 (MINOR):** `apps/web/lib/decks.ts`'s `fullCatalogRegistry` built
+  its registry from `[...content.definitions, ...extraDefinitions]` —
+  since `createRegistry` keys a plain `Map` in array order, a stale
+  server-derived definition in `extraDefinitions` could silently
+  override the correct, currently-published one sharing the same id.
+  Fixed: published definitions always win; `extraDefinitions` is
+  filtered to ids absent from the published set first.
+- **#11 (MINOR):** `apps/web/lib/decks.ts`'s doc comment claimed
+  `allowPending: false` was "the online default" — stale since
+  `apps/match`'s real `ONLINE_FORMAT` sets `allowPending: true`. Fixed,
+  and `decks.test.ts`'s own `ONLINE_FORMAT` fixture (which asserted the
+  OLD, no-longer-true behavior under a misleading name) renamed to
+  `PENDING_DISALLOWED_FORMAT` with a corrected test title.
+
+### Gate results (this review pass)
+
+`pnpm -r typecheck` — clean, all 6 packages. `pnpm -r lint` — 0 errors
+(7 pre-existing `<img>`/`next/image` warnings in `apps/web`, unrelated).
+`pnpm -r test` — 947 tests, all green (`engine` 213, `content` 217,
+`ai` 20, `protocol` 142, `apps/web` 258, `apps/match` 97). `content:
+build` run twice — byte-identical. `content:verify` — OK, including the
+new owner-listing round-trip gate (6 tokens checked across both rich
+collections, 0 issues) and the existing per-token round-trip gate (61
+samples across 7 collections; `mythic-y2kgames`/`vibe-most-wanted` miss
+rates 83.3%/83.3%, both within their measured ceilings). `content:
+probe-live` (fresh, random, uncurated, N=15 per rich collection): 
+`mythic-y2kgames` 1 published / 14 pending / 0 NO_METADATA;
+`vibe-most-wanted` 8 published / 7 pending / 0 NO_METADATA — the `0`
+NO_METADATA count in both rows confirms finding #1's fix holds live: no
+sample failed to resolve an identity at all. `env -i PATH="$PATH"
+HOME="$HOME" NEXT_PUBLIC_PRIVY_APP_ID=<test id> pnpm --filter @gom/web
+build` — succeeded. Full Playwright suite (`NEXT_PUBLIC_PVP_DEV=true
+PVP_DEV_GUESTS=true`) — 15/15 passed, including both online-match specs
+(two-guest match completion, mid-match reconnect, and the forced-
+double-click race regression).
