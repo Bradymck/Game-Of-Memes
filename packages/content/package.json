@@ -1,6 +1,6 @@
 {
   "name": "@gom/content",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,6 +10,7 @@
     "content:ingest": "tsx pipeline/ingest.ts",
     "content:scan-tokens": "tsx pipeline/scanTokens.ts",
     "content:sample-tokens": "tsx pipeline/sampleTokens.ts",
+    "content:sample-owner-items": "tsx pipeline/sampleOwnerItems.ts",
     "content:probe-live": "tsx pipeline/probeLive.ts",
     "content:build": "tsx pipeline/build.ts",
     "content:verify": "tsx pipeline/verify.ts",

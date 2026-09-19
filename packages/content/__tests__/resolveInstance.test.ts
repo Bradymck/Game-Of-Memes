@@ -154,7 +154,7 @@ describe("resolveInstance — rich collections keyed by computedMetadataId (Phas
       contentVersion: "0.5.0",
       collections: {},
       designs: {
-        "mythic-y2kgames/final-fantasy-69815149652fe76ed43ccf50": {
+        "mythic-y2kgames/69815149652fe76ed43ccf50": {
           collectionSlug: "mythic-y2kgames",
           sourceImageUrl: "https://imagedelivery.net/ff/public",
           pinned: false,
@@ -164,7 +164,7 @@ describe("resolveInstance — rich collections keyed by computedMetadataId (Phas
     };
   }
 
-  it("a rich token with a computedMetadataId resolves DIRECTLY to `<slug>/<nameSlug>-<computedMetadataId>` — no image/range lookup involved at all", () => {
+  it("a rich token with a computedMetadataId resolves DIRECTLY to `<slug>/<computedMetadataId>` — no name slug, no image/range lookup involved at all (review finding #1)", () => {
     const result = resolveInstance({
       contractAddress: richEntry.contractAddress,
       chainId: 8453,
@@ -182,7 +182,7 @@ describe("resolveInstance — rich collections keyed by computedMetadataId (Phas
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.definitionId).toBe(
-      "mythic-y2kgames/final-fantasy-69815149652fe76ed43ccf50",
+      "mythic-y2kgames/69815149652fe76ed43ccf50",
     );
     expect(result.resolvedVia).toBe("vendor");
     expect(result.instance.pending).toBeUndefined();
@@ -207,7 +207,7 @@ describe("resolveInstance — rich collections keyed by computedMetadataId (Phas
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.definitionId).toBe(
-      "mythic-y2kgames/tekken-000000000000000000000001",
+      "mythic-y2kgames/000000000000000000000001",
     );
     expect(result.definitionId).not.toContain("generic");
     // Not in `publishedRichManifest()` — correctly pending, but the id

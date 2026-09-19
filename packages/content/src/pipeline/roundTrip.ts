@@ -3,7 +3,7 @@ import type { CollectionRegistryEntry } from "../registry/schema";
 import { resolveInstance } from "../instances/resolveInstance";
 import type { ContentManifest } from "../manifest";
 import { manifestToPublishedDesignLookup } from "../manifest";
-import type { TokenSampleFile } from "./tokenSample";
+import type { TokenSample, TokenSampleFile } from "./tokenSample";
 
 /**
  * The ROUND-TRIP GATE (mandatory, permanent): replays
@@ -231,4 +231,148 @@ export function verifyRoundTrip(input: VerifyRoundTripInput): RoundTripResult {
   }
 
   return { ok: issues.length === 0, issues, checked, perCollection };
+}
+
+/**
+ * Review finding #4 (MAJOR, fixed) — a SECOND, permanent round-trip gate:
+ * `verifyRoundTrip` above (and every pre-existing probe/sample script)
+ * only ever replays the vendor's PER-TOKEN resolved-design endpoint
+ * shape. Finding #1's BLOCKER bug (a name-slug-bearing id diverging
+ * between vendor shapes) was invisible to every existing gate for
+ * exactly this reason — nothing exercised the OTHER real shape
+ * `apps/web`'s owner-listing fetch (`/api/collection`'s read path)
+ * actually consumes, which can legitimately carry EMPTY `traits[]` for
+ * the identical token a per-token fetch resolves with real traits.
+ *
+ * `content:sample-owner-items` (`pipeline/sampleOwnerItems.ts`) commits
+ * `raw/tokens-owner/<slug>.json` — real owner-listing-shaped samples,
+ * captured from a public holder's wallet (never this project's own),
+ * for the SAME token ids `raw/tokens/<slug>.json` already commits in the
+ * per-token shape. This function replays `resolveInstance` against BOTH
+ * committed shapes for each shared token id and asserts they agree on
+ * `definitionId` — the exact property finding #1 broke and
+ * `definitionIdForToken`'s fix (`classifier/designKey.ts`) restores.
+ *
+ * Deliberately does NOT reuse `verifyRoundTrip`'s miss-rate-ceiling
+ * machinery — a mismatched id between two shapes of the SAME real token
+ * is a correctness bug (zero tolerance), never a coverage statistic.
+ */
+export interface OwnerListingRoundTripIssue {
+  collectionSlug: string;
+  tokenId: string;
+  message: string;
+}
+
+export interface VerifyOwnerListingRoundTripInput {
+  /** `raw/tokens-owner/<slug>.json` — owner-listing-shaped samples. */
+  ownerListingFiles: readonly TokenSampleFile[];
+  /** `raw/tokens/<slug>.json` — the SAME token ids' per-token-shaped
+   * samples, already committed for `verifyRoundTrip` above. */
+  tokenSampleFiles: readonly TokenSampleFile[];
+  registry: readonly CollectionRegistryEntry[];
+  contentVersion: string;
+}
+
+export interface OwnerListingRoundTripResult {
+  ok: boolean;
+  issues: OwnerListingRoundTripIssue[];
+  /** How many (collectionSlug, tokenId) pairs were actually compared —
+   * `0` is itself a finding-#4 regression (the gate silently checking
+   * nothing), asserted by the caller. */
+  checked: number;
+}
+
+export function verifyOwnerListingRoundTrip(
+  input: VerifyOwnerListingRoundTripInput,
+): OwnerListingRoundTripResult {
+  const issues: OwnerListingRoundTripIssue[] = [];
+  let checked = 0;
+
+  const registryBySlug = new Map(
+    input.registry.map((entry) => [entry.collectionSlug, entry]),
+  );
+  const perTokenBySlugAndId = new Map<string, TokenSample>();
+  for (const file of input.tokenSampleFiles) {
+    for (const sample of file.samples) {
+      perTokenBySlugAndId.set(
+        keyOf(file.collectionSlug, sample.tokenId),
+        sample,
+      );
+    }
+  }
+
+  for (const file of input.ownerListingFiles) {
+    const registryEntry = registryBySlug.get(file.collectionSlug);
+    if (!registryEntry) {
+      issues.push({
+        collectionSlug: file.collectionSlug,
+        tokenId: "*",
+        message: `no registry entry for collection "${file.collectionSlug}"`,
+      });
+      continue;
+    }
+
+    for (const ownerSample of file.samples) {
+      const perTokenSample = perTokenBySlugAndId.get(
+        keyOf(file.collectionSlug, ownerSample.tokenId),
+      );
+      // Both shapes MUST be committed for the same token id — a missing
+      // per-token counterpart means this gate can't actually compare
+      // anything for this token, which is itself a fixture-authoring bug
+      // finding #4 requires never passing silently.
+      if (!perTokenSample) {
+        issues.push({
+          collectionSlug: file.collectionSlug,
+          tokenId: ownerSample.tokenId,
+          message:
+            "owner-listing sample has no per-token counterpart committed in raw/tokens/<slug>.json — both shapes must be committed for the same token id",
+        });
+        continue;
+      }
+
+      checked++;
+
+      const ownerResolved = resolveInstance({
+        contractAddress: registryEntry.contractAddress,
+        chainId: 8453,
+        tokenId: ownerSample.tokenId,
+        rarityOnChain: ownerSample.rarityOnChain,
+        computedMetadataId: ownerSample.computedMetadataId,
+        metadata: ownerSample.metadata,
+        registryEntry,
+        contentVersion: input.contentVersion,
+      });
+      const perTokenResolved = resolveInstance({
+        contractAddress: registryEntry.contractAddress,
+        chainId: 8453,
+        tokenId: perTokenSample.tokenId,
+        rarityOnChain: perTokenSample.rarityOnChain,
+        computedMetadataId: perTokenSample.computedMetadataId,
+        metadata: perTokenSample.metadata,
+        registryEntry,
+        contentVersion: input.contentVersion,
+      });
+
+      if (!ownerResolved.ok || !perTokenResolved.ok) {
+        issues.push({
+          collectionSlug: file.collectionSlug,
+          tokenId: ownerSample.tokenId,
+          message: `one or both shapes failed to resolve at all (owner: ${
+            ownerResolved.ok ? "ok" : ownerResolved.code
+          }, per-token: ${perTokenResolved.ok ? "ok" : perTokenResolved.code})`,
+        });
+        continue;
+      }
+
+      if (ownerResolved.definitionId !== perTokenResolved.definitionId) {
+        issues.push({
+          collectionSlug: file.collectionSlug,
+          tokenId: ownerSample.tokenId,
+          message: `owner-listing shape resolved to "${ownerResolved.definitionId}" but the per-token shape resolved to "${perTokenResolved.definitionId}" for the SAME token — a cross-vendor-shape identity mismatch (review finding #1)`,
+        });
+      }
+    }
+  }
+
+  return { ok: issues.length === 0, issues, checked };
 }

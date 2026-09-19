@@ -396,6 +396,13 @@ export function resolveInstance(
       name: input.metadata.name ?? definitionId,
     },
     ...(published ? {} : { pending: true }),
+    // Review finding #3 (MAJOR): round-trip the pending reason onto the
+    // instance itself (not just this function's own return value) so
+    // `apps/web/lib/decks.ts` can see it from a plain `CardInstance` —
+    // e.g. after a round trip through `/api/collection`'s JSON response,
+    // which only ever carries `CardInstance` objects, not this function's
+    // richer `ResolveInstanceResult`.
+    ...(pendingReason ? { pendingReason } : {}),
   };
 
   const result = CardInstanceSchema.safeParse(candidateInstance);

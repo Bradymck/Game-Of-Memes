@@ -243,6 +243,20 @@ export const CardInstanceSchema = z.object({
    * requirement on every `CardInstance`.
    */
   pending: z.boolean().optional(),
+  /**
+   * Review finding #3 (MAJOR, new field): mirrors `instances/
+   * resolveInstance.ts`'s `PendingReason` — set to `"NO_METADATA"` when
+   * this `pending` instance's design could not be identified at all (the
+   * on-chain-tokenURI fallback path for a rich collection, which never
+   * carries a vendor `computedMetadataId`). Round-trips through `/api/
+   * collection` so `apps/web/lib/decks.ts`'s deck builder can exclude
+   * these instances from an online deck ENTIRELY (with a visible,
+   * counted reason — `BuildCollectionDeckInfo.noMetadataExcludedCount`)
+   * instead of submitting an unverifiable claim the match server can
+   * only reject as `NO_METADATA_CARD`. Absent for every other instance,
+   * pending or not.
+   */
+  pendingReason: z.literal("NO_METADATA").optional(),
 });
 
 export type CardInstance = z.infer<typeof CardInstanceSchema>;

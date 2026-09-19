@@ -151,7 +151,7 @@ describe("classify — worked examples", () => {
     // were indistinguishable across all 5 real one-of-ones. Both now fold
     // in the design's own edition value.
     expect(definition.id).toBe(
-      "worked-example-edition/worked-example-1-of-1-69815149652fe76ed43ccf52",
+      "worked-example-edition/69815149652fe76ed43ccf52",
     );
     expect(definition.type).toBe("Creature");
     expect(definition.rarity).toBe("Legendary");
@@ -199,10 +199,10 @@ describe("classify — worked examples", () => {
     expect(first.id).not.toBe(second.id);
     expect(first.name).not.toBe(second.name);
     expect(first.id).toBe(
-      "worked-example-edition-3/worked-example-1-of-1-aaaaaaaaaaaaaaaaaaaaaaaa",
+      "worked-example-edition-3/aaaaaaaaaaaaaaaaaaaaaaaa",
     );
     expect(second.id).toBe(
-      "worked-example-edition-3/worked-example-2-of-4-bbbbbbbbbbbbbbbbbbbbbbbb",
+      "worked-example-edition-3/bbbbbbbbbbbbbbbbbbbbbbbb",
     );
   });
 

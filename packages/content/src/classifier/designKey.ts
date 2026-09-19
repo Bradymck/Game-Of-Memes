@@ -121,14 +121,13 @@ function pickDesignName(
 }
 
 /**
- * A rich design's human-readable NAME SLUG — the id's final path segment
- * MINUS the `computedMetadataId` suffix (e.g. for id
- * `"vibe-most-wanted/vitalik-jumpterin-1923a7c1"`, this returns
- * `"vitalik-jumpterin"`). Exported so `classify.ts` can look up
- * `registry/designs/<slug>.json`'s per-design override table by the same
- * slug `designKey` embeds, without a second independent slugification
- * (and without needing to strip a hex suffix back off an already-built
- * id).
+ * A rich design's human-readable NAME SLUG — DISPLAY ONLY, never part of
+ * `designKey`'s output (review finding #1: an id is EXACTLY
+ * `"<collectionSlug>/<computedMetadataId>"`, no name slug at all — see
+ * `definitionIdForToken`'s doc comment). Exported so `classify.ts` can (a)
+ * build a human-readable `name` field and (b) look up
+ * `registry/designs/<slug>.json`'s per-design override table by this same
+ * slug, independent of identity.
  */
 export function richDesignNameSlug(
   normalized: NormalizedAttributes,
@@ -136,6 +135,49 @@ export function richDesignNameSlug(
   displayName?: string,
 ): string {
   return slugify(pickDesignName(normalized, registryEntry, displayName));
+}
+
+/**
+ * REVIEW FINDING #1 (BLOCKER, fixed): the ONE shared function every
+ * caller (`packages/content`'s build pipeline, `apps/web`'s
+ * `/api/collection` read path via `resolveInstance`, and `apps/match`'s
+ * `resolvePending.ts`) must use to turn a rich design's vendor identity
+ * into its `definitionId`. A rich id is now EXACTLY
+ * `"<collectionSlug>/<computedMetadataId>"` — no name slug, ever.
+ *
+ * Root cause this replaces: `designKey`'s previous rich-id shape,
+ * `"<collectionSlug>/<designSlug>-<computedMetadataId>"`, embedded a
+ * name slug derived from `pickDesignName`, which reads the vendor's
+ * CUSTOM TRAITS first (`richTraitKeys`, e.g. `vibe-most-wanted`'s
+ * `name`/`crime`) and only falls back to the per-token `displayName`
+ * (a generic, non-unique "Vibe Most Wanted #3"-style label) when no
+ * custom trait is present. Confirmed live: the owner-listing endpoint
+ * (`apps/web`'s `/api/collection` read path) can return a resolved
+ * token with `metadata.traits: []` for the SAME `computedMetadataId`
+ * that the per-token/vendor-fetch endpoint (`apps/match`'s
+ * `resolvePending.ts`) returns WITH a populated `name`/`crime` trait —
+ * both endpoints "successfully" resolve the token's identity
+ * (`computedMetadataId` agrees), but the OLD id function's name-slug
+ * component silently diverged (`"vibe-most-wanted/vibe-most-wanted-
+ * <cmid>"` client-side vs `"vibe-most-wanted/gaypt-<cmid>"` server-
+ * side), so every legitimate pending-card claim was rejected as
+ * `INVALID_DECK_CLAIM` and a published design could be wrongly flagged
+ * pending. The vendor's own `computedMetadataId` is ALREADY a globally
+ * unique, stable-per-design identity (see `vendor/objectId.ts`'s header
+ * comment) — a name slug was never load-bearing for uniqueness, only
+ * for human readability, and human readability belongs on `name`
+ * (`richDesignNameSlug`/`pickDesignName`, still used for DISPLAY only —
+ * see `classify.ts`), never on identity.
+ *
+ * Pure: no I/O, no normalization, no trait lookup — a plain string
+ * template of its two inputs, so it can never itself be a source of
+ * cross-vendor-shape drift.
+ */
+export function definitionIdForToken(input: {
+  collectionSlug: string;
+  computedMetadataId: string;
+}): string {
+  return `${input.collectionSlug}/${input.computedMetadataId}`;
 }
 
 export interface DesignKeyOptions {
@@ -168,54 +210,34 @@ export interface DesignKeyOptions {
 }
 
 /**
- * Phase 2c id shape (rewritten — see this file's and `instances/
- * resolveInstance.ts`'s header comments for the ground truth this
- * replaces):
+ * Id shape, REWRITTEN by review finding #1 (BLOCKER) — see
+ * `definitionIdForToken`'s doc comment above for the full root-cause
+ * story this replaces, and `instances/resolveInstance.ts`'s header
+ * comment for the ground truth behind `computedMetadataId` itself:
  *
  *   sparse design -> `"<collectionSlug>/<rarity>-generic"` (unchanged —
  *   every design of one rarity in a sparse collection intentionally
  *   collapses onto one shared definition; identity here is the rarity,
  *   nothing about a specific design ever needs to be distinguished).
  *
- *   rich design -> `"<collectionSlug>/<designSlug>-<computedMetadataId>"`,
- *   where `designSlug` is `richDesignNameSlug`'s output — a human-
- *   readable label ONLY, never load-bearing for uniqueness (two designs
- *   sharing a picked name, verified live: 40 of 54 `vibe-most-wanted`
- *   catalog names are duplicates, still get distinct ids because their
- *   `computedMetadataId`s differ) — and the suffix is the design's own
- *   FULL `computedMetadataId` (the vendor's stable per-design identity,
- *   confirmed to survive a catalog republish — ground truth: the
- *   creators REPUBLISHED their card sets, so a name- or image-keyed id
- *   permanently misses roughly half of a rich collection's real live
- *   tokens; `computedMetadataId` does not have this problem).
- *
- * EVIDENCE-BASED DEVIATION FROM THE PLAN'S LITERAL "first 8 hex" TEXT:
- * an earlier version of this function embedded only the first 8 hex
- * characters (the plan's literal spec). Verified FALSE against real,
- * at-scale data once `content:scan-tokens` had observed hundreds of
- * designs: a MongoDB ObjectId's first 4 bytes (8 hex chars) encode a
- * Unix-SECOND timestamp, and a collection's designs are typically
- * bulk-created in batches — `mythic-y2kgames`'s real data has a group of
- * 7 genuinely DIFFERENT designs (distinct `computedMetadataId`s, several
- * sharing the identical `game` value too) all created in the same
- * second, landing on the identical `<nameSlug>-<hex8>` pair. This is a
- * real correctness bug, not a theoretical edge case: two different cards
- * would silently share one id, one's stats/art overwriting the other's
- * in `generated/*.json`'s array (`content:verify`'s own schema/
- * determinism checks don't catch a same-id array collision, since a
- * plain array never asserts key uniqueness the way `manifest.designs`,
- * an object, incidentally does by silently overwriting). A build-time-
- * only "detect and fall back to the full id for just the colliding
- * ones" fix was tried and rejected: `resolveInstance` (a CLIENT, with no
- * lookup table and no way to know in advance which ids some remote build
- * process decided were "colliding") would keep computing the SHORT
- * default for a promoted design and never match the manifest's longer
- * one — this package's own "no lookup table, pure function" architecture
- * makes a build-side-only exception structurally impossible to keep in
- * sync. The full id, always, is the only fix that stays a pure function
- * with no hidden server-side state: longer, less human-readable ids, but
- * `designSlug` still carries all the human-readable signal a UI needs,
- * and full-ObjectId uniqueness is a real, unconditional guarantee.
+ *   rich design -> `definitionIdForToken({collectionSlug,
+ *   computedMetadataId})`, i.e. EXACTLY
+ *   `"<collectionSlug>/<computedMetadataId>"` — the design's own FULL
+ *   vendor ObjectId, with NO name slug anywhere in the id. A picked
+ *   design name (`richDesignNameSlug`/`pickDesignName`) is a DISPLAY
+ *   concern only (`classify.ts`'s `name` field) and is never consulted
+ *   here — two vendor API shapes for the identical token (an
+ *   owner-listing item with `traits: []` vs. a per-token/vendor-fetch
+ *   response with populated `traits`) can legitimately disagree on what
+ *   name to DISPLAY while still agreeing, always, on
+ *   `computedMetadataId` — which is the only thing this function reads.
+ *   `computedMetadataId` alone is also a stronger uniqueness guarantee
+ *   than any name-based scheme ever was: 40 of 54 real `vibe-most-wanted`
+ *   catalog names are duplicates, and the earlier "first 8 hex chars"
+ *   attempt at shortening the id (see `vendor/objectId.ts`'s "rejected
+ *   shorter form" note) collided in practice at real scale — the FULL id
+ *   is required for both correctness properties (cross-vendor-shape
+ *   agreement AND collision-freedom), not just one.
  *
  * Pure — no I/O, no tokenId, no clock, no lookup table: the SAME
  * `(normalized, registryEntry, computedMetadataId)` always produces the
@@ -252,10 +274,8 @@ export function designKey(
     );
   }
 
-  const nameSlug = richDesignNameSlug(
-    normalized,
-    registryEntry,
-    options.displayName,
-  );
-  return `${registryEntry.collectionSlug}/${nameSlug}-${options.computedMetadataId}`;
+  return definitionIdForToken({
+    collectionSlug: registryEntry.collectionSlug,
+    computedMetadataId: options.computedMetadataId,
+  });
 }

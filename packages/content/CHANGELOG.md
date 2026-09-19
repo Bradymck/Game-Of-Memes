@@ -2,6 +2,59 @@
 
 All notable changes to `@gom/content`'s generated content are recorded here.
 
+## 0.6.0 — Phase 2c independent-review fixes (findings #1-#11)
+
+**BREAKING id change:** a rich design's `definitionId` is now EXACTLY
+`"<collectionSlug>/<computedMetadataId>"` — no name slug anywhere in the
+id (see `classifier/designKey.ts`'s `definitionIdForToken`). Every rich
+id in 0.5.0 embedded a picked name (e.g.
+`"mythic-y2kgames/street-fighter-69237c1e932ae73b62f45b05"`); that name
+could differ depending on which vendor API shape resolved it (the
+owner-listing endpoint vs. the per-token endpoint can disagree on
+traits for the identical token — review finding #1, BLOCKER), so the
+SAME real card could get two different ids depending on which code path
+resolved it. 0.6.0's ids are `"mythic-y2kgames/69237c1e932ae73b62f45b05"`
+— a pure function of the vendor's own `computedMetadataId` alone.
+Anything persisting a 0.5.0-or-earlier rich id (a saved deck, a cached
+client registry) must be rebuilt against 0.6.0.
+
+  - **BLOCKER #1:** rich ids never embed a name slug — see above.
+    `definitionIdForToken` is the one shared function
+    `packages/content`'s build, `apps/web`'s `/api/collection`, and
+    `apps/match`'s `resolvePending.ts` all resolve to (directly or via
+    `designKey`/`resolveInstance`).
+  - **BLOCKER #2 (protocol/runtime, not a content-shape change):** the
+    identity token gained a `wallets: string[]` field so
+    `apps/match`'s server-side pending-card verification checks
+    ownership against real linked wallets, never the Privy user id —
+    see `STATE.md`'s "Phase 2c — review-corrected" section for the full
+    story.
+  - **MAJOR #3:** a `NO_METADATA` pending instance is excluded from an
+    online deck client-side (a new, visible `noMetadataExcludedCount`)
+    and rejected server-side with a typed `NO_METADATA_CARD` (422),
+    never the old shared-sentinel-id collision or a 502.
+  - **MAJOR #4:** a new, permanent `verifyOwnerListingRoundTrip` gate
+    (`content:verify`) replays `resolveInstance` against the
+    OWNER-LISTING vendor shape too (`raw/tokens-owner/<slug>.json`,
+    `content:sample-owner-items`), not just the per-token shape — the
+    gap finding #1 shipped undetected through.
+  - **MINOR #6:** `VendorResolvedToken.rarityOnChain` is now actually
+    compared to the independently-fetched on-chain rarity
+    (`RARITY_MISMATCH` on a disagreement) — previously fetched and
+    documented as cross-checked but never compared to anything.
+  - **MINOR #7:** `resolvePendingCards` bounds vendor-fetch concurrency
+    to 4, lowers the per-fetch timeout to 5s (was 15s), adds a
+    per-lobby resolved-token cache, and enforces a per-identity vendor
+    fetch budget (60/10min, typed 429 `VENDOR_BUDGET_EXCEEDED`).
+  - **MINOR #10:** `apps/web/lib/decks.ts`'s `fullCatalogRegistry` no
+    longer lets a stale server-derived definition silently override a
+    currently-published one sharing the same id.
+
+Content rebuilt from the same raw/observed snapshots as 0.5.0 (no new
+`content:ingest`/`content:scan-tokens` run this pass) — only the id
+SHAPE changed; the underlying design population/coverage numbers are
+unchanged from 0.5.0's own measured coverage table (see `STATE.md`).
+
 ## 0.4.0 — Phase 2 verified-review fixes (findings #1-#11)
 
 Re-ingested (fresh `content:ingest`) and rebuilt from the live catalog;

@@ -38,6 +38,23 @@
       }
     },
     {
+      "tokenId": "280",
+      "rarityOnChain": 1,
+      "metadata": {
+        "traits": [
+          {
+            "key": "Game",
+            "value": "Street Fighter"
+          }
+        ],
+        "name": "Mythic y2kGames #24",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F63e7f623-6d7a-4d40-3781-a28434e72500%2Fpublic",
+        "wear": "0.3445692305",
+        "foil": "Standard"
+      },
+      "computedMetadataId": "69237c1e932ae73b62f45b05"
+    },
+    {
       "tokenId": "396",
       "rarityOnChain": 1,
       "computedMetadataId": "690d0f91c2847308d4964408",
@@ -158,6 +175,18 @@
       }
     },
     {
+      "tokenId": "3267",
+      "rarityOnChain": 1,
+      "metadata": {
+        "traits": [],
+        "name": "Mythic y2kGames #11",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fea94e7c8-7a55-4265-84a0-55c3ad788600%2Fpublic",
+        "wear": "0.1299622491",
+        "foil": "Prize"
+      },
+      "computedMetadataId": "690d0f91c2847308d4964404"
+    },
+    {
       "tokenId": "3328",
       "rarityOnChain": 1,
       "computedMetadataId": "690d0f91c2847308d4964409",
@@ -168,6 +197,18 @@
         "wear": "0.9353949427",
         "foil": "Normal"
       }
+    },
+    {
+      "tokenId": "3507",
+      "rarityOnChain": 1,
+      "metadata": {
+        "traits": [],
+        "name": "Mythic y2kGames #4",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F887f532a-20d8-46bf-1121-8b992567a300%2Fpublic",
+        "wear": "0.6881753296",
+        "foil": "Standard"
+      },
+      "computedMetadataId": "690d0f91c2847308d4964408"
     },
     {
       "tokenId": "3584",

@@ -29,7 +29,11 @@ import { fileURLToPath } from "node:url";
 import { COLLECTION_REGISTRY } from "../src/registry/index";
 import { buildContent } from "../src/pipeline/buildContent";
 import { verifyContent } from "../src/pipeline/verifyContent";
-import { verifyRoundTrip, MISS_RATE_CEILINGS } from "../src/pipeline/roundTrip";
+import {
+  verifyRoundTrip,
+  verifyOwnerListingRoundTrip,
+  MISS_RATE_CEILINGS,
+} from "../src/pipeline/roundTrip";
 import { KNOWN_ABSENT_TOKEN_SAMPLES } from "../src/pipeline/knownAbsentSamples";
 import { stableStringify } from "../src/pipeline/stableStringify";
 import {
@@ -42,7 +46,7 @@ import {
 } from "../src/pipeline/tokenSample";
 import { ContentManifestSchema, type ContentManifest } from "../src/manifest";
 
-const CONTENT_VERSION = process.env.GOM_CONTENT_VERSION ?? "0.5.0";
+const CONTENT_VERSION = process.env.GOM_CONTENT_VERSION ?? "0.6.0";
 
 function loadRawSnapshots(rawDir: string): Record<string, RawSnapshot> {
   const snapshots: Record<string, RawSnapshot> = {};
@@ -84,6 +88,7 @@ function main(): void {
   const observedDir = join(rawDir, "observed");
   const generatedDir = join(packageRoot, "generated");
   const tokensDir = join(rawDir, "tokens");
+  const tokensOwnerDir = join(rawDir, "tokens-owner");
 
   const rawSnapshots = loadRawSnapshots(rawDir);
   const observedSnapshots = loadRawSnapshots(observedDir);
@@ -175,6 +180,49 @@ function main(): void {
           console.error(
             `  [${issue.collectionSlug}#${issue.tokenId}] ${issue.message}`,
           );
+        }
+      }
+
+      // Review finding #4 (MAJOR, fixed): a SECOND, network-free gate —
+      // replays `resolveInstance` against the OWNER-LISTING vendor shape
+      // (`raw/tokens-owner/<slug>.json`, `content:sample-owner-items`)
+      // and asserts it agrees with the per-token shape's own id for the
+      // SAME real token. Every rich collection is expected to have an
+      // owner-listing fixture; an empty `ownerListingFiles` silently
+      // checking nothing would itself be a finding-#4 regression, so
+      // that's asserted explicitly rather than only checking `ok`.
+      const ownerListingFiles = loadTokenSampleFiles(tokensOwnerDir);
+      const richSlugsWithoutOwnerFixture = COLLECTION_REGISTRY.filter(
+        (entry) => entry.richTraitKeys.length > 0,
+      )
+        .map((entry) => entry.collectionSlug)
+        .filter(
+          (slug) => !ownerListingFiles.some((f) => f.collectionSlug === slug),
+        );
+      if (richSlugsWithoutOwnerFixture.length > 0) {
+        ok = false;
+        console.error(
+          `owner-listing round-trip: no raw/tokens-owner/<slug>.json committed for: ${richSlugsWithoutOwnerFixture.join(", ")} — run content:sample-owner-items`,
+        );
+      }
+      if (ownerListingFiles.length > 0) {
+        const ownerRoundTrip = verifyOwnerListingRoundTrip({
+          ownerListingFiles,
+          tokenSampleFiles,
+          registry: COLLECTION_REGISTRY,
+          contentVersion: CONTENT_VERSION,
+        });
+        console.log(
+          `owner-listing round-trip: checked ${ownerRoundTrip.checked} token(s) across ${ownerListingFiles.length} collection(s)`,
+        );
+        if (!ownerRoundTrip.ok) {
+          ok = false;
+          console.error("owner-listing round-trip issues:");
+          for (const issue of ownerRoundTrip.issues) {
+            console.error(
+              `  [${issue.collectionSlug}#${issue.tokenId}] ${issue.message}`,
+            );
+          }
         }
       }
     }

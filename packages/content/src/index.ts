@@ -64,6 +64,7 @@ export {
   normalizeAttributes,
   sanitizeTraitString,
   designKey,
+  definitionIdForToken,
   isRichDesign,
   richDesignNameSlug,
   editionDisplayName,
@@ -175,6 +176,7 @@ export {
   TokenSampleSchema,
   ResolvedTokenMetadataFixtureSchema,
   verifyRoundTrip,
+  verifyOwnerListingRoundTrip,
   MISS_RATE_CEILINGS,
   KNOWN_ABSENT_TOKEN_SAMPLES,
 } from "./pipeline/index";
@@ -198,6 +200,9 @@ export type {
   RoundTripCollectionStats,
   KnownAbsentEntry,
   VerifyRoundTripInput,
+  OwnerListingRoundTripIssue,
+  OwnerListingRoundTripResult,
+  VerifyOwnerListingRoundTripInput,
 } from "./pipeline/index";
 export {
   RawSnapshotSchema,

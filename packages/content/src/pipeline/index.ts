@@ -39,13 +39,20 @@ export type {
   ResolvedTokenMetadataFixture,
 } from "./tokenSample";
 
-export { verifyRoundTrip, MISS_RATE_CEILINGS } from "./roundTrip";
+export {
+  verifyRoundTrip,
+  verifyOwnerListingRoundTrip,
+  MISS_RATE_CEILINGS,
+} from "./roundTrip";
 export type {
   RoundTripIssue,
   RoundTripResult,
   RoundTripCollectionStats,
   KnownAbsentEntry,
   VerifyRoundTripInput,
+  OwnerListingRoundTripIssue,
+  OwnerListingRoundTripResult,
+  VerifyOwnerListingRoundTripInput,
 } from "./roundTrip";
 
 export { KNOWN_ABSENT_TOKEN_SAMPLES } from "./knownAbsentSamples";

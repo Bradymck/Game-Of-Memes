@@ -64,7 +64,7 @@ describe("classify — per-design override table (finding #3)", () => {
     });
 
     expect(definition.id).toBe(
-      "worked-example-override/ricky-69815149652fe76ed43ccf50",
+      "worked-example-override/69815149652fe76ed43ccf50",
     );
     expect(definition.keywords).toContain("Windfury");
     expect(definition.effects).toContainEqual({
@@ -83,7 +83,7 @@ describe("classify — per-design override table (finding #3)", () => {
       computedMetadataId: "69815149652fe76ed43ccf51",
     });
     expect(definition.id).toBe(
-      "worked-example-override/nobody-in-the-table-69815149652fe76ed43ccf51",
+      "worked-example-override/69815149652fe76ed43ccf51",
     );
     expect(definition.effects).toEqual([]);
   });

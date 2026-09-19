@@ -20,7 +20,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const RAW_DIR = join(__dirname, "..", "raw");
 const OBSERVED_DIR = join(RAW_DIR, "observed");
 const GENERATED_DIR = join(__dirname, "..", "generated");
-const CONTENT_VERSION = "0.5.0";
+const CONTENT_VERSION = "0.6.0";
 
 function loadRawSnapshotsFrom(dir: string): Record<string, RawSnapshot> {
   const snapshots: Record<string, RawSnapshot> = {};
@@ -162,8 +162,8 @@ describe("buildContent — catalog ∪ observed union (Phase 2c)", () => {
     });
     const ids = generatedBySlug[RICH_SLUG]!.map((d) => d.id).sort();
     expect(ids).toEqual([
-      `${RICH_SLUG}/mario-bbbbbbbbbbbbbbbbbbbbbbbb`,
-      `${RICH_SLUG}/sonic-aaaaaaaaaaaaaaaaaaaaaaaa`,
+      `${RICH_SLUG}/aaaaaaaaaaaaaaaaaaaaaaaa`,
+      `${RICH_SLUG}/bbbbbbbbbbbbbbbbbbbbbbbb`,
     ]);
   });
 
@@ -243,8 +243,8 @@ describe("buildContent — catalog ∪ observed union (Phase 2c)", () => {
     });
     const ids = generatedBySlug[RICH_SLUG]!.map((d) => d.id).sort();
     expect(ids).toEqual([
-      `${RICH_SLUG}/sonic-1111aaaaaaaaaaaaaaaaaaaa`,
-      `${RICH_SLUG}/sonic-2222bbbbbbbbbbbbbbbbbbbb`,
+      `${RICH_SLUG}/1111aaaaaaaaaaaaaaaaaaaa`,
+      `${RICH_SLUG}/2222bbbbbbbbbbbbbbbbbbbb`,
     ]);
   });
 });

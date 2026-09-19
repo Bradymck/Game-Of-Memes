@@ -6,6 +6,7 @@ export type { NormalizedAttributes, RawAttribute } from "./normalize";
 
 export {
   designKey,
+  definitionIdForToken,
   isRichDesign,
   richDesignNameSlug,
   editionDisplayName,
