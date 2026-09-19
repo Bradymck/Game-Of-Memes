@@ -9,6 +9,7 @@ import {
   generateJti,
   mintTicket,
   deckEntryDefinitionId,
+  WALLET_ADDRESS_PATTERN,
   type DeckEntry,
   type PendingDeckEntry,
   type LobbySeat,
@@ -35,17 +36,31 @@ import { checkRateLimit } from "../rateLimiterClient";
 const LOBBY_EXPIRY_MS = 10 * 60 * 1000;
 const TICKET_TTL_SECONDS = 30;
 
-/** Review finding #7 (MINOR, fixed): the per-identity vendor-fetch
- * budget — 60 fetches per 10 minutes, enforced by the SAME authoritative
- * `RateLimiter` DO `index.ts` already uses for every other lobby-route
- * limit (`rateLimiterClient.ts`). Deliberately generous relative to one
- * deck's 30-card cap: a single join legitimately re-verifying a full
- * pending deck from cold (no cache hits yet) spends at most 30, leaving
- * headroom for a `ready` re-check of a handful of newly-added cards
- * without hitting the budget under NORMAL play, while still bounding a
- * script hammering join/ready with fabricated pending refs purely to
- * burn vendor quota. */
-const VENDOR_FETCH_BUDGET = { capacity: 60, refillPerSecond: 60 / 600 };
+/** Review finding #7 (MINOR, fixed), raised by residual 3 (ops): the
+ * per-identity vendor-fetch budget — 120 fetches per 10 minutes,
+ * enforced by the SAME authoritative `RateLimiter` DO `index.ts` already
+ * uses for every other lobby-route limit (`rateLimiterClient.ts`).
+ *
+ * Was 60/10min. The round-trip/probe-live data in `STATE.md` ("Ingest =
+ * catalog ∪ observed" / re-scan cadence section) shows most REAL rich
+ * tokens resolve via this live pending path today (the bulk catalog
+ * hasn't observed them yet), which makes this budget load-bearing in
+ * completely normal play, not just an abuse guard: a cold `join` for one
+ * seat's full 30-pending-card deck alone can spend up to 30, and
+ * `handleReady` re-verifies BOTH seats' full decks again at ready time
+ * (the per-lobby cache below absorbs same-seat repeats, but the OTHER
+ * seat's cards are still a first-time cache miss there) — two seats each
+ * joining cold with a full pending deck, then both readying, could
+ * legitimately spend close to 60 with ZERO headroom left for a retried
+ * request, a re-join, or a slightly larger deck. 120 leaves real
+ * headroom for that normal-play worst case while still bounding a script
+ * hammering join/ready with fabricated pending refs purely to burn
+ * vendor quota (still far below what a real vendor outage/rate-limit on
+ * the OTHER side of `wieldClient.ts` could sustain anyway). See
+ * `STATE.md`'s residual-3 section for the operational lever
+ * (`content:scan-tokens`) that shrinks how often this path is even
+ * needed, independent of this budget. */
+const VENDOR_FETCH_BUDGET = { capacity: 120, refillPerSecond: 120 / 600 };
 
 /** Review finding #7 (MINOR, fixed): a per-lobby (per-DO-instance),
  * in-memory-only cache of vendor lookups already resolved during THIS
@@ -133,21 +148,51 @@ const PLAYER_ID_HEADER = "X-GoM-Player-Id";
  * format for just this one field). Only `handleJoin` reads this — a
  * seat's wallets are captured once, at join, and reused from
  * `LobbySeatState.wallets` for every later re-verification (see that
- * field's own doc comment). Missing/malformed on `/internal/join`
- * defaults to `[]` (never trusts a garbled header as "this seat can own
- * anything") — never treated as `[]` meaning `"this is a guest"`
- * specifically, just "no verified wallets on this request." */
+ * field's own doc comment). Missing on `/internal/join` defaults to `[]`
+ * (never trusts a garbled header as "this seat can own anything") —
+ * never treated as `[]` meaning `"this is a guest"` specifically, just
+ * "no verified wallets on this request." Residual 2 (MEDIUM): a
+ * MALFORMED header (present but not a well-formed JSON array of
+ * `WALLET_ADDRESS_PATTERN`-shaped addresses) is a DIFFERENT case from
+ * "missing" and is now REJECTED outright (401), never silently
+ * downgraded to `[]` — see `parseWalletsHeader` below. */
 const PLAYER_WALLETS_HEADER = "X-GoM-Player-Wallets";
 
-function parseWalletsHeader(raw: string | null): string[] {
-  if (!raw) return [];
+/** Residual 2 (MEDIUM): `index.ts`'s `joinLobby` only ever forwards
+ * `IdentityAuthOk.wallets` here, which is already guaranteed
+ * well-formed by `@gom/protocol`'s `verifyIdentity`/`isValidWalletsField`
+ * (residual 2's OWN fix, at the identity-token layer) before it's ever
+ * JSON-encoded into this header — so this is defense in depth against a
+ * channel that isn't reachable from the internet today, not a currently
+ * exploitable gap. Still fails CLOSED rather than silently: before this
+ * fix, a non-array JSON value or a non-string entry was silently dropped
+ * to `[]` (indistinguishable from "this identity has no wallets"), which
+ * would make a REAL pending-card ownership claim fail as `TOKEN_NOT_
+ * OWNED` instead of surfacing that something upstream sent this DO
+ * garbage. A single malformed entry rejects the WHOLE header (never a
+ * partial, silently-filtered wallet list) — the caller's exported
+ * `ParsedWalletsHeader` result type makes both outcomes explicit at the
+ * call site in `fetch()` below. */
+export type ParsedWalletsHeader =
+  { ok: true; wallets: string[] } | { ok: false };
+
+export function parseWalletsHeader(raw: string | null): ParsedWalletsHeader {
+  if (!raw) return { ok: true, wallets: [] };
+  let parsed: unknown;
   try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((w): w is string => typeof w === "string");
+    parsed = JSON.parse(raw);
   } catch {
-    return [];
+    return { ok: false };
   }
+  if (!Array.isArray(parsed)) return { ok: false };
+  const wallets: string[] = [];
+  for (const entry of parsed) {
+    if (typeof entry !== "string" || !WALLET_ADDRESS_PATTERN.test(entry)) {
+      return { ok: false };
+    }
+    wallets.push(entry);
+  }
+  return { ok: true, wallets };
 }
 
 interface LobbySeatState {
@@ -397,10 +442,23 @@ export class Lobby extends DurableObject<Env> {
     }
     if (url.pathname === "/internal/join" && request.method === "POST") {
       if (!playerId) return new Response("missing player id", { status: 400 });
-      const wallets = parseWalletsHeader(
+      const walletsResult = parseWalletsHeader(
         request.headers.get(PLAYER_WALLETS_HEADER),
       );
-      return this.handleJoin(playerId, wallets, await request.json());
+      // Residual 2 (MEDIUM): fail closed on a malformed wallets header —
+      // see `parseWalletsHeader`'s own doc comment for why this never
+      // silently falls back to `[]`.
+      if (!walletsResult.ok) {
+        return new Response(
+          JSON.stringify({ ok: false, reason: "MALFORMED_WALLETS" }),
+          { status: 401, headers: { "content-type": "application/json" } },
+        );
+      }
+      return this.handleJoin(
+        playerId,
+        walletsResult.wallets,
+        await request.json(),
+      );
     }
     if (url.pathname === "/internal/ready" && request.method === "POST") {
       if (!playerId) return new Response("missing player id", { status: 400 });

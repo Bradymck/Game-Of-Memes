@@ -237,7 +237,7 @@ describe("IdentityPayloadSchema", () => {
   it("round-trips with the gom-lobby audience", () => {
     const payload = {
       sub: "0xabc",
-      wallets: ["0xaaaa000000000000000000000000000000aaaa"],
+      wallets: ["0xaaaa00000000000000000000000000000000aaaa"],
       iat: 1_000,
       exp: 2_000,
       aud: "gom-lobby" as const,
@@ -279,6 +279,47 @@ describe("IdentityPayloadSchema", () => {
       typ: "identity" as const,
     };
     expect(() => IdentityPayloadSchema.parse(payload)).toThrow();
+  });
+
+  // Residual 2 (MEDIUM): `wallets` entries are untrusted input at this
+  // schema layer too (not just `auth/identity.ts`'s hand-written guard) —
+  // a malformed entry must never parse successfully here either.
+  describe("residual 2: wallet address format guard", () => {
+    it("rejects a wallets entry that isn't a 0x-prefixed hex address", () => {
+      const payload = {
+        sub: "0xabc",
+        wallets: ["not-an-address"],
+        iat: 1_000,
+        exp: 2_000,
+        aud: "gom-lobby" as const,
+        typ: "identity" as const,
+      };
+      expect(() => IdentityPayloadSchema.parse(payload)).toThrow();
+    });
+
+    it("rejects a mixed-case/checksummed wallets entry (must be lowercase)", () => {
+      const payload = {
+        sub: "0xabc",
+        wallets: ["0xAAAA00000000000000000000000000000000AAAA"],
+        iat: 1_000,
+        exp: 2_000,
+        aud: "gom-lobby" as const,
+        typ: "identity" as const,
+      };
+      expect(() => IdentityPayloadSchema.parse(payload)).toThrow();
+    });
+
+    it("accepts a well-formed lowercase 0x + 40-hex wallets entry", () => {
+      const payload = {
+        sub: "0xabc",
+        wallets: ["0xaaaa00000000000000000000000000000000aaaa"],
+        iat: 1_000,
+        exp: 2_000,
+        aud: "gom-lobby" as const,
+        typ: "identity" as const,
+      };
+      expect(IdentityPayloadSchema.parse(payload)).toEqual(payload);
+    });
   });
 
   // Domain separation, the other direction: a ticket-shaped/audienced

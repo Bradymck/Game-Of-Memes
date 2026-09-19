@@ -18,6 +18,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { mintIdentity, type IdentityPayload } from "@gom/protocol";
 import type { PrivyVerifier } from "./privyVerifier";
+// Residual 4 (LOW, fixed): imported from the dependency-free
+// `privyLookupError` module, NEVER from `./privyVerifier` as a value —
+// that file imports `@privy-io/server-auth` at module scope, which
+// actively refuses to load under this project's default `jsdom` test
+// environment this route's own tests run in (see `route.test.ts`'s top
+// comment and `./privyLookupError`'s own doc comment).
+import { PrivyLookupFailedError } from "./privyLookupError";
 import {
   GUEST_COOKIE_NAME,
   guestCookieOptions,
@@ -154,7 +161,26 @@ export async function handleIdentityRequest(
   let guestCookieValue: string | null = null;
 
   if (privyToken) {
-    const verified = await deps.verifier.verify(privyToken);
+    let verified: Awaited<ReturnType<PrivyVerifier["verify"]>>;
+    try {
+      verified = await deps.verifier.verify(privyToken);
+    } catch (err) {
+      // Residual 4 (LOW, fixed): `resolveVerifiedCaller` now throws
+      // `PrivyLookupFailedError` (rather than degrading to `wallets: []`)
+      // when the Privy token itself verified fine but resolving its
+      // linked wallets failed — a real holder must see a distinct,
+      // retryable 503, never be silently minted a guest-shaped identity
+      // (see that error class's doc comment for the full story). Any
+      // OTHER thrown error is a genuine bug in the verifier and is left
+      // to propagate/500, same as before this fix.
+      if (err instanceof PrivyLookupFailedError) {
+        return NextResponse.json(
+          { error: "IDENTITY_LOOKUP_FAILED" },
+          { status: 503 },
+        );
+      }
+      throw err;
+    }
     if (!verified) {
       return NextResponse.json(
         { error: "invalid or expired Privy token" },

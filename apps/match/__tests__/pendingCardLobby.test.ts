@@ -48,6 +48,13 @@ const vendorState = vi.hoisted((): VendorState => ({
   fail: "none",
 }));
 
+/** Residual 3 (ops): counts every real vendor-fetch invocation across a
+ * test, so a test can assert the per-lobby `InMemoryVendorResolveCache`
+ * actually absorbed a repeated resolution (e.g. the same pending token
+ * re-verified at `ready` after already being resolved at `join`) instead
+ * of spending a second fetch/vendor-budget unit on it. */
+const vendorCallState = vi.hoisted((): { count: number } => ({ count: 0 }));
+
 vi.mock("../src/content/chainReader", () => ({
   createViemChainReader: () => ({
     getOwners: async (_addr: string, tokenIds: string[]) =>
@@ -61,6 +68,7 @@ vi.mock("../src/content/chainReader", () => ({
 
 vi.mock("../src/content/wieldClient", () => ({
   createWieldVendorTokenFetch: () => async () => {
+    vendorCallState.count++;
     if (vendorState.fail === "throw") {
       throw new Error("upstream 401 (API-KEY=super-secret-value)");
     }
@@ -88,15 +96,31 @@ function pendingDeck() {
   ];
 }
 
+/** Residual 2 (MEDIUM): `@gom/protocol`'s `verifyIdentity` now rejects a
+ * `wallets` entry that isn't a lowercase `0x` + 40-hex address (see
+ * `packages/protocol/__tests__/identity.test.ts`'s "residual 2" describe
+ * block) — this file's own player ids (e.g. `pending-happy-p1-<uuid>`)
+ * are NOT valid addresses, so a test that needs a real, ownership-
+ * checkable wallet (as opposed to just a `playerId`/`sub`) must mint one
+ * separately. Built from two concatenated UUIDs (always valid lowercase
+ * hex, never hand-typed/miscounted) sliced to exactly 40 hex digits. */
+function fakeWallet(): string {
+  const hex = (crypto.randomUUID() + crypto.randomUUID()).replace(/-/g, "");
+  return `0x${hex.slice(0, 40)}`;
+}
+
 describe("Phase 2c: server-side pending-card verification through the real Lobby/MatchRoom pipeline", () => {
   it("happy path: a verified pending card's real CardDefinition is delivered to BOTH seats in welcome.definitions", async () => {
     const p1 = `pending-happy-p1-${crypto.randomUUID()}`;
     const p2 = `pending-happy-p2-${crypto.randomUUID()}`;
-    chainState.owner = p1;
+    const walletP1 = fakeWallet();
+    chainState.owner = walletP1;
     chainState.rarityOnChain = 1;
     vendorState.fail = "none";
 
-    const identityTokenP1 = await mintIdentityToken(p1, { wallets: [p1] });
+    const identityTokenP1 = await mintIdentityToken(p1, {
+      wallets: [walletP1],
+    });
     const identityTokenP2 = await mintIdentityToken(p2);
 
     const createRes = await callWorker("/lobby", {
@@ -173,11 +197,12 @@ describe("Phase 2c: server-side pending-card verification through the real Lobby
 
   it("rejects a forged definitionId claim (a real owned/opened token, but the claimed id doesn't match the server-derived one) with INVALID_DECK_CLAIM at join", async () => {
     const p1 = `pending-forged-p1-${crypto.randomUUID()}`;
-    chainState.owner = p1;
+    const walletP1 = fakeWallet();
+    chainState.owner = walletP1;
     chainState.rarityOnChain = 1;
     vendorState.fail = "none";
 
-    const identityToken = await mintIdentityToken(p1, { wallets: [p1] });
+    const identityToken = await mintIdentityToken(p1, { wallets: [walletP1] });
     const createRes = await callWorker("/lobby", {
       method: "POST",
       headers: authHeader(identityToken),
@@ -215,7 +240,9 @@ describe("Phase 2c: server-side pending-card verification through the real Lobby
     // actually owns this token (chainState.owner, above) — proving
     // TOKEN_NOT_OWNED is a real ownership mismatch, not just "guest with
     // no wallets at all" (see the GUEST_CANNOT_USE_PENDING-specific test).
-    const identityToken = await mintIdentityToken(p1, { wallets: [p1] });
+    const identityToken = await mintIdentityToken(p1, {
+      wallets: [fakeWallet()],
+    });
     const createRes = await callWorker("/lobby", {
       method: "POST",
       headers: authHeader(identityToken),
@@ -237,11 +264,12 @@ describe("Phase 2c: server-side pending-card verification through the real Lobby
 
   it("maps a vendor resolved-metadata fetch failure to HTTP 502, never leaking the raw upstream error", async () => {
     const p1 = `pending-vendorfail-p1-${crypto.randomUUID()}`;
-    chainState.owner = p1;
+    const walletP1 = fakeWallet();
+    chainState.owner = walletP1;
     chainState.rarityOnChain = 1;
     vendorState.fail = "throw";
 
-    const identityToken = await mintIdentityToken(p1, { wallets: [p1] });
+    const identityToken = await mintIdentityToken(p1, { wallets: [walletP1] });
     const createRes = await callWorker("/lobby", {
       method: "POST",
       headers: authHeader(identityToken),
@@ -294,5 +322,81 @@ describe("Phase 2c: server-side pending-card verification through the real Lobby
     expect(joinRes.status).toBe(422);
     const body = await jsonBody<{ ok: false; reason: string }>(joinRes);
     expect(body.reason).toBe("GUEST_CANNOT_USE_PENDING");
+  });
+
+  describe("residual 3 (ops): per-lobby vendor cache persists across join AND ready", () => {
+    it("resolves the same pending token via exactly one real vendor fetch across join then ready, never a second one at ready", async () => {
+      const p1 = `pending-cache-p1-${crypto.randomUUID()}`;
+      const p2 = `pending-cache-p2-${crypto.randomUUID()}`;
+      const walletP1 = fakeWallet();
+      chainState.owner = walletP1;
+      chainState.rarityOnChain = 1;
+      vendorState.fail = "none";
+      vendorCallState.count = 0;
+
+      const identityTokenP1 = await mintIdentityToken(p1, {
+        wallets: [walletP1],
+      });
+      const identityTokenP2 = await mintIdentityToken(p2);
+
+      const createRes = await callWorker("/lobby", {
+        method: "POST",
+        headers: authHeader(identityTokenP1),
+      });
+      const { roomCode } = await jsonBody<CreateLobbyResponse>(createRes);
+
+      // `join` resolves p1's pending token from cold — one real vendor
+      // fetch, cached by `Lobby.ts`'s `InMemoryVendorResolveCache`.
+      const joinP1 = await callWorker(`/lobby/${roomCode}/join`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          ...authHeader(identityTokenP1),
+        },
+        body: JSON.stringify({ deck: pendingDeck() }),
+      });
+      expect(joinP1.status).toBe(201);
+      expect(vendorCallState.count).toBe(1);
+
+      const joinP2 = await callWorker(`/lobby/${roomCode}/join`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          ...authHeader(identityTokenP2),
+        },
+        body: JSON.stringify({ deck: buildStarterDeck() }),
+      });
+      expect(joinP2.status).toBe(201);
+      // p2's deck is all-starter (no pending refs) — joining it must
+      // never spend a vendor fetch.
+      expect(vendorCallState.count).toBe(1);
+
+      // `handleReady` re-verifies BOTH seats' full decks again, INCLUDING
+      // p1's already-resolved pending token — this is the residual-3
+      // property under test: the SAME `Lobby` DO instance's cache must
+      // still hold that resolution from `join`, so `ready` spends ZERO
+      // additional vendor fetches for it.
+      const readyP1 = await callWorker(`/lobby/${roomCode}/ready`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          ...authHeader(identityTokenP1),
+        },
+        body: JSON.stringify({}),
+      });
+      expect(readyP1.status).toBe(200);
+
+      const readyP2 = await callWorker(`/lobby/${roomCode}/ready`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          ...authHeader(identityTokenP2),
+        },
+        body: JSON.stringify({}),
+      });
+      expect(readyP2.status).toBe(200);
+
+      expect(vendorCallState.count).toBe(1);
+    });
   });
 });

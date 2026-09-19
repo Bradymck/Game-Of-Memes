@@ -35,9 +35,35 @@
  * later can do so without touching `verify()`'s own logic; (2) it keeps
  * this stage's hard rule intact — a test stubs `PrivyUserLookup` too, no
  * real Privy network call, ever, in tests.
+ *
+ * RESIDUAL 1 (HIGH, fixed) — `normalizeWallets` used to keep EVERY
+ * `linkedAccounts` entry of `type === "wallet"` regardless of its
+ * `chainType`, then capped the result at `IDENTITY_MAX_WALLETS` (5). A
+ * Privy user can link Solana wallets too (base58 addresses, never able
+ * to own an EVM NFT) — a user with 5+ Solana wallets and exactly ONE
+ * relevant EVM wallet could have that EVM wallet pushed out of the
+ * 5-slot cap entirely by Solana entries earlier in `linkedAccounts`,
+ * leaving `wallets` with zero EVM addresses and every legitimate pending
+ * NFT claim failing `TOKEN_NOT_OWNED` downstream. `normalizeWallets` now
+ * only ever considers `chainType === "ethereum"` entries whose `address`
+ * matches a real EVM address shape BEFORE counting toward the cap — a
+ * Solana (or any other non-EVM) linked account never occupies a slot at
+ * all.
+ *
+ * RESIDUAL 4 (LOW, fixed) — see `PrivyLookupFailedError` and
+ * `resolveVerifiedCaller` below: a wallet-lookup failure is no longer
+ * silently swallowed into `wallets: []`.
  */
 import { PrivyClient } from "@privy-io/server-auth";
 import { IDENTITY_MAX_WALLETS } from "@gom/protocol";
+import { PrivyLookupFailedError } from "./privyLookupError";
+
+/** Residual 1 (HIGH): the exact EVM address shape `@gom/protocol`'s
+ * `WALLET_ADDRESS_PATTERN` requires downstream (lowercase `0x` + 40 hex
+ * digits) — checked case-insensitively here since Privy's own
+ * `linkedAccounts` addresses may be checksummed/mixed-case; this module
+ * lowercases before adding to `wallets`, same as before. */
+const EVM_ADDRESS_SHAPE = /^0x[0-9a-fA-F]{40}$/;
 
 export interface VerifiedPrivyCaller {
   /** The verified caller's Privy user id (DID) — `route.ts` mints the
@@ -59,10 +85,12 @@ export interface PrivyVerifier {
   /** Verifies a Privy access token AND resolves the caller's linked
    * wallets. Returns `null` (never throws) for anything invalid/expired/
    * malformed — `route.ts` maps `null` straight to a 401, exactly like an
-   * absent header. A wallet-LOOKUP failure (as opposed to a token-
-   * VERIFICATION failure) never fails the whole call — see
-   * `createPrivyVerifier`'s doc comment on why it degrades to `wallets:
-   * []` instead. */
+   * absent header. Residual 4 (LOW, fixed): a wallet-LOOKUP failure (as
+   * opposed to a token-VERIFICATION failure) is a DIFFERENT outcome —
+   * this rejects with `PrivyLookupFailedError` instead of resolving
+   * `null`, so `handleIdentityRequest.ts` can tell "invalid token" (401)
+   * apart from "valid token, Privy's wallet API is unreachable right
+   * now" (503, retryable) — see that error class's own doc comment. */
   verify(token: string): Promise<VerifiedPrivyCaller | null>;
 }
 
@@ -75,10 +103,14 @@ export interface PrivyUserLookup {
 
 /** Minimal shape this module actually reads off a `getUser` linked
  * account — never the full SDK `LinkedAccountWithMetadata` union — so a
- * test's stub doesn't need to fabricate irrelevant fields. */
+ * test's stub doesn't need to fabricate irrelevant fields. `chainType`
+ * (residual 1, HIGH) is Privy's own documented field on a `wallet`-type
+ * linked account (`WalletWithMetadata.chainType`, e.g. `"ethereum"` |
+ * `"solana"`) distinguishing which chain the address belongs to. */
 interface LinkedWalletAccountLike {
   type: string;
   address?: string;
+  chainType?: string;
 }
 
 function normalizeWallets(
@@ -87,7 +119,17 @@ function normalizeWallets(
   const seen = new Set<string>();
   for (const account of accounts) {
     if (account.type !== "wallet") continue;
-    if (typeof account.address !== "string" || account.address.length === 0) {
+    // Residual 1 (HIGH): a non-EVM linked wallet (Solana's `chainType`
+    // is `"solana"`, a base58 address) can never own an EVM NFT and must
+    // never occupy one of the `IDENTITY_MAX_WALLETS` slots below — see
+    // this file's top doc comment for the real-player scenario this
+    // fixes (several Solana wallets pushing the one relevant EVM wallet
+    // out of the cap).
+    if (account.chainType !== "ethereum") continue;
+    if (
+      typeof account.address !== "string" ||
+      !EVM_ADDRESS_SHAPE.test(account.address)
+    ) {
       continue;
     }
     seen.add(account.address.toLowerCase());
@@ -107,29 +149,39 @@ export function createPrivyUserLookup(client: PrivyClient): PrivyUserLookup {
   };
 }
 
+/** Residual 4 (LOW, fixed): re-exported here for convenience (most
+ * callers importing `PrivyVerifier`/`resolveVerifiedCaller` also want
+ * this), but DEFINED in `./privyLookupError` — a dependency-free module —
+ * so a caller that only needs `instanceof PrivyLookupFailedError` (e.g.
+ * `handleIdentityRequest.ts`) can import it WITHOUT transitively pulling
+ * in `@privy-io/server-auth`, which this file imports at module scope
+ * and which actively refuses to load under this project's default
+ * `jsdom` test environment. See `./privyLookupError`'s own doc comment. */
+export { PrivyLookupFailedError };
+
 /**
  * The post-token-verification half of `verify()` — resolving `userId`
  * into a full `VerifiedPrivyCaller` via `lookup`. Extracted (and
- * exported) so this degrade-on-lookup-failure behavior is directly unit-
- * testable without a real, correctly-signed Privy token: `createPrivyVerifier`'s
+ * exported) so this failure-handling behavior is directly unit-testable
+ * without a real, correctly-signed Privy token: `createPrivyVerifier`'s
  * `verify()` below is a thin wrapper that calls the real
- * `client.verifyAuthToken` first, then delegates here.
+ * `client.verifyAuthToken` first, then delegates here — a rejection from
+ * this function propagates straight through `verify()` uncaught (no
+ * `try`/`catch` wraps this call there), which is exactly the point: only
+ * the token-verification step ever maps to `null`.
  */
 export async function resolveVerifiedCaller(
   userId: string,
   lookup: PrivyUserLookup,
 ): Promise<VerifiedPrivyCaller> {
-  // A wallet-lookup failure (network blip, Privy rate limit) is NEVER
-  // treated as an auth failure — the token itself already verified.
-  // Degrading to `wallets: []` means this caller is treated like a guest
-  // for pending-card purposes (can't submit one this request) rather
-  // than being locked out of the lobby entirely over a transient,
-  // unrelated API hiccup.
-  let wallets: string[] = [];
+  let wallets: string[];
   try {
     wallets = await lookup.getLinkedWallets(userId);
   } catch {
-    wallets = [];
+    // Residual 4 (LOW, fixed): see `PrivyLookupFailedError`'s doc
+    // comment — never degrade to `wallets: []` here, since that's
+    // indistinguishable from a real wallet-less guest/social login.
+    throw new PrivyLookupFailedError(userId);
   }
   return { userId, wallets };
 }

@@ -60,6 +60,7 @@ export {
   MatchTicketPayloadSchema,
   IdentityPayloadSchema,
   IDENTITY_MAX_WALLETS,
+  WALLET_ADDRESS_PATTERN,
   ReadyResponseSchema,
   formatWsSubprotocol,
   parseWsSubprotocol,

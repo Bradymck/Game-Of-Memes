@@ -2,13 +2,17 @@ import { describe, expect, it } from "vitest";
 import {
   IDENTITY_MAX_TTL_SECONDS,
   IDENTITY_MAX_WALLETS,
+  WALLET_ADDRESS_PATTERN,
   extractBearerToken,
   mintIdentity,
   verifyIdentity,
   verifyIdentityFromRequest,
   type IdentityPayload,
 } from "../src/auth/identity";
-import { IDENTITY_MAX_WALLETS as LOBBY_IDENTITY_MAX_WALLETS } from "../src/lobby";
+import {
+  IDENTITY_MAX_WALLETS as LOBBY_IDENTITY_MAX_WALLETS,
+  WALLET_ADDRESS_PATTERN as LOBBY_WALLET_ADDRESS_PATTERN,
+} from "../src/lobby";
 
 const SECRET = "test-secret-do-not-use-in-prod";
 const AUD = "gom-lobby" as const;
@@ -38,6 +42,16 @@ function identityPayload(
 // silently drift apart.
 it("auth/identity.ts's IDENTITY_MAX_WALLETS matches lobby.ts's IdentityPayloadSchema bound", () => {
   expect(IDENTITY_MAX_WALLETS).toBe(LOBBY_IDENTITY_MAX_WALLETS);
+});
+
+// Residual 2 (MEDIUM): same drift-prevention reasoning as the constant
+// pinned above, for the wallet-address-format pattern the two files
+// ALSO independently duplicate.
+it("auth/identity.ts's WALLET_ADDRESS_PATTERN matches lobby.ts's IdentityPayloadSchema pattern", () => {
+  expect(WALLET_ADDRESS_PATTERN.source).toBe(
+    LOBBY_WALLET_ADDRESS_PATTERN.source,
+  );
+  expect(WALLET_ADDRESS_PATTERN.flags).toBe(LOBBY_WALLET_ADDRESS_PATTERN.flags);
 });
 
 describe("mintIdentity / verifyIdentity", () => {
@@ -127,7 +141,7 @@ describe("mintIdentity / verifyIdentity", () => {
   describe("review finding #2 (BLOCKER): wallets field", () => {
     it("round-trips a non-empty wallets array through mint/verify", async () => {
       const payload = identityPayload({
-        wallets: ["0xaaaa000000000000000000000000000000aaaa"],
+        wallets: ["0xaaaa00000000000000000000000000000000aaaa"],
       });
       const token = await mintIdentity(payload, SECRET);
       expect(await verifyIdentity(token, SECRET, 1_000)).toEqual({
@@ -180,6 +194,60 @@ describe("mintIdentity / verifyIdentity", () => {
       expect(await verifyIdentity(token, SECRET, 1_000)).toEqual({
         ok: true,
         payload,
+      });
+    });
+
+    // Residual 2 (MEDIUM): before this fix, `isValidWalletsField` only
+    // checked "every entry is a non-empty string" — a wallets array
+    // containing something that merely LOOKS like it could be an
+    // address (or isn't one at all) still verified successfully.
+    describe("residual 2: wallet address format guard", () => {
+      it("rejects a non-hex, non-0x-prefixed wallets entry", async () => {
+        const token = await mintIdentity(
+          identityPayload({ wallets: ["not-an-address"] }),
+          SECRET,
+        );
+        expect(await verifyIdentity(token, SECRET, 1_000)).toEqual({
+          ok: false,
+          reason: "MALFORMED",
+        });
+      });
+
+      it("rejects a mixed-case/checksummed address (wallets must be lowercase)", async () => {
+        const token = await mintIdentity(
+          identityPayload({
+            wallets: ["0xAAAA00000000000000000000000000000000AAAA"],
+          }),
+          SECRET,
+        );
+        expect(await verifyIdentity(token, SECRET, 1_000)).toEqual({
+          ok: false,
+          reason: "MALFORMED",
+        });
+      });
+
+      it("rejects a wallets entry that is one hex digit short of 40", async () => {
+        const token = await mintIdentity(
+          identityPayload({
+            wallets: ["0xaaaa0000000000000000000000000000000aaaa"], // 39 hex digits
+          }),
+          SECRET,
+        );
+        expect(await verifyIdentity(token, SECRET, 1_000)).toEqual({
+          ok: false,
+          reason: "MALFORMED",
+        });
+      });
+
+      it("accepts a well-formed lowercase 0x + 40-hex wallets entry", async () => {
+        const payload = identityPayload({
+          wallets: ["0xaaaa00000000000000000000000000000000aaaa"],
+        });
+        const token = await mintIdentity(payload, SECRET);
+        expect(await verifyIdentity(token, SECRET, 1_000)).toEqual({
+          ok: true,
+          payload,
+        });
       });
     });
   });
@@ -268,7 +336,7 @@ describe("verifyIdentityFromRequest", () => {
     const token = await mintIdentity(
       identityPayload({
         sub: "p1",
-        wallets: ["0xbbbb000000000000000000000000000000bbbb"],
+        wallets: ["0xbbbb00000000000000000000000000000000bbbb"],
         iat: now,
         exp: now + 300,
       }),
@@ -280,7 +348,7 @@ describe("verifyIdentityFromRequest", () => {
     expect(await verifyIdentityFromRequest(req, SECRET)).toEqual({
       ok: true,
       playerId: "p1",
-      wallets: ["0xbbbb000000000000000000000000000000bbbb"],
+      wallets: ["0xbbbb00000000000000000000000000000000bbbb"],
     });
   });
 

@@ -113,30 +113,66 @@ export function decideLobbyUpdate(
   return { kind: "show-lobby" };
 }
 
+/** Residual 3 (ops): `apps/match`'s typed lobby rejections (join/ready
+ * failures like `VENDOR_BUDGET_EXCEEDED`, `PENDING_CARD`,
+ * `TOKEN_NOT_OWNED`, `NO_METADATA_CARD`, `VENDOR_FETCH_FAILED`, ...) all
+ * shape their JSON body as `{ok: false, reason: "<CODE>", ...}` (see
+ * `apps/match/src/durable/Lobby.ts`'s various `Response` bodies) — a
+ * DIFFERENT shape from the plain per-IP/per-identity rate limiter's
+ * `{error: "rate limited"}`. Extracts that `reason` when present, so
+ * `lobbyErrorMessage` can surface the actual code alongside its honest
+ * copy instead of a single generic bucket message for every 429/422. */
+function extractReasonCode(body: unknown): string | null {
+  if (
+    body &&
+    typeof body === "object" &&
+    "reason" in body &&
+    typeof (body as { reason: unknown }).reason === "string"
+  ) {
+    return (body as { reason: string }).reason;
+  }
+  return null;
+}
+
 /**
  * Honest, non-technical copy for every error `apps/match`'s lobby routes
  * actually return (see `lib/lobbyApi.ts`'s `LobbyApiErrorStatus`) — never a
  * raw server error string (per this stage's "no UI copy claiming a
  * capability the code lacks" rule, applied in the other direction: no UI
  * copy pretending a real failure didn't happen, either).
+ *
+ * Residual 3 (ops): before this fix, EVERY 429 (a per-IP/per-identity
+ * rate limit AND a real `VENDOR_BUDGET_EXCEEDED` pending-card-
+ * verification rejection alike) rendered the exact same generic "Too
+ * many attempts" copy — a player whose deck was rejected because the
+ * server's card-verification budget was exhausted had no way to tell
+ * that apart from an ordinary click-too-fast throttle, and no visible
+ * code to report. `error.body.reason` (a fixed, non-sensitive enum
+ * value — never raw error text) is now appended whenever the server sent
+ * one, so a rejection is never silently indistinguishable from "nothing
+ * happened".
  */
 export function lobbyErrorMessage(error: LobbyApiError): string {
-  switch (error.status as LobbyApiErrorStatus | number) {
-    case 401:
-      return "Your session expired. Reload and try again.";
-    case 404:
-      return "Room not found. Check the code and try again.";
-    case 409:
-      return "That room is already full.";
-    case 410:
-      return "This room has expired. Create a new one.";
-    case 422:
-      return "That deck was rejected by the server.";
-    case 429:
-      return "Too many attempts. Wait a moment and try again.";
-    default:
-      return "Something went wrong reaching that room.";
-  }
+  const base = ((): string => {
+    switch (error.status as LobbyApiErrorStatus | number) {
+      case 401:
+        return "Your session expired. Reload and try again.";
+      case 404:
+        return "Room not found. Check the code and try again.";
+      case 409:
+        return "That room is already full.";
+      case 410:
+        return "This room has expired. Create a new one.";
+      case 422:
+        return "That deck was rejected by the server.";
+      case 429:
+        return "Too many attempts. Wait a moment and try again.";
+      default:
+        return "Something went wrong reaching that room.";
+    }
+  })();
+  const reason = extractReasonCode(error.body);
+  return reason ? `${base} (code: ${reason})` : base;
 }
 
 /**
@@ -147,15 +183,19 @@ export function lobbyErrorMessage(error: LobbyApiError): string {
  * from the player's point of view it's the same kind of failure (a
  * server-refused request, not a dropped connection), so it gets the same
  * treatment: real per-status copy, never a raw error string. That route
- * (`lib/identity/handleIdentityRequest.ts`) only ever returns 401
- * (unauthenticated) or 429 (rate limited) — every other status falls to
- * the same honest fallback `lobbyErrorMessage` uses. */
+ * (`lib/identity/handleIdentityRequest.ts`) returns 401 (unauthenticated),
+ * 429 (rate limited), or — residual 4 (LOW, fixed) — 503
+ * `IDENTITY_LOOKUP_FAILED` when a verified Privy token's wallet lookup
+ * failed transiently; every other status falls to the same honest
+ * fallback `lobbyErrorMessage` uses. */
 export function identityMintErrorMessage(error: IdentityMintError): string {
   switch (error.status) {
     case 401:
       return "Your session expired. Reload and try again.";
     case 429:
       return "Too many attempts. Wait a moment and try again.";
+    case 503:
+      return "Couldn't verify your linked wallet right now (code: IDENTITY_LOOKUP_FAILED). Try again in a moment.";
     default:
       return "Something went wrong reaching that room.";
   }

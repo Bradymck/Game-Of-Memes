@@ -182,6 +182,17 @@ export type MatchTicketPayload = z.infer<typeof MatchTicketPayloadSchema>;
  */
 export const IDENTITY_MAX_WALLETS = 5;
 
+/** Residual 2 (MEDIUM): every `wallets` entry must be a lowercase `0x` +
+ * 40 lowercase-hex-digit EVM address — the exact shape `apps/web`'s
+ * `PrivyVerifier`/`normalizeWallets` mints. Duplicated in
+ * `./auth/identity.ts` (same dependency-order reasoning as
+ * `IDENTITY_MAX_WALLETS` above; `__tests__/identity.test.ts` pins both
+ * patterns' `.source` equal) rather than imported, and re-exported here
+ * so `apps/match`'s `Lobby.ts` can reuse this ONE pattern for its own
+ * defense-in-depth `parseWalletsHeader` check instead of a third,
+ * independently-drifting copy. */
+export const WALLET_ADDRESS_PATTERN = /^0x[0-9a-f]{40}$/;
+
 /**
  * The identity credential (finding 1) every lobby HTTP route and the match
  * WebSocket now requires — `Authorization: Bearer <token>` for HTTP,
@@ -220,7 +231,9 @@ export const IdentityPayloadSchema = z.object({
    * silently allow) a guest's attempt to submit a pending card. This is
    * the ONLY field `resolvePendingCards`'s ownership check may compare a
    * token's on-chain `ownerOf` result against. */
-  wallets: z.array(z.string().min(1)).max(IDENTITY_MAX_WALLETS),
+  wallets: z
+    .array(z.string().regex(WALLET_ADDRESS_PATTERN))
+    .max(IDENTITY_MAX_WALLETS),
   iat: z.number().int().nonnegative(),
   exp: z.number().int().positive(),
   aud: z.literal("gom-lobby"),

@@ -47,6 +47,21 @@ import { signPayload, verifySignedPayload } from "./webCrypto";
  * can never silently drift. */
 export const IDENTITY_MAX_WALLETS = 5;
 
+/** Residual 2 (MEDIUM): every entry in `wallets` must be a lowercase
+ * `0x` + 40 lowercase-hex-digit EVM address — the exact shape
+ * `apps/web`'s `PrivyVerifier`/`normalizeWallets` already guarantees it
+ * mints. Before this, `isValidWalletsField` only checked "is a non-empty
+ * string", so a token whose `wallets` claimed e.g. `["not-an-address"]`
+ * or a mixed-case/checksummed address still verified — harmless on its
+ * own (downstream ownership comparisons would just never match anything
+ * real), but a real address-format guard belongs at every layer that
+ * accepts this field as untrusted input, not only at the one place that
+ * happens to mint it correctly today. Kept in sync with `./lobby.ts`'s
+ * own `WALLET_ADDRESS_PATTERN` (same duplication reasoning as
+ * `IDENTITY_MAX_WALLETS` above — `__tests__/identity.test.ts` pins both
+ * patterns' `.source` equal). */
+export const WALLET_ADDRESS_PATTERN = /^0x[0-9a-f]{40}$/;
+
 export interface IdentityPayload {
   /** The authenticated player's user id — a Privy DID (e.g.
    * `did:privy:clxxxx...`) or a `guest:<uuid>` id issued behind the
@@ -118,7 +133,7 @@ function isValidWalletsField(value: unknown): value is string[] {
   return (
     Array.isArray(value) &&
     value.length <= IDENTITY_MAX_WALLETS &&
-    value.every((w) => typeof w === "string" && w.length > 0)
+    value.every((w) => typeof w === "string" && WALLET_ADDRESS_PATTERN.test(w))
   );
 }
 

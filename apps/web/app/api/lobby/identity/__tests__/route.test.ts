@@ -10,6 +10,11 @@ import { verifyIdentity } from "@gom/protocol";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { handleIdentityRequest } from "@/lib/identity/handleIdentityRequest";
 import type { PrivyVerifier } from "@/lib/identity/privyVerifier";
+// Residual 4: imported from the dependency-free leaf module (never
+// `@/lib/identity/privyVerifier` as a value) — see that module's own
+// doc comment for why (this test file has no `@vitest-environment node`
+// override, unlike `privyVerifier.test.ts`).
+import { PrivyLookupFailedError } from "@/lib/identity/privyLookupError";
 import {
   CAPACITY,
   resetRateLimitStateForTests,
@@ -119,8 +124,8 @@ describe("POST /api/lobby/identity", () => {
     const verifier = stubVerifier({
       userId: "did:privy:abc123",
       wallets: [
-        "0xaaaa000000000000000000000000000000aaaa",
-        "0xbbbb000000000000000000000000000000bbbb",
+        "0xaaaa00000000000000000000000000000000aaaa",
+        "0xbbbb00000000000000000000000000000000bbbb",
       ],
     });
     const req = makeRequest({ authorization: "Bearer privy-access-token" });
@@ -136,8 +141,8 @@ describe("POST /api/lobby/identity", () => {
     if (verified.ok) {
       expect(verified.payload.sub).toBe("did:privy:abc123");
       expect(verified.payload.wallets).toEqual([
-        "0xaaaa000000000000000000000000000000aaaa",
-        "0xbbbb000000000000000000000000000000bbbb",
+        "0xaaaa00000000000000000000000000000000aaaa",
+        "0xbbbb00000000000000000000000000000000bbbb",
       ]);
     }
   });
@@ -158,6 +163,29 @@ describe("POST /api/lobby/identity", () => {
       expect(verified.payload.sub.startsWith("guest:")).toBe(true);
       expect(verified.payload.wallets).toEqual([]);
     }
+  });
+
+  // Residual 4 (LOW, fixed): before this fix, `deps.verifier.verify()`
+  // throwing was completely unhandled — the promise this route returns
+  // would reject instead of resolving to any `NextResponse` at all.
+  // Now a `PrivyLookupFailedError` specifically maps to a distinct,
+  // retryable 503, never a silent guest-shaped identity for a real,
+  // token-verified holder.
+  it("REGRESSION (residual 4): returns 503 IDENTITY_LOOKUP_FAILED when the Privy verifier's wallet lookup fails, never a silent guest downgrade", async () => {
+    const verifier: PrivyVerifier = {
+      verify: vi
+        .fn()
+        .mockRejectedValue(new PrivyLookupFailedError("did:privy:flaky")),
+    };
+    const req = makeRequest({ authorization: "Bearer privy-access-token" });
+
+    const res = await handleIdentityRequest(req, {
+      verifier,
+      now: () => FIXED_NOW_MS,
+    });
+    expect(res.status).toBe(503);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toBe("IDENTITY_LOOKUP_FAILED");
   });
 
   it("returns 401 when the Privy verifier rejects the token", async () => {
