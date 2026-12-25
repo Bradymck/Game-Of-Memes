@@ -7,7 +7,7 @@ Thanks for your interest in contributing! This guide will help you get set up an
 ### Prerequisites
 
 - Node.js 22+
-- npm 10+
+- pnpm 9+ (`corepack enable && corepack prepare pnpm@9 --activate`, or `npm i -g pnpm@9`)
 - Git
 
 ### Development Setup
@@ -20,27 +20,35 @@ Thanks for your interest in contributing! This guide will help you get set up an
    cd Game-Of-Memes
    ```
 
-3. **Install dependencies:**
+3. **Install dependencies (workspace root, installs for every package):**
    ```bash
-   npm install
+   pnpm install
    ```
 
 4. **Set up environment:**
    ```bash
-   cp .env.example .env
+   cp apps/web/.env.example apps/web/.env
    ```
-   Fill in the required API keys. At minimum you need Supabase and Privy credentials. See the README for details on where to get each key.
+   Fill in the required API keys. At minimum you need Supabase and Privy credentials. See the README for details on where to get each key. Never commit a filled-in `.env`.
 
 5. **Start the dev server:**
    ```bash
-   npm run dev
+   pnpm --filter @gom/web dev
    ```
 
 6. **Run tests:**
    ```bash
-   npm test              # Unit tests (Vitest)
-   npm run test:e2e      # E2E tests (Playwright)
+   pnpm -r test                        # Unit tests everywhere (Vitest)
+   pnpm --filter @gom/web test:e2e     # E2E tests (Playwright)
    ```
+
+## Repo layout
+
+This is a pnpm workspace (`pnpm-workspace.yaml`: `apps/*`, `packages/*`).
+Dependency direction is one-way: `content -> engine -> protocol`, and
+`apps/*` depend on `packages/*` — never the reverse. See
+[docs/TDD.md](docs/TDD.md) for the full architecture and
+[STATE.md](STATE.md) for what's actually built versus scaffolded.
 
 ## Development Workflow
 
@@ -61,79 +69,86 @@ Use descriptive branch names:
 
 2. Make your changes
 
-3. Run the checks:
+3. Run the checks CI will run:
    ```bash
-   npm test              # Unit tests pass
-   npm run build         # Build succeeds
+   pnpm -r typecheck
+   pnpm -r lint
+   pnpm -r test
+   pnpm --filter @gom/web build
    ```
 
-4. Commit with clear messages:
+4. Commit with [Conventional Commits](https://www.conventionalcommits.org/):
    ```
    feat: add spell card mechanics
    fix: correct damage calculation for armor
    docs: add API route documentation
+   chore: bump a dependency
+   refactor: extract shared validation
    ```
 
-5. Push and open a PR against `main`
+5. Push and open a PR against `main` using the PR template
+   (`.github/PULL_REQUEST_TEMPLATE.md`) — it asks what changed, why, how you
+   verified it, and what got deleted. Fill in all four sections.
 
 ### Pull Request Guidelines
 
 - Keep PRs focused on a single change
-- Include a description of what changed and why
+- If a PR replaces something, delete the old path in the **same** PR — don't
+  leave two implementations of the same thing alive at once
 - Add tests for new functionality
-- Update documentation if you changed behavior
-- Make sure CI passes before requesting review
+- Update `docs/TDD.md`/`STATE.md` if you changed the architecture or shipped
+  a phase milestone
+- CI must be green before requesting review: typecheck, lint, test, and a
+  real `@gom/web` build all run on every PR (`.github/workflows/ci.yml`)
 
 ## Code Style
 
 ### TypeScript
 
-- Strict mode is enabled
+- Strict mode is enabled (`tsconfig.base.json`, extended by every package)
 - Use explicit types for function parameters and return values
 - Prefer `interface` over `type` for object shapes
 - Use `const` assertions for enum-like objects
 
-### React
+### React (apps/web)
 
 - Functional components only
 - Use hooks for state and effects
-- Components live in `components/`
-- Shared hooks live in `hooks/`
-- Business logic lives in `lib/`
+- Components live in `apps/web/components/`
+- Shared hooks live in `apps/web/hooks/`
+- Business logic lives in `apps/web/lib/`
 
 ### Styling
 
 - Tailwind CSS 4 for all styling
-- Radix UI primitives for accessible components (in `components/ui/`)
-- Use `cn()` utility from `lib/utils.ts` for conditional classes
+- Radix UI primitives for accessible components (in `apps/web/components/ui/`)
+- Use `cn()` utility from `apps/web/lib/utils.ts` for conditional classes
 
-### File Organization
+### Engine/protocol/content/ai packages
 
-```
-components/
-  feature-name.tsx      # Feature component
-  ui/                   # Reusable UI primitives
-lib/
-  feature-name.ts       # Business logic
-hooks/
-  use-feature.ts        # Custom hooks
-app/api/
-  route-name/route.ts   # API routes
-```
+- Zero platform dependencies in `packages/engine` — no React, no DOM, no
+  Node built-ins, no `fetch`, no wall-clock reads (see
+  `docs/adr/001-pure-engine.md`)
+- `packages/protocol`'s zod schemas are the source of truth; don't
+  hand-declare a type that duplicates a schema's inferred type
 
 ## Testing
 
-- **Unit tests:** Vitest with jsdom environment
-- **E2E tests:** Playwright
-- Tests go next to the code they test or in `e2e/` for end-to-end
-- Aim for meaningful coverage of game logic and API routes
+- **Unit tests:** Vitest, run per-package (`pnpm -r test`)
+- **E2E tests:** Playwright, `apps/web/e2e/`
+- Tests go next to the code they test, or in `e2e/` for end-to-end
+- Aim for meaningful coverage of game logic and API routes — an inline test
+  that only imports a type and re-implements the logic under test is not
+  coverage (see `docs/TDD.md`'s testing-strategy section)
 
 ## Web3 Development
 
 - Auth is wallet-based via Privy (no passwords, no OAuth)
 - NFT data comes from VibeMarket's Wield API
 - Chain interactions use viem + wagmi on Base mainnet
-- Server-side secrets (API keys) must never have `NEXT_PUBLIC_` prefix
+- Rarity is on-chain `getTokenRarity()` only — never market-derived (see
+  `docs/adr/003-onchain-rarity-source-of-truth.md`)
+- Server-side secrets (API keys) must never have a `NEXT_PUBLIC_` prefix
 
 ## Getting Help
 

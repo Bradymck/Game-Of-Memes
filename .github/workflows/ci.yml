@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+env:
+  # Placeholders only — never real values. The build step needs these vars to
+  # exist (Next.js inlines NEXT_PUBLIC_* at build time); it does not need them
+  # to be valid for a typecheck/lint/test/build pass in CI.
+  NEXT_PUBLIC_SUPABASE_URL: "https://placeholder.supabase.co"
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: "placeholder-anon-key"
+  SUPABASE_SERVICE_ROLE_KEY: "placeholder-service-role-key"
+  # Privy's client validates appId is exactly 25 chars — must stay that length.
+  NEXT_PUBLIC_PRIVY_APP_ID: "placeholder0privy0app0id0"
+  PRIVY_SECRET_KEY: "placeholder-privy-secret"
+  WIELD_API_KEY: "placeholder-wield-key"
+  NEXT_PUBLIC_ALCHEMY_API_KEY: "placeholder-alchemy-key"
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Version comes from package.json's "packageManager" field — passing
+      # `with: version:` here too makes pnpm/action-setup fail with
+      # ERR_PNPM_BAD_PM_VERSION ("Multiple versions of pnpm specified").
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Assert Privy placeholder length
+        run: |
+          if [ "${#NEXT_PUBLIC_PRIVY_APP_ID}" -ne 25 ]; then
+            echo "NEXT_PUBLIC_PRIVY_APP_ID must stay exactly 25 chars (Privy client validates this) — got ${#NEXT_PUBLIC_PRIVY_APP_ID}" >&2
+            exit 1
+          fi
+
+      - name: Typecheck
+        run: pnpm -r typecheck
+
+      - name: Lint
+        run: pnpm -r lint
+
+      - name: Test
+        run: pnpm -r test
+
+      - name: Build web app
+        run: pnpm --filter @gom/web build

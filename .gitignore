@@ -1,56 +1,49 @@
 # dependencies
-/node_modules
-/.pnp
+node_modules/
+.pnp
 .pnp.js
 .yarn/install-state.gz
 
+# build outputs
+dist/
+build/
+.next/
+out/
+.turbo/
+.wrangler/
+*.tsbuildinfo
+
 # testing
-/coverage
+coverage/
+test-results/
+playwright-report/
 
-# next.js
-/.next/
-/out/
-
-# production
-/build
+# env
+.env
+.env.local
+.env*.local
+.env.vercel
+.env*
+!.env.example
+.vercel
 
 # misc
 .DS_Store
 *.pem
-
-# debug
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+logs/
 
-# env files (keep .env.local for reference but don't commit secrets)
-.env*.local
-
-# vercel
-.vercel
-
-# typescript
-*.tsbuildinfo
-next-env.d.ts
-public/models/Pepe.obj
-*.obj
-uploads_files_*.obj
-uploads_files_*.OBJ
-uploads_files_943689_Wojak.fbx
-public/models/Doge.obj
-public/models/Wojak.fbx
-.env.local
-.env
-
-# Agent/internal files
+# Agent/internal scratch files (Ralph loop) — never commit these
 .ralph_session
 .ralph_session_history
 .call_count
-.circuit_breaker_history
 .circuit_breaker_state
+.circuit_breaker_history
 .exit_signals
 .last_reset
+status.json
 @AGENT.md
 @fix_plan.md
 PROMPT.md
-logs/
