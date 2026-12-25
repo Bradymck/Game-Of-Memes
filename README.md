@@ -1,10 +1,13 @@
 # Game of Memes
 
-A solo, single-player Hearthstone-style card game on Base: your VibeMarket NFT
-packs load as playable cards, and you play against an AI using a copy of your
-own collection. There is no PVP, no on-chain settlement, and no token reward
-yet — see `STATE.md` for exactly what runs today versus what's planned, and
-`docs/TDD.md` for the target architecture.
+A Hearthstone-style card game on Base: your VibeMarket NFT packs load as
+playable cards. Solo play (against a local AI) is public and real. Online
+PVP — two humans playing a full authoritative match through a Cloudflare
+Worker match server — exists and is tested end-to-end, but only behind a
+dev flag (`NEXT_PUBLIC_PVP_DEV`); see "Local PVP (dev)" below. Nothing here
+has been deployed publicly, and there is no on-chain settlement or token
+reward — see `STATE.md` for exactly what runs today versus what's planned,
+and `docs/TDD.md` for the target architecture.
 
 [![MIT License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Next.js 16](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org/)
@@ -34,7 +37,9 @@ yet — see `STATE.md` for exactly what runs today versus what's planned, and
 
 ## What's explicitly not here
 
-No PVP, no on-chain settlement or token rewards (the previous SoulTokenV2
+No PUBLIC PVP (online PVP exists behind a dev flag only — see "Local PVP
+(dev)" below; no Cloudflare deployment, no real collections/deck-building in
+it yet), no on-chain settlement or token rewards (the previous SoulTokenV2
 integration was deleted — see `docs/adr/006-no-token-economics-v1.md`), no
 in-app pack opening (open packs on Vibe Market's own site — see
 `docs/adr/004-wallet-collection-model.md`), no chat, no 3D card rendering
@@ -45,12 +50,15 @@ be describing a feature that doesn't exist; don't.
 
 ```text
 apps/
-  web/      the Next.js game — plays a full solo match on the real engine
-  match/    Cloudflare Worker + Durable Objects match server — scaffolded,
-            no code yet (Phase 4 of docs/TDD.md)
+  web/      the Next.js game — solo match on the real engine (public), plus
+            a dev-flagged online lobby + match screen (see "Local PVP
+            (dev)" below) wired to apps/match over WebSocket
+  match/    Cloudflare Worker + Durable Objects match server — real, fully
+            tested, local-only (no Cloudflare account/deployment exists)
 packages/
   engine/   pure rules engine — real (Phase 1)
-  protocol/ zod wire schemas — scaffolded, empty (Phase 4)
+  protocol/ zod wire schemas shared by apps/web and apps/match — real
+            (Phase 4)
   content/  card schemas/registry/starter set/legacy-card adapter — a
             minimal slice (Phase 3); the full classifier/ingest pipeline is
             Phase 2
@@ -59,11 +67,10 @@ supabase/   database migrations
 docs/       docs/TDD.md (architecture), docs/adr/ (decisions), STATE.md
 ```
 
-`apps/match` and `packages/protocol` are intentionally empty right now —
-they exist so the workspace and CI are shaped correctly ahead of the builds
-described in `docs/TDD.md`. `apps/web`, `packages/engine`, and
-`packages/ai` have real code; `packages/content` has the minimal slice
-Phase 3 needs, not yet the full classifier pipeline (Phase 2).
+`apps/web`, `apps/match`, `packages/engine`, `packages/protocol`, and
+`packages/ai` all have real, tested code; `packages/content` has the
+minimal slice Phase 3 needs, not yet the full classifier pipeline
+(Phase 2). See `STATE.md` for the exact phase/stage breakdown.
 
 ## Quick start
 
@@ -101,8 +108,88 @@ Everything else gates one specific runtime feature, not the app as a whole:
 | `PRIVY_SECRET_KEY` | Server-side Privy verification | Only needed once a server route verifies a Privy session token |
 | `NEXT_PUBLIC_ALCHEMY_API_KEY` | Any Alchemy-backed RPC read | Falls back to whatever public RPC the code path uses instead |
 
-The starter-deck solo match — the one thing this repo's CI and e2e suite
-actually exercise — needs only `NEXT_PUBLIC_PRIVY_APP_ID`.
+The starter-deck solo match — the one thing this repo's CI and the local
+e2e suite's solo tests exercise — needs only `NEXT_PUBLIC_PRIVY_APP_ID`.
+The online PVP e2e tests (below) additionally need the "Local PVP (dev)"
+env vars, which Playwright's own config already sets for them.
+
+## Local PVP (dev)
+
+Two humans playing a full authoritative match through `apps/match`'s
+Cloudflare Worker, behind a dev flag — this is Phase 4's Milestone B,
+proven end-to-end by `apps/web/e2e/online-match.spec.ts` (two real
+Playwright browser contexts, two dev guest identities, a full match to a
+result, and a page-reload reconnect). Not deployed anywhere; not linked
+from the production build unless you set the flag yourself. Real
+collections/deck-building are Phase 5 — both seats currently play a random
+sample of the free starter set.
+
+### Run it by hand (two browser tabs)
+
+```bash
+# terminal 1 — the match server, no Cloudflare account needed
+cd apps/match
+IDENTITY_HMAC_SECRET=dev-identity-secret-change-me \
+TICKET_HMAC_SECRET=dev-ticket-secret-change-me \
+ALLOWED_ORIGINS=http://localhost:3000 \
+pnpm dev   # wrangler dev, http://localhost:8787 by default
+
+# terminal 2 — the game, with the PVP flag on
+cd apps/web
+NEXT_PUBLIC_PRIVY_APP_ID=<your Privy app id> \
+NEXT_PUBLIC_PVP_DEV=true \
+PVP_DEV_GUESTS=true \
+NEXT_PUBLIC_MATCH_SERVER_URL=http://localhost:8787 \
+LOBBY_IDENTITY_SECRET=dev-identity-secret-change-me \
+pnpm dev
+```
+
+Two SEPARATE flags gate two SEPARATE things (a security fix, phase 4d —
+see `STATE.md`'s "4d" section): `NEXT_PUBLIC_PVP_DEV` (public, build-time)
+only controls whether the online lobby UI is shown at all;
+`PVP_DEV_GUESTS` (server-only, never `NEXT_PUBLIC_`-prefixed) is what
+actually lets `/api/lobby/identity` mint an unauthenticated guest
+identity — a build that accidentally shipped `NEXT_PUBLIC_PVP_DEV=true`
+to production can never mint a real guest identity from it alone; only a
+server whose OWN env deliberately sets `PVP_DEV_GUESTS=true` can. (An
+additional `NODE_ENV !== "production"` gate was investigated and dropped:
+Next.js's CLI forces `NODE_ENV` to `"production"` for every `next build`/
+`next start` and `"development"` for every `next dev`, regardless of any
+value passed in — see `lib/identity/handleIdentityRequest.ts::
+isDevGuestModeEnabled`'s doc comment for the full reasoning.)
+
+`LOBBY_IDENTITY_SECRET` (apps/web) and `IDENTITY_HMAC_SECRET` (apps/match)
+MUST be the exact same string — see `apps/match/README.md`'s "Identity
+token contract for stage 4b". Open `http://localhost:3000`, click "Create
+room" under "Play online (dev)", then open the printed share link
+(`/play/online?room=CODE`) in a SECOND browser (or a private/incognito
+window — the dev guest identity is a cookie, so two tabs in the same
+normal window share one identity and can't occupy both seats).
+
+### Run the automated two-player test
+
+```bash
+cd apps/web
+NEXT_PUBLIC_PRIVY_APP_ID=<your Privy app id> pnpm test:e2e
+```
+
+`playwright.config.ts` starts BOTH servers itself for this (the production
+Next.js build on port 3111, and `wrangler dev --local` on a dedicated test
+port) with matching test-only secrets already wired up — no manual setup
+needed beyond `NEXT_PUBLIC_PRIVY_APP_ID`.
+
+### Env var names (real values live in Keychain/deployment config, never
+this repo)
+
+| Var | Where | Purpose |
+|---|---|---|
+| `NEXT_PUBLIC_PVP_DEV` | apps/web | Must be exactly `"true"` — gates the online lobby UI and the `/play/online` route's content ONLY, never the identity route's dev-guest minting decision (that's `PVP_DEV_GUESTS` below) |
+| `PVP_DEV_GUESTS` | apps/web (server-only) | Must be exactly `"true"` — the ONLY thing that gates `/api/lobby/identity`'s dev-guest minting path. Never `NEXT_PUBLIC_`-prefixed |
+| `NEXT_PUBLIC_MATCH_SERVER_URL` | apps/web | The Worker's base URL, e.g. `http://localhost:8787` |
+| `LOBBY_IDENTITY_SECRET` | apps/web (server-only) | Must equal apps/match's `IDENTITY_HMAC_SECRET` |
+| `IDENTITY_HMAC_SECRET` | apps/match | Verifies identity tokens apps/web mints |
+| `TICKET_HMAC_SECRET` | apps/match | Signs/verifies single-use match tickets |
+| `ALLOWED_ORIGINS` | apps/match | Comma-separated Origins allowed to hit `/lobby*` or open the match WebSocket |
 
 ## Scripts (workspace root)
 

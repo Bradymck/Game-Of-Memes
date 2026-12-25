@@ -112,10 +112,15 @@ never a client-visible `NEXT_PUBLIC_*` value).
 
 1. Verify the caller's wallet login first (SIWE or equivalent) — an
    identity token must never be mintable for an unauthenticated caller.
-2. A dev-only guest flow (behind its own explicit flag, e.g.
-   `NEXT_PUBLIC_DEV_GUEST_IDS`) may mint one for a `guest:<uuid>` id
-   without a wallet, for local/staging testing only — never enabled by
-   default, never in anything resembling production.
+2. A dev-only guest flow may mint one for a `guest:<uuid>` id without a
+   wallet, for local/staging testing only — never enabled by default,
+   never in anything resembling production. Stage 4b1 built this as
+   `apps/web`'s server-only `PVP_DEV_GUESTS` flag (never a
+   `NEXT_PUBLIC_*`-prefixed, client-visible one — a security fix in stage
+   4d closed exactly that gap); see `lib/identity/handleIdentityRequest.
+   ts::isDevGuestModeEnabled`'s doc comment in `apps/web` (including why
+   an additional `NODE_ENV` gate was investigated and dropped) and the
+   root `README.md`'s "Local PVP (dev)" section.
 3. Payload shape (`@gom/protocol`'s `IdentityPayloadSchema`):
    ```ts
    { sub: string;   // wallet address (lowercased) or "guest:<uuid>"
@@ -169,6 +174,30 @@ must mint well under, not just an `exp` in the past:
 - Refresh (re-mint) via stage 4b's Next.js route before a token's `exp` —
   there is no refresh endpoint on `apps/match`'s side, and re-minting is
   the only way to extend a session past one ceiling.
+
+### Stage 4b1: `apps/web`'s env vars (names only)
+
+Stage 4b1 built `apps/web/app/api/lobby/identity/route.ts` — the minting
+route this whole section describes. Its own env vars (real values live in
+Keychain/deployment config, never this repo — see `credentials.md`):
+
+- `PRIVY_APP_ID` / `PRIVY_APP_SECRET` — server-side `@privy-io/server-auth`
+  credentials for verifying a caller's Privy login before minting anything
+  for them. NOT the same as `NEXT_PUBLIC_PRIVY_APP_ID` (the client-side
+  Privy app id, already public).
+- `LOBBY_IDENTITY_SECRET` — server-only HMAC secret. Must be the EXACT
+  same value this Worker is configured with as `IDENTITY_HMAC_SECRET`
+  above — shared out-of-band (e.g. the same Keychain entry read by both
+  deploy scripts), never guessed independently for each side.
+- `NEXT_PUBLIC_MATCH_SERVER_URL` — this Worker's base URL (e.g.
+  `http://localhost:8787` for local dev), read by `apps/web/lib/
+  matchServerConfig.ts`.
+- `NEXT_PUBLIC_PVP_DEV` — the Milestone B dev flag (must be exactly
+  `"true"`, checked by `matchServerConfig.ts::isPvpDevEnabled`) gating
+  both the PVP-online lobby UI/routes and the identity route's no-Privy-
+  login dev guest path (a `guest:<uuid>` id bound to a signed HttpOnly
+  cookie — never a client-chosen id; see `apps/web/lib/identity/
+  guestCookie.ts`).
 
 ## Wire API (what stage 4b's client must implement against)
 

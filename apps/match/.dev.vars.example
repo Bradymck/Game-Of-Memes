@@ -2,16 +2,21 @@
 # commit real values. See .claude/rules/credentials.md: secrets belong in
 # macOS Keychain / BWS, never in a plaintext file checked into git.
 
-# HMAC-SHA256 signing key for match tickets (apps/match/src/auth/ticket.ts).
-# Any long random string works for local dev; a real deployment would pull
-# this from a Worker secret, never from `.dev.vars`.
+# HMAC-SHA256 signing key for match tickets (@gom/protocol's
+# src/auth/ticket.ts — moved there from this package in stage 4b1 so the
+# minting and verifying sides share one implementation; see that
+# package's README/doc comments). Any long random string works for local
+# dev; a real deployment would pull this from a Worker secret, never from
+# `.dev.vars`.
 TICKET_HMAC_SECRET=
 
-# HMAC-SHA256 signing key for identity tokens
-# (apps/match/src/auth/identity.ts). Deliberately a DIFFERENT secret from
+# HMAC-SHA256 signing key for identity tokens (@gom/protocol's
+# src/auth/identity.ts). Deliberately a DIFFERENT secret from
 # TICKET_HMAC_SECRET above — see identity.ts's own doc comment. apps/match
 # never mints these itself; this secret only lets it VERIFY tokens minted
-# by stage 4b's Next.js route after it verifies a wallet login.
+# by stage 4b's Next.js route (apps/web/app/api/lobby/identity/route.ts,
+# its LOBBY_IDENTITY_SECRET) after it verifies a wallet login — that env
+# var name is different but MUST hold the exact same value as this one.
 IDENTITY_HMAC_SECRET=
 
 # Comma-separated list of Origins allowed to open a match WebSocket or hit

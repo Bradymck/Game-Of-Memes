@@ -3,10 +3,11 @@ import {
   PROTOCOL_VERSION,
   ReadyRequestSchema,
   parseWsSubprotocol,
+  verifyIdentity,
+  verifyIdentityFromRequest,
+  verifyTicket,
   type CreateLobbyResponse,
 } from "@gom/protocol";
-import { verifyIdentity, verifyIdentityFromRequest } from "./auth/identity";
-import { verifyTicket } from "./auth/ticket";
 import type { Env } from "./env";
 import { generateRoomCode } from "./lobby/roomCode";
 

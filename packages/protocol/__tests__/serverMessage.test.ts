@@ -87,6 +87,68 @@ describe("ServerMessageSchema", () => {
   // Finding 3: the rotating reconnect token is gone entirely — reconnect
   // now re-uses the identity token, so `welcome` has nothing left to
   // rotate. A message still carrying the old field must fail `.strict()`.
+  // Stage 4b1: `deadlineAt`/`lastAppliedClientSeq` (see `serverMessage.ts`'s
+  // doc comments) are additive and OPTIONAL specifically so the fixtures
+  // above (written before either field existed) keep round-tripping
+  // unchanged — these cases cover the fields actually being present.
+  it("round-trips a welcome message carrying deadlineAt and lastAppliedClientSeq", () => {
+    const msg = {
+      type: "welcome" as const,
+      v: PROTOCOL_VERSION,
+      serverSeq: 0,
+      view: VIEW_FIXTURE,
+      deadlineAt: 1_700_000_075_000,
+      lastAppliedClientSeq: -1,
+    };
+    expect(ServerMessageSchema.parse(msg)).toEqual(msg);
+  });
+
+  it("round-trips a welcome message with a null deadlineAt (no timer running)", () => {
+    const msg = {
+      type: "welcome" as const,
+      v: PROTOCOL_VERSION,
+      serverSeq: 0,
+      view: VIEW_FIXTURE,
+      deadlineAt: null,
+      lastAppliedClientSeq: 3,
+    };
+    expect(ServerMessageSchema.parse(msg)).toEqual(msg);
+  });
+
+  it("round-trips an events message carrying deadlineAt", () => {
+    const msg = {
+      type: "events" as const,
+      v: PROTOCOL_VERSION,
+      serverSeq: 5,
+      events: [{ type: "TurnStarted" as const, playerId: "p1", turnNumber: 2 }],
+      deadlineAt: 1_700_000_075_000,
+    };
+    expect(ServerMessageSchema.parse(msg)).toEqual(msg);
+  });
+
+  it("round-trips a resync message carrying a null deadlineAt", () => {
+    const msg = {
+      type: "resync" as const,
+      v: PROTOCOL_VERSION,
+      serverSeq: 10,
+      view: VIEW_FIXTURE,
+      deadlineAt: null,
+    };
+    expect(ServerMessageSchema.parse(msg)).toEqual(msg);
+  });
+
+  it("rejects a negative lastAppliedClientSeq below the -1 sentinel", () => {
+    expect(() =>
+      ServerMessageSchema.parse({
+        type: "welcome",
+        v: PROTOCOL_VERSION,
+        serverSeq: 0,
+        view: VIEW_FIXTURE,
+        lastAppliedClientSeq: -2,
+      }),
+    ).toThrow();
+  });
+
   it("rejects a welcome message still carrying the removed reconnectToken", () => {
     expect(() =>
       ServerMessageSchema.parse({

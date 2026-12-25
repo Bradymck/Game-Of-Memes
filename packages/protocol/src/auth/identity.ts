@@ -14,12 +14,18 @@
  * that: `verifyIdentity`'s returned `playerId` REPLACES whatever the
  * request body/query claims, never merges with or defers to it.
  *
- * Minted by stage 4b's Next.js route (`apps/web`, not built in this
- * stage) — see `apps/match/README.md`'s "Identity token contract for
- * stage 4b" section for exactly what that route must do before minting
- * one. `apps/match` NEVER mints its own identity tokens; it only verifies
- * ones handed to it.
+ * Lives in `@gom/protocol` (stage 4b1 moved this file here, out of
+ * `apps/match`, so the minting side and the verifying side share ONE
+ * implementation instead of two hand-synced copies) so both
+ * `apps/web/app/api/lobby/identity/route.ts` (the ONLY place that mints
+ * one — see that file and `apps/match/README.md`'s "Identity token
+ * contract for stage 4b" section) and `apps/match` (which only ever
+ * verifies) import the exact same `signPayload`/`verifySignedPayload`
+ * primitives. Pure Web Crypto (`crypto.subtle`, `TextEncoder`, `btoa`/
+ * `atob`) — no Node-only API, no Workers-only API — so this runs
+ * identically in a Cloudflare Worker and in Next.js's Node 22 runtime.
  *
+
  * HTTP: `Authorization: Bearer <token>`. WebSocket: `identity.<token>` in
  * `Sec-WebSocket-Protocol` (browsers cannot set arbitrary headers on a
  * WebSocket upgrade request, so the subprotocol list is the only place a
@@ -43,9 +49,20 @@ export interface IdentityPayload {
   exp: number;
   /** Domain separator — always `"gom-lobby"`. */
   aud: "gom-lobby";
+  /** Finding 9: a second, explicit domain tag — `apps/web/lib/identity/
+   * guestCookie.ts`'s dev-guest cookie is signed with this SAME
+   * `LOBBY_IDENTITY_SECRET` (via these same `signPayload`/
+   * `verifySignedPayload` primitives), so relying on shape/`aud` alone to
+   * keep the two kinds apart is fragile-by-construction rather than
+   * deliberate. `verifyIdentity` below rejects anything whose `typ` isn't
+   * exactly `"identity"` — a guest cookie payload can never verify as an
+   * identity token, and vice versa, checked explicitly rather than
+   * incidentally. */
+  typ: "identity";
 }
 
 export const IDENTITY_AUD = "gom-lobby" as const;
+export const IDENTITY_TYP = "identity" as const;
 
 /** Residual 3: the maximum lifetime (`exp - iat`) a minted identity token
  * may claim, and the ceiling `verifyIdentity` also applies to how far
@@ -86,7 +103,8 @@ function isIdentityPayload(value: unknown): value is IdentityPayload {
     Number.isFinite(v.iat) &&
     typeof v.exp === "number" &&
     Number.isFinite(v.exp) &&
-    v.aud === IDENTITY_AUD
+    v.aud === IDENTITY_AUD &&
+    v.typ === IDENTITY_TYP
   );
 }
 

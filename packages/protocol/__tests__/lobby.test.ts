@@ -171,6 +171,7 @@ describe("IdentityPayloadSchema", () => {
       iat: 1_000,
       exp: 2_000,
       aud: "gom-lobby" as const,
+      typ: "identity" as const,
     };
     expect(IdentityPayloadSchema.parse(payload)).toEqual(payload);
   });
@@ -184,6 +185,23 @@ describe("IdentityPayloadSchema", () => {
         iat: 1_000,
         exp: 2_000,
         aud: "gom-match",
+        typ: "identity",
+      }),
+    ).toThrow();
+  });
+
+  // Finding 9: `typ` is required and checked independently of `aud` — see
+  // `auth/identity.ts`'s doc comment on why this second tag exists
+  // (shared-secret domain separation from `apps/web/lib/identity/
+  // guestCookie.ts`'s dev-guest cookie).
+  it("rejects a payload with any other typ", () => {
+    expect(() =>
+      IdentityPayloadSchema.parse({
+        sub: "0xabc",
+        iat: 1_000,
+        exp: 2_000,
+        aud: "gom-lobby",
+        typ: "guest-cookie",
       }),
     ).toThrow();
   });

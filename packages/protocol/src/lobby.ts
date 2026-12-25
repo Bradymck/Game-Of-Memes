@@ -154,6 +154,12 @@ export const IdentityPayloadSchema = z.object({
   iat: z.number().int().nonnegative(),
   exp: z.number().int().positive(),
   aud: z.literal("gom-lobby"),
+  /** Finding 9: kept in sync with `auth/identity.ts`'s own `IdentityPayload`
+   * interface (see that file's doc comment on this field) — the two are
+   * meant to stay structurally identical (`index.ts` intentionally
+   * re-exports only this schema-derived type under the `IdentityPayload`
+   * name). */
+  typ: z.literal("identity"),
 });
 export type IdentityPayload = z.infer<typeof IdentityPayloadSchema>;
 

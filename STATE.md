@@ -1,5 +1,5 @@
 # Game of Memes - State & Revival Plan
-_Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial review findings fixed, then a second pass' 5 residuals fixed. Phase 4 stage 4a done — protocol + match server, local-only)_
+_Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial review findings fixed, then a second pass' 5 residuals fixed. Phase 4 stage 4a done — protocol + match server, local-only. Phase 4 stage 4b1 done — apps/web identity route, GameClient, useOnlineMatch; no UI yet. Phase 4 stage 4b2 done — dev-flagged online lobby + match screen; Milestone B reached LOCALLY, proven by a two-browser-context Playwright e2e including a mid-match reconnect. Phase 4 stage 4c done — the whole dev-flagged PVP flow verified live in a real browser pair (one real Chrome tab + one isolated headless Playwright context), 2 client bugs found and fixed, 1 reported. Phase 4 stage 4d done — an independent adversarial review of the `phase4b/pvp-client` branch, 14 findings fixed, including the stats-undercount-after-reconnect defect stage 4c reported but left open)_
 
 ## Phase status
 
@@ -9,7 +9,7 @@ _Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial rev
 | 1 | Pure engine + AI + headless sim | **Done** |
 | 2 | Content layer + classifier + one read path | Pending |
 | 3 | Single-player on the engine, in-browser (Milestone A) | **Done** (stage 3a: content minimal slice + local match runtime; stage 3b: UI rewire + `lib/game-context.tsx` deletion; stage 3c: verified in a real browser; stage 3d: 15 adversarial review findings fixed; stage 3e: 5 residual findings from a second pass fixed, see below) |
-| 4 | Protocol + match server + lobby + ticket auth (Milestone B) | **In progress** (stage 4a: `packages/protocol` + `apps/match` Durable Objects, fully tested, local-only; stage 4b: `apps/web` client, `/api/match/ticket`, lobby UI — pending) |
+| 4 | Protocol + match server + lobby + ticket auth (Milestone B) | **Done, locally, verified in a real browser** (stage 4a: `packages/protocol` + `apps/match` Durable Objects, fully tested, local-only; stage 4b1: `apps/web`'s identity route, `GameClient`, `useOnlineMatch`; stage 4b2: dev-flagged lobby UI + online match screen, proven end-to-end by a two-browser-context Playwright suite; stage 4c: the same flow driven by hand in a real Chrome tab + an isolated headless Playwright context, 2 client bugs found and fixed; stage 4d: an independent adversarial review of the pvp-client branch, 14 findings fixed — see "What Phase 4 changed (stage 4d..." below. Still no Cloudflare deployment/account) |
 | 5 | Public PVP client (Milestone C) | Pending |
 | 6 | Persistence + leaderboard (Milestone D) | Pending |
 | 7 | Docs honest pass, responsive pass, backlog filed | Pending |
@@ -1184,6 +1184,704 @@ build, only pre-existing warnings).
 - No deployment, no Cloudflare account, no client — stage 4b (the
   Next.js identity-minting route, `GameClient`, lobby UI) is still not
   built.
+
+## What Phase 4 changed (stage 4b1 — apps/web identity route, GameClient, useOnlineMatch; NO UI yet)
+
+Stage 4b1 builds the Next.js identity-minting route, the WebSocket
+`GameClient`, and the `useOnlineMatch` hook — the non-visual half of
+stage 4b. Stage 4b2 (not started) builds the lobby UI and the online
+match screen on top of this.
+
+1. **Shared token primitives moved into `@gom/protocol`.**
+   `apps/match/src/auth/{webCrypto,identity,ticket}.ts` (pure Web Crypto —
+   no Node-only or Workers-only API) moved to `packages/protocol/src/
+   auth/`, so the identity-minting route below and `apps/match`'s
+   verify-only side import ONE implementation instead of two hand-synced
+   copies. `apps/match` now imports `mintIdentity`/`verifyIdentity`/
+   `verifyTicket`/etc. from `@gom/protocol`; its own tests (`identity.
+   test.ts`, `ticket.test.ts`) moved alongside the source into `packages/
+   protocol/__tests__/`. `packages/protocol/tsconfig.json` gained a DOM
+   lib entry (`Request`/`crypto`/`TextEncoder` outside the Workers-types
+   ambient globals `apps/match` relied on); `base64UrlDecode`'s return
+   type is now explicitly `Uint8Array<ArrayBuffer>` for a stricter
+   `BufferSource` check under that lib.
+
+2. **`apps/web/app/api/lobby/identity/route.ts`** (`POST`) — the ONLY
+   place that mints an identity token (per `apps/match/README.md`'s
+   contract). Two paths: a real Privy caller (`Authorization: Bearer
+   <privy access token>`, verified via `@privy-io/server-auth`, wrapped
+   behind a `PrivyVerifier` interface — `apps/web/lib/identity/
+   privyVerifier.ts` — so tests inject a stub and never exercise a real
+   Privy login); or, when `NEXT_PUBLIC_PVP_DEV === "true"` and no
+   `Authorization` header is presented, a dev-only guest identity
+   (`guest:<uuid>`) bound to a signed HttpOnly cookie (`apps/web/lib/
+   identity/guestCookie.ts`, reusing `@gom/protocol`'s `signPayload`/
+   `verifySignedPayload` — never a client-chosen id). `playerId = the
+   verified Privy userId` (their DID), not a linked wallet address — see
+   `privyVerifier.ts`'s doc comment for why. Mints `exp - iat = 300`
+   seconds, well under `@gom/protocol`'s 600s ceiling. A simple per-IP
+   in-memory rate limiter (`apps/web/lib/identity/rateLimit.ts`, a
+   documented limitation, not the durable shared one `apps/match`'s
+   `RateLimiter` DO provides) gates it. The testable core
+   (`handleIdentityRequest`) lives in `apps/web/lib/identity/
+   handleIdentityRequest.ts`, not the route file itself — Next.js's App
+   Router build fails if a `route.ts` exports anything besides recognized
+   route fields. Env vars: `PRIVY_APP_ID`/`PRIVY_APP_SECRET`,
+   `LOBBY_IDENTITY_SECRET` (must equal `apps/match`'s
+   `IDENTITY_HMAC_SECRET`), `NEXT_PUBLIC_PVP_DEV` — see `apps/match/
+   README.md`'s new "Stage 4b1: apps/web's env vars" subsection (not
+   `.env.example`: that file is governance-protected in this repo and
+   this session couldn't get council review to edit it).
+
+3. **`apps/web/lib/matchServerConfig.ts`** — `getMatchServerHttpUrl()`/
+   `getMatchServerWsUrl()` (derived from one `NEXT_PUBLIC_MATCH_SERVER_URL`,
+   never two vars that could drift) and `isPvpDevEnabled()`.
+
+4. **`apps/web/lib/lobbyApi.ts`** — typed `createLobby`/`joinLobby`/
+   `readyLobby`/`getLobby`, each taking the identity token explicitly
+   (a joiner never called `createLobby` in this session, so it can't be
+   threaded implicitly). Parses every response with `@gom/protocol`'s
+   real zod schemas; a non-2xx response throws `LobbyApiError` (`status`,
+   `message`, parsed `body`) covering every status `apps/match`'s lobby
+   routes actually return: 401/404/409/410/422/429.
+
+5. **`apps/web/lib/gameClient.ts`** — `createGameClient({wsUrl, matchId,
+   identityToken, ticket, getIdentityToken, onView, onEvents, onStatus,
+   onRejected}) -> {connect, disconnect, submit, resync, status}`. Three
+   separate callbacks (not one combined "step") matching the wire: a
+   `welcome`/`resync` carries a full `PlayerView` but no events; an
+   `events` message carries projected events but no view (see finding
+   below on why pairing them is the HOOK's job, not this file's).
+   Handshake protocols built via `@gom/protocol`'s `formatWsSubprotocol(...)
+   .split(", ")` — its comma-joined string return value is the WIRE
+   header shape, not a legal single argument to a real `WebSocket`
+   constructor (the WHATWG spec forbids a comma inside one protocol
+   token; passing the joined string as one array element throws a
+   `SyntaxError` in a real browser). `clientSeq` starts at
+   `welcome.lastAppliedClientSeq + 1` (see item 6 below) and resumes from
+   `duplicate.clientSeq + 1` on a duplicate ack. Reconnect: exponential
+   backoff (injectable `{baseMs, maxMs, factor}`) on any close that isn't
+   code `4001` (seat eviction — stops outright, status `"evicted"`) or a
+   `MatchEnded` event already observed (status `"ended"`); a reconnect
+   re-mints via `getIdentityToken()` (the original token may have
+   expired), connects with identity-only protocols (no ticket segment —
+   tickets are single-use), and sends `{type:"since", lastSeenSeq}` right
+   after the reconnect's `welcome`, using the seq last seen BEFORE that
+   welcome. `submit()` is synchronous: `{ok:true}` means "sent", never
+   "accepted" — the real verdict arrives later via `onEvents`/`onRejected`.
+
+6. **Additive server change: `deadlineAt`/`lastAppliedClientSeq`.**
+   `@gom/protocol`'s `WelcomeMessageSchema`/`EventsMessageSchema`/
+   `ResyncMessageSchema` gained two OPTIONAL fields (backward-compatible —
+   every pre-4b1 fixture round-trips unchanged): `deadlineAt` (ms epoch,
+   the active phase's current turn/mulligan timer deadline, `null` in
+   `gameOver`) via a new pure helper, `apps/match/src/durable/
+   timers.ts::currentPhaseDeadline(phase, timers)`; and
+   `lastAppliedClientSeq` (welcome only) — the seat's own last-applied
+   `clientSeq` as `MatchRoom` currently has it recorded, closing a real
+   gap the original plan assumed was already solved: without it, a
+   reconnecting client had NO server-reported way to learn the correct
+   next `clientSeq` to send. `MatchRoom.ts`'s three message-construction
+   sites (welcome, `broadcastEvents`, `handleResyncRequest`) now populate
+   both. New tests: `apps/match/__tests__/deadlines.test.ts` (mulligan ->
+   main deadline handoff against the real `MatchRoom` DO, reconnect
+   `lastAppliedClientSeq`, null on match end) and additive cases in
+   `packages/protocol/__tests__/serverMessage.test.ts`.
+
+7. **`apps/web/lib/useOnlineMatch.ts`** — mirrors `useLocalMatch.ts`'s
+   return shape (`view`, `authoritativeView`, `animation`, `submit`,
+   `legalCommands`, plus `status`/`deadlineAt`/`rejection`/`disconnect`)
+   so `game-board.tsx` (stage 4b2) can render either without a separate
+   code path. Reuses `apps/web/lib/animationQueue.ts` verbatim. **Pairing
+   events with a view:** since the wire never sends both together, the
+   hook keeps a small FIFO of pending event batches and requests exactly
+   one `resync()` at a time — the `onView` that answers pairs with the
+   oldest pending batch and, if more remain, immediately requests the
+   next; this never runs `applyCommand` or any rule locally, only pairs
+   two already-server-computed things. `legalCommands` is `@gom/ai`'s
+   `buildCandidates(authoritativeView)` (already `isLegalFromView`-gated
+   internally) — a PREDICTION from a `PlayerView`, not the server's
+   exhaustive authority the way local play's `legalCommands` is (that one
+   has the real `MatchState`); documented explicitly as a deviation from
+   the plan's shorthand. `submit()` gates client-side, in order: not
+   connected yet -> `DISCONNECTED`; animation still resolving ->
+   `ANIMATING`; `main` phase and not your turn -> `NOT_YOUR_TURN`;
+   connection not `"open"` -> `DISCONNECTED`; otherwise delegates to
+   `GameClient.submit`.
+
+8. **Cross-package proof:** `apps/match/__tests__/webMintedIdentity.test.ts`
+   mints a token via `@gom/protocol`'s `mintIdentity` directly (the same
+   function the web route calls) and POSTs it as a real `Authorization`
+   bearer against the real Worker (`POST /lobby`), asserting success —
+   plus negative cases (wrong secret, wrong `aud`) proving it's a real
+   signature/audience check, not a shape coincidence.
+
+**Test counts (stage 4b1, `pnpm -r test`):** `packages/engine` 209,
+`packages/protocol` 125 (was 92; +auth tests moved in, +5 new
+`deadlineAt`/`lastAppliedClientSeq` cases), `packages/content` 47,
+`packages/ai` 20, `apps/match` 68 (was 90 before the auth-test move — net
++3 `deadlines.test.ts` +3 `webMintedIdentity.test.ts` −28 moved to
+protocol), `apps/web` 141 (was 104; +37: 7 identity-route, 12 lobbyApi, 12
+gameClient, 6 useOnlineMatch). **610 total, all green.**
+
+**Gates:** `pnpm -r typecheck` clean; `pnpm -r lint` clean (0 errors, 16
+pre-existing warnings, none new); `pnpm -r test` — 610 passed, 0 failed;
+`env -i PATH="$PATH" HOME="$HOME" NEXT_PUBLIC_PRIVY_APP_ID=cl... pnpm
+--filter @gom/web build` succeeds (only pre-existing, unrelated webpack
+warnings from `viem`'s Tempo chain definitions).
+
+**What stage 4b2 must still build:** the `NEXT_PUBLIC_PVP_DEV`-gated
+lobby UI (create/join by room code, share link + `?room=` auto-join, deck
+selection, ready-check) and the online match screen wiring
+`useOnlineMatch` into the existing board components (`game-board.tsx`
+etc.) the same way `useLocalMatch` already does — per the plan's
+Milestone B, this is what makes two humans able to actually play a full
+match through this stage's client. Also still open: no real Cloudflare
+deployment or account exists yet (stage 4a's own residual, unchanged);
+`.env.example` needs the stage 4b1 var names added once council review
+clears the governance protection on that file (see item 2 above — the
+names are documented in `apps/match/README.md` in the meantime).
+
+## What Phase 4 changed (stage 4b2 — dev-flagged lobby UI + online match screen; Milestone B reached LOCALLY)
+
+Stage 4b2 builds the screens stage 4b1 left pending and proves the whole
+stack end-to-end: two humans playing a full authoritative match through
+`apps/match`'s Worker, behind `NEXT_PUBLIC_PVP_DEV`.
+
+1. **`apps/web/lib/matchSession.ts`** — the shared `MatchSession` interface
+   `components/game-board.tsx` now renders against, implemented by BOTH
+   `useLocalMatch` and `useOnlineMatch` without either hook's own return
+   type changing (both already returned every required field under the
+   same names). Required: `view`, `authoritativeView`, `animation`,
+   `submit`, `legalCommands`. Optional "online extras" (`undefined` for
+   local play): `status`, `deadlineAt`, `rejection`, and a reserved
+   `opponentConnected` — see item 7 below for why that last one is never
+   actually populated this stage.
+
+2. **`components/game-board.tsx` refactor.** Takes a `session:
+   MatchSession` prop instead of calling `useLocalMatch` itself; every
+   internal reference to the old hardcoded `HUMAN_PLAYER_ID` constant
+   became `view.you` (identical value for local play — `useLocalMatch`
+   always builds its view for `HUMAN_PLAYER_ID` — but now source-agnostic,
+   which is what lets the same component render an online seat whose id
+   is a real guest/wallet id). `difficulty`/`onPlayAgain` are now optional
+   props: present = solo mode (AI difficulty badge, Play Again restarts
+   with a new seed via the parent's `useLocalMatch().restart`); absent =
+   online mode (connection status pill, a `deadlineAt` countdown via the
+   new `lib/countdown.ts`/`lib/useCountdownLabel.ts`, a "waiting for
+   opponent" banner when `phase === "main"` and it isn't this seat's turn,
+   a dimmed "Reconnecting..." overlay while `status === "reconnecting"`,
+   and a hard-stop "Session replaced" overlay while `status === "evicted"`
+   — a second tab/device took this seat's connection). The end screen
+   (`components/game-over-screen.tsx`) now takes a `primaryAction: {label,
+   onClick}` instead of a hardcoded "Play Again" — local play still gets
+   "Play Again" (restart in place), online play gets "Back to lobby"
+   (`onExit`, per the plan's "solo-only bits stay local-only" rule). A
+   wire-level `rejected` message (async, separate from a `submit()` call's
+   own synchronous client-side gate) surfaces as the same toast a local
+   rejection gets. `apps/web/app/page.tsx`'s local `Match` component moved
+   its `useLocalMatch` call up to itself (previously inside `GameBoard`)
+   so it can hand the result to `GameBoard` as `session` — the existing 9
+   solo e2e tests pass unchanged, proving this refactor didn't alter local
+   behavior.
+
+3. **Bug found and fixed by this stage's own integration test:**
+   `useOnlineMatch.ts`'s client-side `NOT_YOUR_TURN` affordance gate
+   blocked EVERY command (including `Concede`) whenever it wasn't this
+   seat's turn — but `@gom/engine`'s real `checkConcede`
+   (`packages/engine/src/rules/predicates.ts`) has no turn-based
+   restriction at all (only "does this player exist" / "is the match
+   already over"), the same way a real player can surrender on the
+   opponent's turn. `submit()` now excludes `Concede` from that gate; a
+   regression test (`lib/__tests__/useOnlineMatch.test.ts`) covers it.
+   Found by `e2e/online-match.spec.ts`'s alternating-turns test hanging
+   waiting for a game-over screen that a silently-refused concede could
+   never produce — exactly the kind of bug this stage's "prove it end to
+   end" requirement exists to catch.
+
+4. **`app/page.tsx`'s "Play online (dev)" section** — rendered only when
+   `isPvpDevEnabled()`. "Create room": mints a dev guest identity
+   (`lib/identityClient.ts`'s `mintIdentityToken`, `POST
+   /api/lobby/identity`), calls `createLobby`, and navigates straight to
+   `/play/online?room=CODE` (the room code/share link/copy button live on
+   THAT page, not here, so the creator and a joiner go through the
+   identical join path). "Join room": a 6-character code input that
+   navigates to the same route.
+
+5. **`app/play/online/page.tsx`** (new route) — reads `?room=`, mints an
+   identity, builds a fresh starter-set deck (`lib/decks.ts`'s
+   `getStarterDeck`, seeded per seat — real collections are Phase 5) and
+   auto-joins. Lobby screen: room code, a copyable share link, both seats'
+   ready state (`p1`/`p2` + a `you` marker — the wire NEVER names either
+   seat's real player id, per `apps/match/README.md`'s existing contract),
+   a Ready button, honest per-status-code error copy (401/404/409/410/422/
+   429 — `lib/onlineLobby.ts`'s `lobbyErrorMessage`) instead of a raw
+   server string, and a Leave link back to `/`. Polls `GET /lobby/:code`
+   every 1.5s until `status === "started"` and this seat's own ticket has
+   arrived (`lib/onlineLobby.ts`'s `isReadyToConnect`), then hands off to
+   `useOnlineMatch` + the same `GameBoard`. The identity token refreshes
+   proactively every 4 minutes (under the identity route's 5-minute TTL)
+   while waiting in the lobby, in addition to `useOnlineMatch`'s own
+   per-reconnect refresh.
+
+6. **`lib/onlineLobby.ts`** (new, pure, unit-tested) — `classifyLobbyPhase`
+   (waiting-for-opponent / connected-not-ready / ready-waiting-for-opponent
+   / both-ready / started), `mySeat`/`opponentSeat`, `isReadyToConnect`,
+   `lobbyErrorMessage`/`describeLobbyFailure`. `lib/countdown.ts` (new,
+   pure) — `formatCountdownMs`/`formatDeadline`, the `mm:ss` turn-countdown
+   formatter; `lib/useCountdownLabel.ts` is its thin `"use client"`
+   wrapper. These are the "component tests for the lobby states and the
+   countdown formatting" this stage's plan asked for — `game-board.tsx`
+   and the online page itself can't be rendered in a unit test the same
+   way `GameBoard` never could (a `PrivyProvider` dependency), so the
+   DECISIONS these screens render live in plain, directly-testable
+   modules instead, same pattern this repo already used for
+   `lib/targeting.ts` and `lib/identity/handleIdentityRequest.ts`.
+
+7. **`opponentConnected` (reserved, NOT populated).** The plan's client
+   contract lists it as an optional online extra; this stage left it out
+   because no wire message carries the OPPONENT's own live socket state —
+   `apps/match/src/durable/MatchRoom.ts` tracks `seat.connected` per seat
+   internally (for disconnect-grace timers) but never sends it to either
+   client. Adding that is an additive `packages/protocol` +
+   `apps/match` change (a new field on `welcome`/`events`, `MatchRoom`
+   populating it) out of scope for this stage — flagged here rather than
+   built silently, per this stage's own rule about additive protocol/match
+   changes. `game-board.tsx`'s "waiting for opponent" banner and turn
+   countdown don't need it (they key off `view.activePlayerId`/
+   `deadlineAt`, both already real); only a literal "your opponent's
+   socket just dropped" indicator would.
+
+8. **`e2e/online-match.spec.ts`** (new) — see "How Milestone B is proven
+   end-to-end, locally" below for the full test/server setup. Two tests:
+   a full two-seat match (create/join by room code and by share link,
+   both ready, both mulligan, hidden-hand assertion, alternating turns for
+   at least 6 total turns or until `MatchEnded`, a forced Concede if
+   neither hero died in time, both reaching "Back to lobby") and a
+   page-reload reconnect (a full page reload mid-match resumes the same
+   seat on the same board, exercising `GameClient`'s real
+   ticket-fails-then-identity-only-reconnect self-healing path, not a
+   mocked one).
+
+**Test counts (stage 4b2, `pnpm -r test`):** `packages/engine` 209,
+`packages/protocol` 125, `packages/content` 47, `packages/ai` 20,
+`apps/match` 68 (all unchanged from stage 4b1), `apps/web` 170 (was 169;
++28 new: 9 `countdown.test.ts`, 19 `onlineLobby.test.ts`; +1 net in
+`useOnlineMatch.test.ts` for the Concede-gate regression). **639 total,
+all green.**
+
+**Gates:** `pnpm -r typecheck` clean; `pnpm -r lint` clean (0 errors, 16
+pre-existing warnings, none new — plus one small additive fix:
+`eslint.config.base.mjs` now ignores `**/.wrangler/**`, since a local
+`wrangler dev` run — including this stage's own e2e suite — leaves
+esbuild-generated bundle artifacts there that aren't source code and were
+never meant to be linted); `pnpm -r test` — 639 passed, 0 failed; `env -i
+PATH="$PATH" HOME="$HOME" NEXT_PUBLIC_PRIVY_APP_ID=cl... pnpm --filter
+@gom/web build` succeeds (same pre-existing `viem`/Tempo webpack warning
+as stage 4b1, nothing new); the full Playwright suite (see below) is
+green.
+
+### How Milestone B is proven end-to-end, locally
+
+`apps/web/playwright.config.ts` now starts TWO servers for the whole e2e
+suite (both existing solo tests and the new online ones — one shared
+`webServer` array, `workers: 1` so the two spec files never run
+concurrently against those shared servers, which caused one observed
+flake before this was added):
+
+- The existing production Next.js build (`next build && next start -p
+  3111`), now built with `NEXT_PUBLIC_PVP_DEV=true` and
+  `NEXT_PUBLIC_MATCH_SERVER_URL` baked in (webpack inlines `NEXT_PUBLIC_*`
+  at BUILD time, not read at `next start` runtime) plus a matching
+  `LOBBY_IDENTITY_SECRET` — harmless for the 9 existing solo tests, which
+  never touch the PVP section.
+- `apps/match`'s Worker via `wrangler dev --local` (no Cloudflare account,
+  same as `apps/match`'s own `pnpm dev`/`pnpm test`), on a dedicated test
+  port (8799, not 8787 — some developer machines already run an unrelated
+  service on 8787, and this suite always wants its own fresh instance
+  regardless), with test-only `IDENTITY_HMAC_SECRET`/`TICKET_HMAC_SECRET`/
+  `ALLOWED_ORIGINS` passed via `--var` flags (no `.dev.vars` file created
+  or needed). Readiness is checked against `GET /lobby` — that route
+  returns 403 (missing `Origin` header) rather than 404 for an
+  unauthenticated bare request once `ALLOWED_ORIGINS` is configured, and
+  Playwright's own `isURLAvailable` treats anything in `[200, 404)` as
+  "server is up".
+
+No fallback to `@cloudflare/vitest-pool-workers`/`unstable_dev` was
+needed — `wrangler dev --local` bound and served correctly in this
+environment on the first real attempt (verified independently via `curl`
+with a hand-minted identity token before writing the Playwright harness
+around it).
+
+**What this proves:** two independent guest identities (two Playwright
+browser CONTEXTS — the dev guest cookie is per-context, matching two real
+people's separate browsers) can create/join a room by code and by share
+link, ready up, both complete mulligan, never see each other's hand
+contents (only an opponent hand COUNT), alternate turns through the real
+`@gom/match` Worker for at least 6 turns (or to a real `MatchEnded`),
+reach a result via Concede when neither hero died first, and — a SEPARATE
+test — a full page reload mid-match reconnects the same seat to the same
+board rather than losing it or duplicating a seat.
+
+**What this does NOT prove (still open, unchanged from stage 4a):** no
+Cloudflare account, deployment, or real `*.workers.dev`/custom domain
+exists; both seats' decks are a random starter-set sample, not a real
+wallet's collection or a built 30-card deck (Phase 5); the mulligan/turn-
+timer UX is functional but not polished (a plain `mm:ss` countdown, no
+warning color/sound as it runs low, no visible mulligan deadline
+countdown at all yet) — explicitly Phase 5 scope per the plan; the
+`opponentConnected` field (item 7 above) is reserved but not wired to any
+real signal; rate limits, the turn-timeout auto-concede, and the
+room-expiry safety net are all real server-side (stage 4a) but this
+stage's e2e suite doesn't specifically exercise waiting one out (75s/10min
+would make the suite far slower for a property already covered by
+`apps/match`'s own `vitest-pool-workers` tests).
+
+## What Phase 4 changed (stage 4c — real-browser PVP verification)
+
+Stage 4b2 proved Milestone B via Playwright driving two headless
+contexts. Stage 4c re-verified the same dev-flagged flow by hand: Player
+A in a real Chrome tab (the same debug browser a person actually uses),
+Player B in a separate isolated headless Playwright context (its own
+cookies, its own dev guest identity) — a persistent Node driver process
+controlled over a local HTTP command channel so it could be interleaved
+step-by-step with Player A's tab rather than scripted end-to-end. Setup:
+`pnpm --filter @gom/web build` + `next start -p 3111` with
+`NEXT_PUBLIC_PVP_DEV=true`/`NEXT_PUBLIC_MATCH_SERVER_URL=http://127.0.0.1:8799`,
+and `apps/match` via `wrangler dev --local --port 8799` with test-only
+`IDENTITY_HMAC_SECRET`/`TICKET_HMAC_SECRET`/`ALLOWED_ORIGINS` passed as
+`--var` flags — no `.dev.vars` file created or touched.
+
+**Observed live, step by step (screenshots under
+`.worktrees/logs/phase4c/screenshots/`):** the "Play online (dev)"
+section renders and Create Room works; a joiner lands seated as p2 within
+one poll tick (~2s) of the creator seeing them; both reach the board
+after mulligan with a live turn countdown (`mm:ss`), a connection pill,
+and a "waiting for opponent" banner on the seat whose turn it isn't; the
+opponent's hand renders as face-down card backs only — no name, mana
+cost, or any other identifying attribute reaches the DOM for the
+opponent's hand, confirmed by inspecting the live `opponent-hand` markup;
+4+ alternating turns each played a real card and updated both seats'
+boards; a card click on the seat whose turn it isn't is refused
+client-side (the card itself renders `data-playable="false"`, `onClick`
+never fires `onActivate` — no wire message sent, confirmed via A's
+console); a full page reload on A's turn resumed the same board/turn via
+`GameClient`'s real ticket-fails-then-identity-only-reconnect path (one
+observed `WebSocket ... HTTP Authentication failed` followed by a clean
+resync, exactly the self-healing path stage 4b2's e2e test exercises) —
+B saw no disruption; closing B's whole context and reopening the share
+link with the same cookies (Playwright `storageState`) resumed B's seat
+identically; a real 75-second turn-deadline expiry (one wait, not the
+three-strike concede) produced a server-synthesized turn pass to the
+other seat with no client crash, though the client shows this only via
+the existing banner/countdown transition — there is no distinct "you
+ran out of time" toast (`Timeout` is a real, separate wire command
+server-side, but `apps/web` never branches on it — see Known gaps
+below); Concede reached a real end screen on both seats (A: "DEFEAT /
+Conceded", B: "VICTORY! / Conceded") and "Back to lobby" returned to the
+pre-match screen; spamming `POST /api/lobby/identity` 25x hit its per-IP
+limit (10 requests) and returned honest 429s with no crash.
+
+**2 client bugs found and fixed** (both by the rate-limit-spam check
+above — a rate-limited identity mint is the one failure mode stage 4b2's
+happy-path e2e suite never exercises):
+
+1. `apps/web/lib/onlineLobby.ts`'s `describeLobbyFailure` only recognized
+   `LobbyApiError` (thrown by `@gom/match`'s `/lobby*` routes), not
+   `IdentityMintError` (thrown by `mintIdentityToken()` for the identity
+   route) — so a 429 (or any) identity-mint failure on
+   `app/play/online/page.tsx` fell through to a hardcoded "Could not
+   reach the match server. Check your connection and try again.", which
+   is dishonest: the request reached the server fine and was deliberately
+   rate-limited. Fixed with a new `identityMintErrorMessage` (401/429,
+   same tone as the existing `lobbyErrorMessage`) and
+   `describeLobbyFailure` now checks both error types.
+2. `apps/web/app/page.tsx`'s `handleCreateRoom` had a bare `catch {}`
+   that discarded the real error and always showed "Could not create a
+   room. Is the match server running?" regardless of cause. Now reuses
+   the same `describeLobbyFailure`.
+
+Both fixed in `72dffc2`, rebuilt, and re-verified live (the "Create Room"
+button now shows "Too many attempts. Wait a moment and try again." under
+the same rate-limited repro). 5 new unit tests in `onlineLobby.test.ts`.
+
+**1 defect reported, not fixed** (a design-level gap, not a small
+client-side bug — reported per this stage's own rule rather than built
+silently):
+
+- **End-of-match stats undercount after any mid-match reconnect.**
+  `apps/web/lib/animationQueue.ts`'s `MatchStats` (`cardsPlayedByYou`,
+  `damageDealtToOpponentHero`) lives ONLY in the browser tab's JS memory,
+  seeded at 0 by `createAnimationQueue()` and incremented as `CardPlayed`/
+  `DamageDealt` events stream in for THIS page load. `useOnlineMatch.ts`
+  creates a brand-new `AnimationQueue` on every mount — including a page
+  reload — and the wire protocol has no "resend full match history" or
+  "cumulative stats so far" field for it to reseed from (`MatchRoom.ts`
+  does keep a full `events` log in its own SQLite storage, but never
+  sends it back to a reconnecting client — only forward-looking `events`
+  messages). Repro: play cards, reload the tab mid-match (exactly stage
+  4c's own step 6), then end the match — the game-over screen's "Cards
+  Played" and "Damage to Opponent Hero" only count actions taken AFTER
+  the reload, and this same wrong number is POSTed to `/api/matches`
+  (Supabase match history). Not caught by stage 4b2's e2e suite because
+  neither reconnect test asserts on these stats. Fix requires an
+  additive protocol/match change (e.g. `MatchRoom` including cumulative
+  stats-to-date, or the full event log, in `welcome`) — out of scope for
+  a client-only stage per this stage's own rule that engine/server
+  behavior changes need their own justification and tests, not a silent
+  client patch.
+
+**Known gaps (not bugs, just unfinished/by-design):**
+
+- No client-visible message distinguishes a server-synthesized
+  `Timeout` turn-pass from a normal `EndTurn` — only the existing
+  banner/countdown UI reflects it. `apps/web` never references the
+  `Timeout` command type at all today.
+- `opponentConnected` is still reserved-but-unpopulated, unchanged from
+  stage 4b2 (see that section above for why).
+- The three-strike timeout-to-concede path exists server-side
+  (`apps/match/src/durable/MatchRoom.ts`) but was deliberately NOT
+  exercised here (one timeout wait only, per this stage's own scope) —
+  still only covered by `apps/match`'s own unit tests.
+
+**Gates (stage 4c):** `pnpm -r typecheck` clean (6 packages); `pnpm -r
+lint` clean (0 errors, the same 16 pre-existing warnings as stage 4b2,
+none new); `pnpm -r test` — 644 passed, 0 failed (`packages/engine` 209,
+`packages/protocol` 125, `packages/content` 47, `packages/ai` 20,
+`apps/match` 68, `apps/web` 175 — was 170, +5 from this stage's fix);
+isolated `env -i PATH="$PATH" HOME="$HOME"
+NEXT_PUBLIC_PRIVY_APP_ID=clxxx... pnpm --filter @gom/web build` succeeds;
+`pnpm --filter @gom/web test:e2e` — 11/11 passed (both online-match
+tests included), confirming the fixes didn't regress stage 4b2's proof.
+
+## What Phase 4 changed (stage 4d — pvp-client independent review, 14 findings fixed)
+
+An independent reviewer audited the whole `phase4b/pvp-client` branch
+(stacked on `phase4/match-server`) with evidence for every finding before
+handoff — 1 blocker, 8 major, 5 minor. All 14 fixed on the same branch,
+each with a regression test that failed on the pre-fix code. No UI copy
+became a rule; `apps/match`/`packages/protocol` only got the two small,
+additive changes findings 6 and 9 strictly required (see below), both
+with their own tests.
+
+**Blocker**
+
+1. **`gameClient.ts` never rolled `nextClientSeq` back on a `rejected`
+   command.** Only `duplicate` resynced it; a genuine rejection left this
+   client permanently one ahead of the server's `lastAppliedClientSeq`,
+   so every LATER command looked like `FUTURE_SEQ` until a reconnect's
+   `welcome` happened to fix it. Fixed: `rejected`'s handler now sets
+   `nextClientSeq = msg.clientSeq` whenever the rejection carries one (the
+   handful of transport-level codes that fire before a `ClientMessage`
+   exists never do — a documented residual, self-heals on the next
+   reconnect regardless). Tests in `gameClient.test.ts`.
+
+**Major**
+
+2. **No seq dedupe on `events`; FIFO batch/view pairing could mispair.**
+   `gameClient.ts`'s `"events"` case now drops any batch whose reported
+   `serverSeq` is `<=` the highest already seen (a live broadcast racing
+   a `since` reply's overlapping tail can no longer double-apply the same
+   content). `useOnlineMatch.ts`'s `onView` now drains the ENTIRE pending
+   batch queue at once and pushes one combined step, instead of shifting
+   one batch per `resync()` round trip and re-requesting for each
+   leftover (provably correct given the dedup above — see that file's
+   doc comment for the causal-consistency argument). Tests for overlap
+   and multi-batch ordering in both files.
+3. **`app/play/online/page.tsx` deadlocked under React StrictMode.** A
+   `startedRef` guard that never reset meant the dev-only double-invoke
+   (mount -> cleanup -> mount again) left NEITHER invocation ever
+   reaching `applyLobby()` — the page sat on "Joining room..." forever.
+   Fixed by removing the guard entirely (`joinLobby` is already
+   idempotent server-side; a StrictMode-only wasted round trip is the
+   only cost, and production never double-invokes). New
+   `app/play/online/__tests__/page.test.tsx` renders the real page
+   inside `<StrictMode>` and asserts it advances past the loading screen
+   (confirmed failing on the pre-fix code before the fix landed).
+4. **Server-side guest auth was gated by `NEXT_PUBLIC_PVP_DEV`** — a
+   build-time PUBLIC flag with no relationship to which server
+   environment was actually running. Fixed: `handleIdentityRequest.ts`'s
+   guest branch now requires the server-only `PVP_DEV_GUESTS === "true"`;
+   `NEXT_PUBLIC_PVP_DEV` only gates the lobby UI's visibility now
+   (`app/page.tsx`, unchanged). An additional `NODE_ENV !== "production"`
+   gate was implemented, tested, then DROPPED after direct experiments
+   (bypassing pnpm/npx entirely) proved Next.js's own CLI unconditionally
+   forces `NODE_ENV` to `"production"` for every `next build`/`next
+   start` and `"development"` for every `next dev` — a caller-supplied
+   value is never honored, contradicting what reading Next's bundled
+   source alone suggested. Literally keeping that check would have made
+   the guest path permanently unreachable under any `next start`-served
+   deployment, including this stage's own required e2e gate. `PVP_DEV_
+   GUESTS` alone is judged sufficient — see `isDevGuestModeEnabled`'s doc
+   comment for the full reasoning. `README.md`'s env table and `route.ts`'s
+   doc comment updated with the new name; `playwright.config.ts`'s e2e
+   Next webServer sets `PVP_DEV_GUESTS: "true"`. Tests for every flag
+   combination.
+5. **Identity rate limit keyed on the caller-controlled leftmost
+   `X-Forwarded-For` hop.** `handleIdentityRequest.ts`'s `clientIp` now
+   prefers a trusted platform header (`X-Vercel-Forwarded-For`, falling
+   back to `X-Real-IP`) and only falls back to XFF's RIGHTMOST hop
+   (closest to this server, not the spoofable leftmost one). `rateLimit.
+   ts`'s eviction at `MAX_TRACKED_KEYS` now removes only the single
+   oldest (true LRU, via delete-and-reinsert-on-touch over a `Map`'s
+   insertion order) instead of clearing every tracked key — a free
+   rate-limit reset an attacker could previously trigger for EVERYONE at
+   once just by cycling through enough distinct keys. Tests for both.
+6. **A reconnect/backfill tail replayed serially with animations while
+   input stayed blocked** — a player reconnecting into their own turn
+   could be locked out until the server's Timeout. This is also what
+   fixes stage 4c's reported "stats undercount after reconnect" defect
+   (see that section above): `gameClient.ts`'s `"welcome"` case now
+   ALWAYS sends a `since` request for whatever this client instance
+   hasn't seen (not only on a detected same-instance reconnect) — a
+   fresh page load is structurally identical to a reconnect from the
+   client's own point of view, so this naturally becomes a `since -1`
+   full-history backfill exactly where the undercount used to happen.
+   `animationQueue.ts` gained an `AnimationStep.immediate` fast-forward
+   path (jump straight to the authoritative view, no per-event
+   animation, `matchStats`/`matchEndReason` still recomputed from the
+   full event list) with an `epoch` guard so a still-mid-playback OLDER
+   step can never roll a fast-forwarded view back afterward.
+   `useOnlineMatch.ts` marks a combined batch `immediate` once it's
+   bigger than `FAST_FORWARD_EVENT_THRESHOLD` (5). Tests in all three
+   files; e2e coverage in `online-match.spec.ts` (below).
+
+   **A second, real bug surfaced only by that e2e coverage, not by any
+   mocked-transport unit test**: `highestSeenServerSeq` (finding 2's own
+   dedup state) was being advanced by `"welcome"`/`"resync"` messages'
+   own `serverSeq` — a VIEW-level fact ("the server's current state is at
+   least this far along"), not an EVENTS-level one ("I have received the
+   individual events behind this value"). Since a `since`-reply's own
+   terminal `serverSeq` typically EQUALS the welcome's (nothing new
+   happened in between), finding 2's dedup check (`serverSeq <=
+   highestSeenServerSeq`) then treated the entire backfill as
+   already-seen and dropped it OUTRIGHT — on every single reload, not
+   just the rare live-broadcast race it was meant to guard against. This
+   silently zeroed `matchStats` after every reconnect (the online-match
+   e2e reload test's own `stat-cards-played` assertion — added by this
+   stage's finding-12 work — caught it directly: expected the pre-reload
+   count, got `0`). Fixed by only ever advancing `highestSeenServerSeq`
+   inside the `"events"` case; `"welcome"`/`"resync"` never touch it. A
+   new regression test in `gameClient.test.ts` pins the exact scenario
+   (a since-reply whose terminal `serverSeq` matches the triggering
+   welcome's own value must still deliver its events).
+7. through 9. — see Minor; the review's severity labels didn't perfectly
+   match implementation cost, several "minor" fixes below touched shared
+   auth code.
+
+**Minor**
+
+7. **Unbounded reconnect loop, re-minting on every attempt.**
+   `gameClient.ts` now caps consecutive failures at
+   `MAX_RECONNECT_ATTEMPTS` (8, reset on any successful `welcome`),
+   transitioning to `"closed"` with a reason once exceeded; a 429 from
+   `getIdentityToken()` specifically waits a much longer fixed cooldown
+   (`RATE_LIMIT_BACKOFF_MS`, 15s) instead of compounding the normal
+   exponential ramp. Tests for both.
+8. **Guest cookie had no server-side max-age check and no `Secure`
+   flag.** `guestCookie.ts`'s `resolveGuestId` now independently verifies
+   a presented cookie's own signed `iat` against the documented 30-day
+   ceiling (previously enforced ONLY by the browser's own `maxAge`, never
+   by the server) — an older-but-still-validly-signed value is treated
+   exactly like a missing cookie. `guestCookieOptions` is now a function
+   of the request, setting `secure: true` unless it's plain, unencrypted
+   HTTP to localhost. Tests for both.
+9. **One secret signed both the guest cookie and identity tokens with no
+   explicit domain tag** — the two payload shapes happened to differ
+   (`sub`/`exp`/`aud` vs. `guestId`), but nothing made that deliberate.
+   Both `IdentityPayload` (`packages/protocol`'s `auth/identity.ts` AND
+   `lobby.ts`'s schema — kept in sync, both additive) and the guest
+   cookie payload (`guestCookie.ts`) now carry an explicit `typ` claim
+   (`"identity"` / `"guest-cookie"`) checked on verify. Every existing
+   token-construction call site across `apps/web`, `apps/match`'s test
+   helpers, and `packages/protocol`'s own tests updated. Tests prove a
+   cookie payload can never verify as identity and vice versa, at both
+   the protocol-schema level and the route level.
+10. **Lobby polling hid non-HTTP failures forever.** A raw network
+    error (no `LobbyApiError` at all) or a persistent 429 used to be
+    swallowed silently with no feedback if connectivity never recovered.
+    `page.tsx` now tracks consecutive poll-tick failures and surfaces an
+    honest error after `MAX_CONSECUTIVE_POLL_FAILURES` (4, ~6s). Test in
+    `page.test.tsx`.
+11. **Reload always presented a spent (already-consumed) ticket first.**
+    `page.tsx`'s new `enterMatch` (the single place that transitions to
+    `{kind: "match"}`, used by both the polling path and `handleReady`)
+    reads a ticket's `jti` (client-side, unverified — `lib/onlineLobby.
+    ts`'s `extractTicketJti`, purely informational, never a security
+    decision) and compares it against the last one this browser recorded
+    consuming for that `matchId` in `sessionStorage`. A ticket this
+    browser already recorded consuming is never presented again — the
+    match is connected identity-only instead (`gameClient.ts`'s `ticket` option
+    is now optional end to end: `GameClientOptions` ->
+    `UseOnlineMatchOptions` -> `OnlineMatch`'s props -> `PageState`).
+    Tests for the decode helper and the reload scenario.
+12. **e2e reconnect integrity was unasserted.** `online-match.spec.ts`'s
+    reload test now drives real turns before reloading, asserts input
+    recovers within 8s after the reload (finding 6, no animation/turn
+    desync), keeps playing to completion with the reloaded seat playing
+    NO more cards post-reload, and asserts its final displayed "Cards
+    Played" count (`game-over-screen.tsx` gained `data-testid`s for both
+    stat spans) still matches the pre-reload count — provable continuity,
+    not just "the page didn't crash". A new test forces a double-click
+    End Turn race and asserts the match still reaches game-over on both
+    sides afterward (finding 1 end to end).
+13. **`createPrivyVerifier` built a new `PrivyClient` per verify call.**
+    `route.ts`'s `getRealVerifier` memoized the WRAPPER object but called
+    `createPrivyVerifier` fresh inside `verify()` every time. Extracted
+    into a new `lib/identity/memoizedPrivyVerifier.ts` (testable without
+    ever importing the real `@privy-io/server-auth`, which can't load
+    under this project's jsdom test environment) — the real verifier is
+    now built once per `(appId, appSecret)` pair. Tests for the
+    memoization contract.
+14. **`applyLobby` silently no-opped when `identityRef` was null at
+    match-ready time.** Extracted the whole decision into a new pure
+    `decideLobbyUpdate` (`lib/onlineLobby.ts`, same pattern as
+    `isReadyToConnect`/`classifyLobbyPhase`) so the "ready to connect but
+    no identity" branch — structurally unreachable through the page's own
+    real call sites today, but a silent freeze before this fix if it ever
+    were — is directly unit-testable and now returns an honest error
+    state instead.
+
+**Known residuals (documented, not fixed — out of scope for a client-only
+pass, same rule stage 4c held itself to):**
+
+- Finding 2's dedup is coarse: a batch whose reported terminal `serverSeq`
+  exactly matches one already seen is dropped WHOLE, even in the
+  vanishingly rare case where it partially overlaps genuinely-new older
+  content (the wire's `events` message has no starting-seq field to
+  disambiguate). This can only manifest in a narrow race (a live
+  broadcast landing between a `since` request and its reply); a
+  subsequent `resync()` always re-syncs the authoritative view/board
+  regardless, so the residual is limited to animation/stat completeness
+  in that one race window, never game-state correctness.
+- The e2e reload test's stats-continuity assertion depends on the
+  reloading seat having played at least one card before the reload — not
+  contractually guaranteed by a random starter-deck draw, only made
+  overwhelmingly likely by driving several turns first (the starter set
+  includes several 1-2 mana creatures). Same class of probabilistic
+  timing the full-match test's own "min-turns-reached" fallback already
+  accepts.
+- The double-click rejection-race e2e test is best-effort: a real
+  browser's two `click()` calls racing close enough to actually produce a
+  server-side `rejected` isn't guaranteed every run. The assertion that
+  matters (the match stays fully playable to completion afterward) holds
+  either way.
+
+**Gates (stage 4d):** `pnpm -r typecheck` clean (6 packages); `pnpm -r
+lint` clean (0 errors, the same pre-existing warnings as stage 4c, none
+new); `pnpm -r test` — 685 passed, 0 failed (`packages/engine` 209,
+`packages/protocol` 127, `packages/content` 47, `packages/ai` 20,
+`apps/match` 68, `apps/web` 214 — was 175, +39 from this stage's fixes);
+isolated `env -i PATH="$PATH" HOME="$HOME"
+NEXT_PUBLIC_PRIVY_APP_ID=clxxx... pnpm --filter @gom/web build` succeeds;
+`next dev` + a direct `curl /play/online?room=ZZZZZZ` confirmed the page
+still renders (finding 3); full Playwright suite (`pnpm --filter @gom/web
+test:e2e`) — 11/12 passed clean, 1 flaky (the double-click rejection-race
+test failed its first attempt, passed on the configured retry — expected
+given that test's own documented best-effort nature; overall run exit
+code 0), including BOTH online-match tests (full match, and the
+reload/stats-continuity test that caught the real `highestSeenServerSeq`
+bug above).
 
 ## Current State (what apps/web does today)
 

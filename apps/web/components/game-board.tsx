@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePrivy } from "@privy-io/react-auth";
 import type {
   Command,
@@ -17,8 +17,9 @@ import { GameOverScreen } from "@/components/game-over-screen";
 import { ArcadeWalletButton } from "@/components/arcade-wallet-button";
 import MemeBackground from "@/components/meme-background";
 import { cn } from "@/lib/utils";
-import { HUMAN_PLAYER_ID } from "@/lib/localMatch";
-import { useLocalMatch } from "@/lib/useLocalMatch";
+import type { MatchSession } from "@/lib/matchSession";
+import type { GameClientStatus, RejectionInfo } from "@/lib/gameClient";
+import { useCountdownLabel } from "@/lib/useCountdownLabel";
 import {
   canAttackInstance,
   canPlayInstance,
@@ -36,16 +37,34 @@ import {
 } from "@/lib/viewModels";
 
 export interface GameBoardProps {
-  playerDeck: string[];
-  aiDeck: string[];
+  /** The match's data + actions, from EITHER `useLocalMatch` (solo) or
+   * `useOnlineMatch` (PVP over `@gom/match`) — see `lib/matchSession.ts`
+   * for the shared shape and why this component never calls either hook
+   * itself anymore. */
+  session: MatchSession;
   registry: ContentRegistry;
-  /** Chosen once on the pre-match screen (`app/page.tsx`'s
-   * `PreMatchScreen`) and displayed read-only for the rest of this
-   * component's life — see `handlePlayAgain` below for why it's never
-   * mutated in-match. To change it, the player leaves the match (which
-   * returns to the pre-match screen) rather than picking a new one mid-run. */
-  difficulty: Difficulty;
   onExit: () => void;
+  /**
+   * Local (solo) play ONLY — when present, this board is a practice match
+   * against the AI: the middle bar shows the read-only difficulty badge
+   * instead of the online connection pill/timer, and the end screen's
+   * button is "Play Again" (calls `onPlayAgain`) instead of "Back to
+   * lobby". Chosen once on the pre-match screen and displayed read-only
+   * for the rest of this component's life — to change it, the player
+   * leaves the match (returns to the pre-match screen) rather than
+   * picking a new one mid-run. Online matches omit this entirely — see
+   * `onPlayAgain`'s own doc comment for the online-mode counterpart.
+   */
+  difficulty?: Difficulty;
+  /** Local (solo) play ONLY, required together with `difficulty` — Play
+   * Again requests a brand new local match with the same deck/registry/
+   * difficulty (the parent owns the actual `useLocalMatch().restart`
+   * call; this component only ever asks for it). Online matches have no
+   * restart-in-place for an authoritative match — omitting this (leaving
+   * `difficulty` undefined too) is what makes the end screen offer "Back
+   * to lobby" (-> `onExit`) instead, per the plan's "solo-only bits stay
+   * local-only" rule. */
+  onPlayAgain?: () => void;
 }
 
 /** How long a rejected click's shake animation holds on the offending
@@ -54,29 +73,43 @@ export interface GameBoardProps {
  * impact flash, not a separate slower effect. */
 const REJECTION_SHAKE_MS = 400;
 
+const CONNECTION_STATUS_LABEL: Record<GameClientStatus, string> = {
+  idle: "Connecting...",
+  connecting: "Connecting...",
+  open: "Connected",
+  reconnecting: "Reconnecting...",
+  evicted: "Disconnected",
+  ended: "Match ended",
+  closed: "Disconnected",
+};
+
 export function GameBoard({
-  playerDeck,
-  aiDeck,
+  session,
   registry,
-  difficulty,
   onExit,
+  difficulty,
+  onPlayAgain,
 }: GameBoardProps) {
   const { user } = usePrivy();
 
   const {
-    ready,
     view,
     animation,
     submit,
     legalCommands,
     authoritativeView,
-    restart,
-  } = useLocalMatch({
-    playerDeck,
-    aiDeck,
-    registry,
-    difficulty,
-  });
+    status,
+    deadlineAt,
+    rejection,
+  } = session;
+
+  // Online play only — `difficulty === undefined` is this component's one
+  // signal for "this is a PVP match, not solo practice" (see
+  // `GameBoardProps.difficulty`'s doc comment). Every online-only render
+  // branch below keys off this, never off `session.status` directly, so a
+  // local match is never accidentally affected by a `status` value that
+  // just happens to be `undefined` for it too.
+  const isOnline = difficulty === undefined;
 
   const [targeting, setTargeting] = useState<TargetingState>(null);
   const [matchStartTime, setMatchStartTime] = useState(() => Date.now());
@@ -84,6 +117,8 @@ export function GameBoard({
    * referenced, briefly, so that card/minion can shake — see
    * `submitCommand` below. `null` when nothing is currently shaking. */
   const [shakeInstanceId, setShakeInstanceId] = useState<string | null>(null);
+
+  const countdownLabel = useCountdownLabel(isOnline ? deadlineAt : undefined);
 
   // Random deck-back stack positions — client-only to avoid a hydration
   // mismatch (identical pattern to the pre-engine board).
@@ -115,6 +150,20 @@ export function GameBoard({
     if (view?.phase !== "main") setTargeting(null);
   }, [view?.phase]);
 
+  // Online only: a wire-level `rejected` message (see
+  // `lib/matchSession.ts`'s `rejection` doc comment) is asynchronous and
+  // arrives outside any `submit()` call's own return value — surfaced as
+  // the same toast a client-side rejection gets, deduped by object
+  // identity so the same rejection object (re-rendered, not re-fired)
+  // never toasts twice.
+  const lastToastedRejectionRef = useRef<RejectionInfo | null>(null);
+  useEffect(() => {
+    if (!isOnline || !rejection) return;
+    if (lastToastedRejectionRef.current === rejection) return;
+    lastToastedRejectionRef.current = rejection;
+    showRejectionToast({ code: rejection.code, message: rejection.reason });
+  }, [isOnline, rejection]);
+
   // Gated on the AUTHORITATIVE `legalCommands` (fresh off the match's real
   // state every render), never on `view` — `view` is the animation-lagged
   // DISPLAYED state (see useLocalMatch.ts's doc comment), which can still
@@ -134,8 +183,8 @@ export function GameBoard({
     if (!result.ok) {
       // Legality is gated by canPlay/canAttack/isLegalFromView before a
       // click can ever reach here, so a rejection means the underlying
-      // state moved (e.g. an AI reaction, or the animation-gate in
-      // useLocalMatch.ts refusing input mid-playback) between render and
+      // state moved (e.g. an AI reaction, an opponent's move, or the
+      // animation-gate refusing input mid-playback) between render and
       // click — rare, but real, so it gets real feedback rather than a
       // console-only warning nobody but a developer ever sees.
       showRejectionToast(result.error);
@@ -167,12 +216,13 @@ export function GameBoard({
       showRejectionToast(outcome);
       return;
     }
-    const card = view?.self.hand.find((c) => c.instanceId === instanceId);
+    if (!view) return;
+    const card = view.self.hand.find((c) => c.instanceId === instanceId);
     if (!card) return;
     if (!card.requiresTarget) {
       submitCommand({
         type: "PlayCard",
-        playerId: HUMAN_PLAYER_ID,
+        playerId: view.you,
         instanceId,
       });
       return;
@@ -185,6 +235,7 @@ export function GameBoard({
     ownerId: string;
     canAttack: boolean;
   }) {
+    if (!view) return;
     const targetRef: TargetRef = {
       kind: "minion",
       instanceId: minion.instanceId,
@@ -195,20 +246,20 @@ export function GameBoard({
           targeting.kind === "playCard"
             ? {
                 type: "PlayCard",
-                playerId: HUMAN_PLAYER_ID,
+                playerId: view.you,
                 instanceId: targeting.instanceId,
                 target: targetRef,
               }
             : {
                 type: "Attack",
-                playerId: HUMAN_PLAYER_ID,
+                playerId: view.you,
                 attackerInstanceId: targeting.attackerInstanceId,
                 target: targetRef,
               },
         );
         return;
       }
-      if (minion.ownerId === HUMAN_PLAYER_ID && minion.canAttack) {
+      if (minion.ownerId === view.you && minion.canAttack) {
         setTargeting(
           targeting.kind === "attack" &&
             targeting.attackerInstanceId === minion.instanceId
@@ -218,12 +269,13 @@ export function GameBoard({
       }
       return;
     }
-    if (minion.ownerId === HUMAN_PLAYER_ID && minion.canAttack) {
+    if (minion.ownerId === view.you && minion.canAttack) {
       setTargeting({ kind: "attack", attackerInstanceId: minion.instanceId });
     }
   }
 
   function handleHeroClick(playerId: PlayerId) {
+    if (!view) return;
     const targetRef: TargetRef = { kind: "hero", playerId };
     // Decision lives in `targeting.ts`'s `heroClickOutcome` for the same
     // reason `handleActivateHandCard` above delegates to
@@ -243,13 +295,13 @@ export function GameBoard({
       outcome.targeting.kind === "playCard"
         ? {
             type: "PlayCard",
-            playerId: HUMAN_PLAYER_ID,
+            playerId: view.you,
             instanceId: outcome.targeting.instanceId,
             target: targetRef,
           }
         : {
             type: "Attack",
-            playerId: HUMAN_PLAYER_ID,
+            playerId: view.you,
             attackerInstanceId: outcome.targeting.attackerInstanceId,
             target: targetRef,
           },
@@ -257,17 +309,20 @@ export function GameBoard({
   }
 
   function handleEndTurn() {
-    submitCommand({ type: "EndTurn", playerId: HUMAN_PLAYER_ID });
+    if (!view) return;
+    submitCommand({ type: "EndTurn", playerId: view.you });
   }
 
   function handleConcede() {
-    submitCommand({ type: "Concede", playerId: HUMAN_PLAYER_ID });
+    if (!view) return;
+    submitCommand({ type: "Concede", playerId: view.you });
   }
 
   function handleMulliganConfirm(keepInstanceIds: string[]) {
+    if (!view) return;
     const result = submit({
       type: "Mulligan",
-      playerId: HUMAN_PLAYER_ID,
+      playerId: view.you,
       keepInstanceIds,
     });
     if (!result.ok) showRejectionToast(result.error);
@@ -276,13 +331,14 @@ export function GameBoard({
   function handlePlayAgain() {
     // `difficulty` is a read-only prop here (see GameBoardProps' doc
     // comment) — Play Again always keeps whatever difficulty this match
-    // started with. To pick a different one, the player uses Leave Match
-    // to return to the pre-match screen, per the plan's client contract.
-    restart({ playerDeck, aiDeck, registry, difficulty });
+    // started with; the parent owns the actual restart. Local-only: this
+    // button only ever renders when `onPlayAgain` was provided (see the
+    // `GameOverScreen` call below).
+    onPlayAgain?.();
     setMatchStartTime(Date.now());
   }
 
-  if (!ready || !view || !animation) {
+  if (!view || !animation) {
     return (
       <main className="h-screen w-screen overflow-hidden bg-black flex items-center justify-center">
         <div className="text-white text-2xl animate-pulse">Loading game...</div>
@@ -359,7 +415,13 @@ export function GameBoard({
       : null;
 
   const isPlayerTurn =
-    view.phase === "main" && view.activePlayerId === HUMAN_PLAYER_ID;
+    view.phase === "main" && view.activePlayerId === view.you;
+  const isWaitingForOpponent =
+    isOnline &&
+    view.phase === "main" &&
+    !isPlayerTurn &&
+    status === "open" &&
+    !isResolving;
 
   return (
     <div
@@ -377,10 +439,10 @@ export function GameBoard({
             // Blocks ALL gameplay input (clicks, drags) across the whole
             // board — hand, minions, heroes, End Turn/Concede — while the
             // displayed view is still animating a prior command. This is
-            // the UI-level defense; useLocalMatch.ts's `submit` also
-            // refuses client-side even if a click somehow got through
-            // (e.g. a keyboard activation, which pointer-events-none does
-            // NOT block on its own).
+            // the UI-level defense; the hook's own `submit` also refuses
+            // client-side even if a click somehow got through (e.g. a
+            // keyboard activation, which pointer-events-none does NOT
+            // block on its own).
             isResolving && "pointer-events-none opacity-90",
           )}
         >
@@ -390,6 +452,14 @@ export function GameBoard({
               data-testid="board-resolving-indicator"
             >
               Resolving...
+            </div>
+          )}
+          {isWaitingForOpponent && (
+            <div
+              className="absolute top-3 left-1/2 -translate-x-1/2 z-40 px-3 py-1 rounded-full bg-black/70 border border-amber-700/50 text-amber-200/80 text-[11px] font-bold uppercase tracking-wider"
+              data-testid="waiting-for-opponent-banner"
+            >
+              Waiting for opponent...
             </div>
           )}
           <div className="relative h-full grid grid-rows-[1fr_auto_1fr] grid-cols-[140px_1fr_140px] gap-4 p-8 z-20">
@@ -532,19 +602,56 @@ export function GameBoard({
               </div>
 
               <div className="absolute left-8 flex flex-col items-start gap-1">
-                <span className="text-amber-200/60 text-xs uppercase tracking-wide font-bold">
-                  AI Difficulty
-                </span>
-                {/* Read-only for the life of this match — chosen on the
-                    pre-match screen, per the plan's client contract. Leave
-                    Match returns there to pick a different one; Play Again
-                    (see handlePlayAgain) always keeps this one. */}
-                <div
-                  data-testid="difficulty-display"
-                  className="px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider border-2 shadow-lg bg-gradient-to-b from-yellow-500 to-yellow-700 border-yellow-400 text-white"
-                >
-                  {difficulty}
-                </div>
+                {!isOnline ? (
+                  <>
+                    {/* Read-only for the life of this match — chosen on
+                        the pre-match screen. Leave Match returns there to
+                        pick a different one; Play Again keeps this one. */}
+                    <span className="text-amber-200/60 text-xs uppercase tracking-wide font-bold">
+                      AI Difficulty
+                    </span>
+                    <div
+                      data-testid="difficulty-display"
+                      className="px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider border-2 shadow-lg bg-gradient-to-b from-yellow-500 to-yellow-700 border-yellow-400 text-white"
+                    >
+                      {difficulty}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-amber-200/60 text-xs uppercase tracking-wide font-bold">
+                      Connection
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <div
+                        data-testid="connection-status-pill"
+                        data-status={status}
+                        className={cn(
+                          "px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider border-2 shadow-lg",
+                          status === "open"
+                            ? "bg-gradient-to-b from-green-600 to-green-800 border-green-400 text-white"
+                            : status === "reconnecting"
+                              ? "bg-gradient-to-b from-amber-600 to-amber-800 border-amber-400 text-white"
+                              : status === "evicted"
+                                ? "bg-gradient-to-b from-red-700 to-red-900 border-red-500 text-white"
+                                : "bg-gradient-to-b from-stone-600 to-stone-800 border-stone-500 text-stone-200",
+                        )}
+                      >
+                        {status
+                          ? CONNECTION_STATUS_LABEL[status]
+                          : "Connecting..."}
+                      </div>
+                      {countdownLabel && (
+                        <div
+                          data-testid="turn-countdown"
+                          className="px-3 py-1.5 rounded-lg text-xs font-bold tabular-nums border-2 shadow-lg bg-gradient-to-b from-slate-700 to-slate-900 border-slate-500 text-amber-200"
+                        >
+                          {countdownLabel}
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
               </div>
 
               <div className="absolute right-8 flex items-center gap-2">
@@ -728,7 +835,7 @@ export function GameBoard({
       {animation.turnBanner && (
         <div className="absolute top-1/4 left-1/2 -translate-x-1/2 pointer-events-none z-50">
           <div className="bg-black/90 text-amber-200 px-8 py-4 rounded-xl border-2 border-amber-500 font-bold text-2xl shadow-2xl">
-            {animation.turnBanner.playerId === HUMAN_PLAYER_ID
+            {animation.turnBanner.playerId === view.you
               ? "Your Turn"
               : "Opponent's Turn"}
             <span className="block text-sm text-amber-200/60 text-center">
@@ -765,10 +872,54 @@ export function GameBoard({
           damageDealtToOpponentHero={
             animation.matchStats.damageDealtToOpponentHero
           }
-          difficulty={difficulty}
+          difficulty={difficulty ?? "online"}
           matchStartTime={matchStartTime}
-          onPlayAgain={handlePlayAgain}
+          primaryAction={
+            !isOnline && onPlayAgain
+              ? { label: "Play Again", onClick: handlePlayAgain }
+              : { label: "Back to lobby", onClick: onExit }
+          }
         />
+      )}
+
+      {/* Online only: another connection took over this seat (a second tab/
+          device, or this reconnect losing a race) — gameplay cannot
+          continue from here, so this is a hard stop rather than a
+          dismissible banner. */}
+      {isOnline && status === "evicted" && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/85"
+          data-testid="connection-evicted-overlay"
+        >
+          <div className="bg-slate-900 border-2 border-red-600 rounded-xl p-8 max-w-md text-center text-white shadow-2xl">
+            <h2 className="text-2xl font-bold mb-2">Session replaced</h2>
+            <p className="text-white/70 mb-6">
+              This seat connected from another tab or device. This session is no
+              longer active.
+            </p>
+            <button
+              data-testid="evicted-leave-button"
+              onClick={onExit}
+              className="px-6 py-3 rounded-xl font-bold uppercase tracking-wider border-2 shadow-xl bg-gradient-to-b from-red-800 to-red-950 border-red-600 text-red-200 hover:scale-105 active:scale-95"
+            >
+              Leave
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Online only: the socket dropped and a reconnect is in progress —
+          the last-known board stays visible (dimmed) behind this, unlike
+          the evicted overlay above, since a reconnect can still succeed. */}
+      {isOnline && status === "reconnecting" && (
+        <div
+          className="absolute inset-0 z-[55] flex items-center justify-center bg-black/50 pointer-events-none"
+          data-testid="connection-reconnecting-overlay"
+        >
+          <div className="bg-black/90 text-amber-200 px-6 py-4 rounded-xl border-2 border-amber-500 font-bold text-lg shadow-2xl">
+            Reconnecting...
+          </div>
+        </div>
       )}
 
       <ArcadeWalletButton />
