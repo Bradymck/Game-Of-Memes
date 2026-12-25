@@ -257,4 +257,54 @@ describe("lobby HTTP API", () => {
       expect(body.reason).toBe("EXPIRED");
     });
   });
+
+  describe("residual 2 (MEDIUM): Lobby DO rejects a malformed internal wallets header", () => {
+    // Calls the `Lobby` Durable Object's `/internal/join` directly
+    // (bypassing `index.ts`'s Worker routing entirely) to simulate the
+    // ONE thing that could ever put a malformed value on this
+    // Worker-to-DO-only channel: a bug somewhere upstream of
+    // `verifyIdentityFromRequest`/`joinLobby`, never a real internet
+    // caller (this endpoint isn't reachable from outside the Worker).
+    // `parseWalletsHeader`'s own unit tests (`parseWalletsHeader.test.ts`)
+    // cover every malformed shape in isolation; this proves the DO's
+    // `fetch()` actually wires that result to a 401, not just that the
+    // parser itself returns `{ok: false}`.
+    it("returns 401 MALFORMED_WALLETS when the internal wallets header isn't a valid JSON array of addresses", async () => {
+      const p1 = await mintIdentityToken("p1");
+      const { roomCode } = await createLobby(p1);
+      const stub = testEnv.LOBBY.get(testEnv.LOBBY.idFromName(roomCode));
+
+      const res = await stub.fetch("http://lobby/internal/join", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "X-GoM-Player-Id": "p1",
+          "X-GoM-Player-Wallets": "not valid json",
+        },
+        body: JSON.stringify({ deck: STARTER_DECK }),
+      });
+      expect(res.status).toBe(401);
+      const body = await jsonBody<{ ok: false; reason: string }>(res);
+      expect(body.reason).toBe("MALFORMED_WALLETS");
+    });
+
+    it("returns 401 MALFORMED_WALLETS when the header is a JSON array containing a non-address entry", async () => {
+      const p1 = await mintIdentityToken("p1");
+      const { roomCode } = await createLobby(p1);
+      const stub = testEnv.LOBBY.get(testEnv.LOBBY.idFromName(roomCode));
+
+      const res = await stub.fetch("http://lobby/internal/join", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "X-GoM-Player-Id": "p1",
+          "X-GoM-Player-Wallets": JSON.stringify(["not-an-address"]),
+        },
+        body: JSON.stringify({ deck: STARTER_DECK }),
+      });
+      expect(res.status).toBe(401);
+      const body = await jsonBody<{ ok: false; reason: string }>(res);
+      expect(body.reason).toBe("MALFORMED_WALLETS");
+    });
+  });
 });

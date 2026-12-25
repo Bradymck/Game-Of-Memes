@@ -1,0 +1,150 @@
+[
+  {
+    "id": "the-cartel/common-generic",
+    "name": "The Cartel (Common)",
+    "type": "Artifact",
+    "manaCost": 2,
+    "durability": 2,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "aura"
+        },
+        "effect": {
+          "kind": "buff",
+          "selector": {
+            "kind": "allMinions",
+            "side": "self"
+          },
+          "attack": 0,
+          "health": 1
+        }
+      }
+    ],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F06dd33e6-ba3a-4f86-c7d3-71e1ef72ba00%2Fpublic",
+      "ticker": "$THECARTEL"
+    }
+  },
+  {
+    "id": "the-cartel/epic-generic",
+    "name": "The Cartel (Epic)",
+    "type": "Spell",
+    "manaCost": 4,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "dealDamage",
+          "selector": {
+            "kind": "allMinions",
+            "side": "opponent"
+          },
+          "amount": 2
+        }
+      }
+    ],
+    "rarity": "Epic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F7397220c-f889-4b83-e225-cb4ab8f0f800%2Fpublic",
+      "ticker": "$THECARTEL"
+    }
+  },
+  {
+    "id": "the-cartel/legendary-generic",
+    "name": "The Cartel (Legendary)",
+    "type": "Artifact",
+    "manaCost": 7,
+    "durability": 5,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "aura"
+        },
+        "effect": {
+          "kind": "buff",
+          "selector": {
+            "kind": "allMinions",
+            "side": "self"
+          },
+          "attack": 1,
+          "health": 2
+        }
+      }
+    ],
+    "rarity": "Legendary",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F177e7f04-2284-4760-a5c3-a5d03bf8ae00%2Fpublic",
+      "ticker": "$THECARTEL"
+    }
+  },
+  {
+    "id": "the-cartel/mythic-generic",
+    "name": "The Cartel (Mythic)",
+    "type": "Spell",
+    "manaCost": 8,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "sequence",
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "selector": {
+                "kind": "chosen"
+              },
+              "amount": 4
+            },
+            {
+              "kind": "draw",
+              "side": "self",
+              "amount": 1
+            }
+          ]
+        }
+      }
+    ],
+    "rarity": "Mythic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F2f28c733-85be-4528-3abc-e718d81dc200%2Fpublic",
+      "ticker": "$THECARTEL"
+    }
+  },
+  {
+    "id": "the-cartel/rare-generic",
+    "name": "The Cartel (Rare)",
+    "type": "Spell",
+    "manaCost": 2,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "buff",
+          "selector": {
+            "kind": "chosen"
+          },
+          "attack": 1,
+          "health": 1
+        }
+      }
+    ],
+    "rarity": "Rare",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F3a8bcdd1-10cc-4df0-c48c-9349280d8500%2Fpublic",
+      "ticker": "$THECARTEL"
+    }
+  }
+]

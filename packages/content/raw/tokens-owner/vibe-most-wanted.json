@@ -1,0 +1,43 @@
+{
+  "collectionSlug": "vibe-most-wanted",
+  "contractAddress": "0xF14C1dC8Ce5fE65413379F76c43fA1460C31E728",
+  "chainId": 8453,
+  "samples": [
+    {
+      "tokenId": "7452",
+      "rarityOnChain": 1,
+      "metadata": {
+        "traits": [],
+        "name": "Vibe Most Wanted #7",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F24969f85-7659-473d-deac-45f9b6dd5200%2Fpublic",
+        "wear": "0.5148589811",
+        "foil": "Normal"
+      },
+      "computedMetadataId": "68f56d0fba0108c6609aa24d"
+    },
+    {
+      "tokenId": "7453",
+      "rarityOnChain": 1,
+      "metadata": {
+        "traits": [],
+        "name": "Vibe Most Wanted #5",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F48532394-43ef-46fa-49f1-c2ea600f6400%2Fpublic",
+        "wear": "0.3441332151",
+        "foil": "Normal"
+      },
+      "computedMetadataId": "68f56d0fba0108c6609aa253"
+    },
+    {
+      "tokenId": "7455",
+      "rarityOnChain": 2,
+      "metadata": {
+        "traits": [],
+        "name": "Vibe Most Wanted #12",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc0e67dfa-3b4a-4c14-7460-783866f87900%2Fpublic",
+        "wear": "0.5279960987",
+        "foil": "Normal"
+      },
+      "computedMetadataId": "68f56d0fba0108c6609aa24a"
+    }
+  ]
+}

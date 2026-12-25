@@ -51,5 +51,13 @@ jobs:
       - name: Test
         run: pnpm -r test
 
+      # Finding #11: content:verify's round-trip gate replays the join
+      # against COMMITTED `raw/`/`raw/tokens/*.json` samples only — no
+      # network call, no API key. The live probe (`content:probe-live`,
+      # real network, real per-token fetches against the vendor) is
+      # deliberately a SEPARATE, opt-in script never run here.
+      - name: Content verify (network-free)
+        run: pnpm --filter @gom/content content:verify
+
       - name: Build web app
         run: pnpm --filter @gom/web build

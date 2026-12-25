@@ -5,17 +5,18 @@ import { useRouter } from "next/navigation";
 import { usePrivy } from "@privy-io/react-auth";
 import type { Difficulty } from "@gom/ai";
 import type { ContentRegistry } from "@gom/engine";
-import {
-  adaptLegacyCards,
-  createRegistry,
-  STARTER_SET,
-  validateDeck,
-} from "@gom/content";
+import { validateDeck } from "@gom/content";
+import { deckEntryDefinitionId } from "@gom/protocol";
 import { toast } from "sonner";
 import { GameBoard } from "@/components/game-board";
 import { ArcadeWalletButton } from "@/components/arcade-wallet-button";
-import { useVibeMarketCards } from "@/hooks/useVibeMarketCards";
-import { getStarterDeck, buildLegacyDeck } from "@/lib/decks";
+import { useCollection } from "@/lib/useCollection";
+import {
+  fullCatalogRegistry,
+  getAiDeck,
+  getStarterDeck,
+  buildCollectionDeck,
+} from "@/lib/decks";
 import { getBuiltDeck } from "@/lib/deckStore";
 import { useLocalMatch } from "@/lib/useLocalMatch";
 import { isPvpDevEnabled } from "@/lib/matchServerConfig";
@@ -178,7 +179,7 @@ function PreMatchScreen({
   onStart: (config: MatchConfig, difficulty: Difficulty) => void;
 }) {
   const { authenticated, login } = usePrivy();
-  const { cards, loading, error } = useVibeMarketCards();
+  const { instances, definitions, registry, loading, error } = useCollection();
   const [difficulty, setDifficulty] = useState<Difficulty>("normal");
   const [collectionError, setCollectionError] = useState<string | null>(null);
   const [hasBuiltDeck, setHasBuiltDeck] = useState(false);
@@ -189,9 +190,13 @@ function PreMatchScreen({
 
   function startWithStarterDeck() {
     const player = getStarterDeck(randomSeed());
-    const ai = getStarterDeck(randomSeed());
+    const ai = getAiDeck(randomSeed());
     onStart(
-      { playerDeck: player.deck, aiDeck: ai.deck, registry: player.registry },
+      {
+        playerDeck: player.deck,
+        aiDeck: ai.deck,
+        registry: fullCatalogRegistry(),
+      },
       difficulty,
     );
   }
@@ -201,14 +206,17 @@ function PreMatchScreen({
       login();
       return;
     }
-    if (cards.length === 0) {
+    if (instances.length === 0) {
       setCollectionError(
         error ??
           "No cards found in your wallet yet: try the starter deck instead.",
       );
       return;
     }
-    const built = buildLegacyDeck(cards);
+    // Default UNRESTRICTED_FORMAT (allowPending: true): solo practice may
+    // include a card whose design resolved but isn't published yet —
+    // it plays with placeholder art until the next content publish.
+    const built = buildCollectionDeck({ instances, definitions }, randomSeed());
     if (!built.info.validation.ok) {
       setCollectionError(
         built.info.validation.errors.map((e) => e.message).join(" "),
@@ -220,9 +228,30 @@ function PreMatchScreen({
         `${built.info.starterFillerCount} starter card${built.info.starterFillerCount === 1 ? "" : "s"} added to reach a full ${built.deck.length}-card deck.`,
       );
     }
-    const ai = getStarterDeck(randomSeed());
+    if (built.info.pendingExcludedCount > 0) {
+      toast.info(
+        `${built.info.pendingExcludedCount} card${built.info.pendingExcludedCount === 1 ? "" : "s"} still pending review, playable here with placeholder art.`,
+      );
+    }
+    // Review finding #3 (MAJOR): a visible, honest reason for a
+    // NO_METADATA exclusion — never a card that just silently vanishes
+    // from the deck with no explanation.
+    if (built.info.noMetadataExcludedCount > 0) {
+      toast.info(
+        `${built.info.noMetadataExcludedCount} card${built.info.noMetadataExcludedCount === 1 ? "" : "s"} could not be identified yet and ${built.info.noMetadataExcludedCount === 1 ? "was" : "were"} left out of this deck.`,
+      );
+    }
+    const ai = getAiDeck(randomSeed());
     onStart(
-      { playerDeck: built.deck, aiDeck: ai.deck, registry: built.registry },
+      {
+        // Solo/local play never needs a pending card's token reference
+        // (there's no server to verify a claim against — this wallet's
+        // own `/api/collection` read is already the full trust boundary
+        // here) — `deckEntryDefinitionId` drops it back to a plain id.
+        playerDeck: built.deck.map(deckEntryDefinitionId),
+        aiDeck: ai.deck,
+        registry: fullCatalogRegistry(definitions),
+      },
       difficulty,
     );
   }
@@ -230,11 +259,10 @@ function PreMatchScreen({
   function startWithBuiltDeck() {
     const stored = getBuiltDeck();
     if (!stored) return;
-    // Rebuild the SAME registry the deck builder used (its own collection
-    // data + the starter set) rather than trusting a serialized one —
-    // only definition ids are persisted (see `lib/deckStore.ts`).
-    const { definitions } = adaptLegacyCards(cards);
-    const registry = createRegistry([...definitions, ...STARTER_SET]);
+    // Validate against the SAME registry the deck builder used to save
+    // it (the wallet's own collection + the starter set, via
+    // `useCollection`) — only definition ids are persisted (see
+    // `lib/deckStore.ts`), never a serialized registry.
     const validation = validateDeck(stored.definitionIds, registry);
     if (!validation.ok) {
       setCollectionError(
@@ -242,9 +270,13 @@ function PreMatchScreen({
       );
       return;
     }
-    const ai = getStarterDeck(randomSeed());
+    const ai = getAiDeck(randomSeed());
     onStart(
-      { playerDeck: stored.definitionIds, aiDeck: ai.deck, registry },
+      {
+        playerDeck: stored.definitionIds,
+        aiDeck: ai.deck,
+        registry: fullCatalogRegistry(definitions),
+      },
       difficulty,
     );
   }

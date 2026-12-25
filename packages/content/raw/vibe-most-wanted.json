@@ -1,0 +1,1166 @@
+{
+  "collectionSlug": "vibe-most-wanted",
+  "contractAddress": "0xF14C1dC8Ce5fE65413379F76c43fA1460C31E728",
+  "chainId": 8453,
+  "source": "live",
+  "samples": [
+    {
+      "id": "69815149652fe76ed43ccef9",
+      "name": "Vibe Most Wanted #1",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb07a5083-3c02-41f6-2a09-930306a05900%2Fpublic",
+      "rarity": "Mythic",
+      "tokenRange": {
+        "start": 0,
+        "end": 33,
+        "count": 34
+      },
+      "traits": [
+        {
+          "key": "crime",
+          "value": "The guy controls your agenda, your life, and apparently your wife as well"
+        },
+        {
+          "key": "name",
+          "value": "ClawdMoltOpenbot"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccefc",
+      "name": "Vibe Most Wanted #1",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F279f5bbe-eba6-420e-11ee-171b96fdf200%2Fpublic",
+      "rarity": "Mythic",
+      "tokenRange": {
+        "start": 34,
+        "end": 67,
+        "count": 34
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "neymar"
+        },
+        {
+          "key": "crime",
+          "value": " Farcaster’s new king saved everyone from Goofy Romero’s kingdom"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43cceff",
+      "name": "Vibe Most Wanted #3",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F92f3abd4-f3ba-4191-ca62-3ef4f9c98f00%2Fpublic",
+      "rarity": "Mythic",
+      "tokenRange": {
+        "start": 68,
+        "end": 100,
+        "count": 33
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "Linda Xied"
+        },
+        {
+          "key": "crime",
+          "value": "Multitasking level: doing five things while fixing your code"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf02",
+      "name": "Vibe Most Wanted #9",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Faa708ad3-e201-4235-80c8-34d3149ff200%2Fpublic",
+      "rarity": "Mythic",
+      "tokenRange": {
+        "start": 101,
+        "end": 133,
+        "count": 33
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "vitalik jumpterin"
+        },
+        {
+          "key": "crime",
+          "value": "Pong pong pong"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf05",
+      "name": "Vibe Most Wanted #6",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa8172ba1-0618-453c-7999-d9d59e8a8300%2Fpublic",
+      "rarity": "Mythic",
+      "tokenRange": {
+        "start": 134,
+        "end": 166,
+        "count": 33
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "anon"
+        },
+        {
+          "key": "crime",
+          "value": "Tried to censor a woman"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf08",
+      "name": "Vibe Most Wanted #8",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F1773ffd4-4400-4cfd-d98a-b5f0c3d4d900%2Fpublic",
+      "rarity": "Mythic",
+      "tokenRange": {
+        "start": 167,
+        "end": 199,
+        "count": 33
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "jesse"
+        },
+        {
+          "key": "crime",
+          "value": "Ask Nico"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf0b",
+      "name": "Vibe Most Wanted #2",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fef89fbe3-3b92-48e7-83ed-1c6f0c939d00%2Fpublic",
+      "rarity": "Legendary",
+      "tokenRange": {
+        "start": 200,
+        "end": 762,
+        "count": 563
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "naughty santa"
+        },
+        {
+          "key": "crime",
+          "value": "Someone spotted you getting cozy with your Christmas elves"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf0e",
+      "name": "Vibe Most Wanted #2",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F6acfa1f9-484f-4369-5d2d-3042d1266600%2Fpublic",
+      "rarity": "Legendary",
+      "tokenRange": {
+        "start": 763,
+        "end": 1325,
+        "count": 563
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "Goofy Romero"
+        },
+        {
+          "key": "crime",
+          "value": "Unfollowed this account"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf11",
+      "name": "Vibe Most Wanted #12",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F2fd8dc84-ee43-4a98-2f98-0d3560186f00%2Fpublic",
+      "rarity": "Legendary",
+      "tokenRange": {
+        "start": 1326,
+        "end": 1888,
+        "count": 563
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "tukka"
+        },
+        {
+          "key": "crime",
+          "value": "Cock-twister"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf14",
+      "name": "Vibe Most Wanted #13",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc151672d-142f-456d-6973-8dd4b0b20e00%2Fpublic",
+      "rarity": "Legendary",
+      "tokenRange": {
+        "start": 1889,
+        "end": 2451,
+        "count": 563
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "ye"
+        },
+        {
+          "key": "crime",
+          "value": "Killed kanye west"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf17",
+      "name": "Vibe Most Wanted #1",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F88c2a08b-97be-4a4a-6355-ae37bf54c800%2Fpublic",
+      "rarity": "Legendary",
+      "tokenRange": {
+        "start": 2452,
+        "end": 3013,
+        "count": 562
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "antonio"
+        },
+        {
+          "key": "crime",
+          "value": "Left brain handles logic and collection creation"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf1a",
+      "name": "Vibe Most Wanted #4",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fccd5b0a9-494e-4f37-3c67-0bf22c2f6700%2Fpublic",
+      "rarity": "Legendary",
+      "tokenRange": {
+        "start": 3014,
+        "end": 3575,
+        "count": 562
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "miguel"
+        },
+        {
+          "key": "crime",
+          "value": "Right brain handles creativity and selling"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf1d",
+      "name": "Vibe Most Wanted #7",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F52f68b3b-44b9-4f74-861c-79ee10e45300%2Fpublic",
+      "rarity": "Legendary",
+      "tokenRange": {
+        "start": 3576,
+        "end": 4137,
+        "count": 562
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "chilli"
+        },
+        {
+          "key": "crime",
+          "value": "Naughty femboy"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf20",
+      "name": "Vibe Most Wanted #10",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F6a90c3a0-3827-4e1d-e812-871f9f6afb00%2Fpublic",
+      "rarity": "Legendary",
+      "tokenRange": {
+        "start": 4138,
+        "end": 4699,
+        "count": 562
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "nicogay"
+        },
+        {
+          "key": "crime",
+          "value": "Big foot gay"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf23",
+      "name": "Vibe Most Wanted #1",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F539c0e3c-fa3c-482f-918c-0d900c576500%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 4700,
+        "end": 12199,
+        "count": 7500
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "0xdeployer"
+        },
+        {
+          "key": "crime",
+          "value": "has creator coin"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf26",
+      "name": "Vibe Most Wanted #2",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5e98e983-bd6b-4d63-b39d-8707e5b7c000%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 12200,
+        "end": 19699,
+        "count": 7500
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "proxy"
+        },
+        {
+          "key": "crime",
+          "value": "no has creator coin"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf29",
+      "name": "Vibe Most Wanted #3",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F2a3f2689-a6b6-4512-5a39-45b736281a00%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 19700,
+        "end": 27199,
+        "count": 7500
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "brian armstrong"
+        },
+        {
+          "key": "crime",
+          "value": "This mfer is clearly Clark Kent who shaved his head to look like Lex Luthor"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf2c",
+      "name": "Vibe Most Wanted #6",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F33bc5a3b-0e08-4980-3acd-24e1eb395a00%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 27200,
+        "end": 34699,
+        "count": 7500
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "horsefacts"
+        },
+        {
+          "key": "crime",
+          "value": "Fart Blaster 💨"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf2f",
+      "name": "Vibe Most Wanted #8",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5e5f5b3b-8c53-4146-815f-7404630da700%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 34700,
+        "end": 42199,
+        "count": 7500
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "lombra"
+        },
+        {
+          "key": "crime",
+          "value": "Certified dick knower"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf32",
+      "name": "Vibe Most Wanted #5",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F775e2364-5a60-4dec-37c8-19cf147be300%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 42200,
+        "end": 49699,
+        "count": 7500
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "jack"
+        },
+        {
+          "key": "crime",
+          "value": "Highly dangerous criminal, wanted for dumping multiple collections"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf35",
+      "name": "Vibe Most Wanted #9",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F591596a7-5e92-4182-8281-13a2c655f800%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 49700,
+        "end": 57199,
+        "count": 7500
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "sartocrates"
+        },
+        {
+          "key": "crime",
+          "value": "Kinda sounds live a South Park dude dubble﻿d it"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf38",
+      "name": "Vibe Most Wanted #13",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F1c55bba4-f47b-4d3c-16ee-d0e975a67f00%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 57200,
+        "end": 64699,
+        "count": 7500
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "zurkchad"
+        },
+        {
+          "key": "crime",
+          "value": "JC'S ALTEREGO nearly destroyed the vibe market (strangely dangerous)"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf3b",
+      "name": "Vibe Most Wanted #14",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F1c25b20a-e889-4ded-5928-41486a6e8e00%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 64700,
+        "end": 72199,
+        "count": 7500
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "nftkid"
+        },
+        {
+          "key": "crime",
+          "value": "Gey"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf3e",
+      "name": "Vibe Most Wanted #2",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd1b39a24-cf40-4622-7f4a-303b8d3df100%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 72200,
+        "end": 79699,
+        "count": 7500
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "vibe"
+        },
+        {
+          "key": "crime",
+          "value": "Spends the funds on asses and feet"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf41",
+      "name": "Vibe Most Wanted #9",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff4a4ef0e-d3af-44bc-4734-c8a1a7b0d100%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 79700,
+        "end": 87199,
+        "count": 7500
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "jc"
+        },
+        {
+          "key": "jcdenton",
+          "value": "Web3 judge"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf44",
+      "name": "Vibe Most Wanted #1",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F59a1df8b-1262-47fa-f5ec-742d9cd9bd00%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 87200,
+        "end": 94699,
+        "count": 7500
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "Beeper"
+        },
+        {
+          "key": "crime",
+          "value": "beepbeepbeepbeepbeep"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf47",
+      "name": "Vibe Most Wanted #1",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff0301c93-3419-42e1-3d1c-6c66397d4300%2Fpublic",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 94700,
+        "end": 124699,
+        "count": 30000
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "ventra"
+        },
+        {
+          "key": "crime",
+          "value": "Just a gay guy"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf4a",
+      "name": "Vibe Most Wanted #2",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc3c7ab97-5162-4eb5-09b1-1231e6910400%2Fpublic",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 124700,
+        "end": 154699,
+        "count": 30000
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "qrcodo"
+        },
+        {
+          "key": "crime",
+          "value": "Steals the attention of thousands of people every day —  and turns every scan into money"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf4d",
+      "name": "Vibe Most Wanted #1",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fe0c3296c-d905-4238-953f-e8520bc10a00%2Fpublic",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 154700,
+        "end": 184699,
+        "count": 30000
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "loground"
+        },
+        {
+          "key": "crime",
+          "value": "loground"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf53",
+      "name": "Vibe Most Wanted #8",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F6b0a1794-9c02-4c3d-8c2a-c7ec6e1c3d00%2Fpublic",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 214700,
+        "end": 244699,
+        "count": 30000
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "beto"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf55",
+      "name": "Vibe Most Wanted #9",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F477ea618-0054-4078-d5dd-81ad38c8cb00%2Fpublic",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 244700,
+        "end": 274699,
+        "count": 30000
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "smolemaru"
+        },
+        {
+          "key": "crime",
+          "value": "Has a really creative mind for create collections"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf58",
+      "name": "Vibe Most Wanted #3",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F22b73b01-249a-4821-7629-5a138def7a00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 274700,
+        "end": 304699,
+        "count": 30000
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "melted"
+        },
+        {
+          "key": "crime",
+          "value": "Born salesman"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf5b",
+      "name": "Vibe Most Wanted #12",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff04d5648-049a-4718-444d-68e6e9267900%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 304700,
+        "end": 334699,
+        "count": 30000
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "shill"
+        },
+        {
+          "key": "crime",
+          "value": "No crimes, so far"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf5e",
+      "name": "Vibe Most Wanted #1",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff1641970-dfc1-498d-3be7-eaa333b20b00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 334700,
+        "end": 367964,
+        "count": 33265
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "groko"
+        },
+        {
+          "key": "crime",
+          "value": "Trained on tweets — believes everything it reads"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf61",
+      "name": "Vibe Most Wanted #8",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fe2456423-cef1-4399-1a07-17aff34bdb00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 367965,
+        "end": 401229,
+        "count": 33265
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "landmine"
+        },
+        {
+          "key": "crime",
+          "value": "VIIIIBES BABY VIIIIBES BABY VIIIIBES YES SIR, YES SIR"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf64",
+      "name": "Vibe Most Wanted #3",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F8738a5e7-5f69-4c9e-ec7a-7b295993c700%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 401230,
+        "end": 434494,
+        "count": 33265
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "rachel"
+        },
+        {
+          "key": "crime",
+          "value": "The only crime is having a giant heart"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf67",
+      "name": "Vibe Most Wanted #1",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F7b91400d-99ae-4179-20db-cc31d485f200%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 434495,
+        "end": 467759,
+        "count": 33265
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "claude"
+        },
+        {
+          "key": "crime",
+          "value": "· Contemplating… · Computing… · Conjuring… · Crafting… · Creating… · Clauding…"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf6a",
+      "name": "Vibe Most Wanted #2",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ffbaa89a9-8448-40fd-fe4a-fac8795e1900%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 467760,
+        "end": 501024,
+        "count": 33265
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "linux"
+        },
+        {
+          "key": "crime",
+          "value": "100% free, 100% open source — 100% your problem now"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf6d",
+      "name": "Vibe Most Wanted #3",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0106d1f0-f950-436b-8bd1-b2a1f4c0e700%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 501025,
+        "end": 534289,
+        "count": 33265
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "gaypt"
+        },
+        {
+          "key": "crime",
+          "value": "Asked for a joke — got a diversity seminar"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf70",
+      "name": "Vibe Most Wanted #7",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F46edaddb-2c7c-4117-09ff-947b2fc14400%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 534290,
+        "end": 567554,
+        "count": 33265
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "pooster"
+        },
+        {
+          "key": "crime",
+          "value": "Hey @bankbot, think for me"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf73",
+      "name": "Vibe Most Wanted #1",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff454ea9b-b58c-4d66-0f74-88879f695200%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 567555,
+        "end": 600819,
+        "count": 33265
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "john porn"
+        },
+        {
+          "key": "crime",
+          "value": "oinc oinc oinc"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf76",
+      "name": "Vibe Most Wanted #4",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F9ca1c3a0-7a32-4e2d-78b8-3c2ab6891600%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 600820,
+        "end": 634084,
+        "count": 33265
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "dan romero"
+        },
+        {
+          "key": "crime",
+          "value": "Like Thosmur, too cute to do any harm"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf79",
+      "name": "Vibe Most Wanted #5",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa43deb22-9068-47d6-7131-ea234e5c2800%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 634085,
+        "end": 667349,
+        "count": 33265
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "gozaru"
+        },
+        {
+          "key": "crime",
+          "value": "Just a monkey"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf7c",
+      "name": "Vibe Most Wanted #7",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa6ea770c-eed8-456a-5a86-6082c1cc4600%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 667350,
+        "end": 700614,
+        "count": 33265
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "joonx"
+        },
+        {
+          "key": "crime",
+          "value": "I dont undestend enghish"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf7f",
+      "name": "Vibe Most Wanted #10",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F3f8150b2-7d92-41c5-abd3-75bd10223000%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 700615,
+        "end": 733879,
+        "count": 33265
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "rizkybegitu"
+        },
+        {
+          "key": "crime",
+          "value": "C’mon, Nico, don’t make me confused"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf82",
+      "name": "Vibe Most Wanted #11",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F787983fe-7975-4a74-c439-9988eae25600%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 733880,
+        "end": 767144,
+        "count": 33265
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "scum"
+        },
+        {
+          "key": "crime",
+          "value": "He’s a fake communist, loves money"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf85",
+      "name": "Vibe Most Wanted #4",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F28cd059a-7673-412d-a9e9-6c7230f75000%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 767145,
+        "end": 800409,
+        "count": 33265
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "filthy"
+        },
+        {
+          "key": "crime",
+          "value": "He got the intern hooked on feet"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf88",
+      "name": "Vibe Most Wanted #11",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fe0ae9dbc-f4c4-4cea-c37f-a59499f2df00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 800410,
+        "end": 833674,
+        "count": 33265
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "vlad"
+        },
+        {
+          "key": "crime",
+          "value": "Fumar polla top"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf8b",
+      "name": "Vibe Most Wanted #1",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F2be7c135-a594-4c36-6f75-43fa980fb400%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 833675,
+        "end": 866939,
+        "count": 33265
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "brainpasta"
+        },
+        {
+          "key": "crime",
+          "value": "Unfairly judged by tha judge zurkchad"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf8e",
+      "name": "Vibe Most Wanted #2",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F30a91bf6-43f8-4d0a-f846-821631d05200%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 866940,
+        "end": 900204,
+        "count": 33265
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "casa"
+        },
+        {
+          "key": "crime",
+          "value": "A house can’t do crimes, it’s just a house"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf91",
+      "name": "Vibe Most Wanted #1",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F236f9a13-4a14-46b9-24de-58d3f1ff2e00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 900205,
+        "end": 933469,
+        "count": 33265
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "thosmur"
+        },
+        {
+          "key": "crime",
+          "value": "Too cute to do anything bad"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf94",
+      "name": "Vibe Most Wanted #5",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F467d9021-7266-4b6e-50a9-61aa32054800%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 933470,
+        "end": 966734,
+        "count": 33265
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "ink"
+        }
+      ]
+    },
+    {
+      "id": "69815149652fe76ed43ccf96",
+      "name": "Vibe Most Wanted #6",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F90b0a6b4-5ecc-468c-274c-32e5ca853e00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 966735,
+        "end": 999999,
+        "count": 33265
+      },
+      "traits": [
+        {
+          "key": "name",
+          "value": "morlacos"
+        },
+        {
+          "key": "crime",
+          "value": "Fue encontrado con un bate de béisbol en el culo"
+        }
+      ]
+    }
+  ]
+}

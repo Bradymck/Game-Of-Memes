@@ -25,7 +25,12 @@ import {
   type RejectedCode,
   type ServerMessage,
 } from "@gom/protocol";
-import type { Command, MatchEvent, PlayerView } from "@gom/engine";
+import type {
+  CardDefinition,
+  Command,
+  MatchEvent,
+  PlayerView,
+} from "@gom/engine";
 
 export type GameClientStatus =
   | "idle"
@@ -41,6 +46,13 @@ export interface ViewMeta {
   /** See `@gom/protocol`'s `serverMessage.ts` doc comment — `null` when no
    * turn/mulligan timer is currently running (e.g. `gameOver`). */
   deadlineAt: number | null;
+  /** Phase 2c: server-DERIVED `CardDefinition`s for any PENDING card
+   * either seat's deck referenced (`@gom/protocol`'s `serverMessage.ts`
+   * doc comment) — `undefined` when this match has none (the common
+   * case). `useOnlineMatch.ts` merges this into the registry it hands
+   * `GameBoard`, so a pending card renders its real name/art/stats even
+   * when this wallet never resolved it itself via `/api/collection`. */
+  definitions?: Record<string, CardDefinition>;
 }
 
 export interface EventsMeta {
@@ -341,6 +353,7 @@ export function createGameClient(options: GameClientOptions): GameClient {
         options.onView?.(msg.view, {
           serverSeq: msg.serverSeq,
           deadlineAt: msg.deadlineAt ?? null,
+          definitions: msg.definitions,
         });
         if (msg.view.phase === "gameOver") matchEnded = true;
         // Finding 6 (+ finding 2's overlap fix): ALWAYS ask for the tail
@@ -374,6 +387,7 @@ export function createGameClient(options: GameClientOptions): GameClient {
         options.onView?.(msg.view, {
           serverSeq: msg.serverSeq,
           deadlineAt: msg.deadlineAt ?? null,
+          definitions: msg.definitions,
         });
         if (msg.view.phase === "gameOver") matchEnded = true;
         break;

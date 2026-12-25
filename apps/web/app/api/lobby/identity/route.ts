@@ -9,12 +9,19 @@
  *    via `PrivyVerifier` (`lib/identity/privyVerifier.ts`) before anything
  *    is minted — an identity token is never mintable for an
  *    unauthenticated caller. `playerId = the verified Privy userId` (their
- *    Privy DID, e.g. `did:privy:clxxxx...`) — chosen over a linked wallet
- *    address because resolving one needs a separate, rate-limited Privy
- *    API call and would fail outright for a legitimately-authenticated
- *    user who only has an email/social login with no wallet at all; see
- *    `privyVerifier.ts`'s doc comment for the full reasoning. Documented
- *    here per this stage's own requirement to record the choice.
+ *    Privy DID, e.g. `did:privy:clxxxx...`) — a stable, unique subject
+ *    id, NEVER a wallet address (a DID can't be compared against an
+ *    on-chain `ownerOf` result). REVIEW FINDING #2 (BLOCKER, fixed):
+ *    `PrivyVerifier.verify()` ALSO resolves the caller's linked wallet
+ *    addresses (`client.getUser` -> `linkedAccounts` of type `wallet`,
+ *    embedded and external) and this route puts them in the identity
+ *    token's SEPARATE `wallets` field (`[]` for a wallet-less
+ *    email/social-only login — not an error). `apps/match`'s
+ *    `resolvePendingCards` checks a pending card's on-chain owner against
+ *    `wallets`, never `sub` — see `privyVerifier.ts`'s and
+ *    `@gom/protocol`'s `IdentityPayloadSchema` doc comments for the full
+ *    story of the bug this replaced (comparing a DID to a wallet address
+ *    could never pass, for any real player).
  *
  * 2. Dev-only guest mode: `PVP_DEV_GUESTS === "true"` (server-only — see
  *    finding 4 below) AND no `Authorization` header presented -> mints a

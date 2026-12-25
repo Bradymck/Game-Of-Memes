@@ -14,6 +14,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@gom/content": "workspace:*",
     "@gom/engine": "workspace:*",
     "zod": "3.25.76"
   },

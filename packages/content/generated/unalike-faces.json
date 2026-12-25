@@ -1,0 +1,146 @@
+[
+  {
+    "id": "unalike-faces/common-generic",
+    "name": "UNALIKE FACES (Common)",
+    "type": "Spell",
+    "manaCost": 1,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "draw",
+          "side": "self",
+          "amount": 1
+        }
+      }
+    ],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F54444ada-4163-473e-d621-9dca20626500%2Fpublic",
+      "ticker": "$UNALIKEFAC"
+    }
+  },
+  {
+    "id": "unalike-faces/epic-generic",
+    "name": "UNALIKE FACES (Epic)",
+    "type": "Spell",
+    "manaCost": 4,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "heal",
+          "selector": {
+            "kind": "heroSelf"
+          },
+          "amount": 6
+        }
+      }
+    ],
+    "rarity": "Epic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd155cfbf-9356-4e88-1755-0b99d8b13100%2Fpublic",
+      "ticker": "$UNALIKEFAC"
+    }
+  },
+  {
+    "id": "unalike-faces/legendary-generic",
+    "name": "UNALIKE FACES (Legendary)",
+    "type": "Spell",
+    "manaCost": 6,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "destroy",
+          "selector": {
+            "kind": "chosen"
+          }
+        }
+      }
+    ],
+    "rarity": "Legendary",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fce148609-d73b-4a1a-eeaa-9b3a33e3d900%2Fpublic",
+      "ticker": "$UNALIKEFAC"
+    }
+  },
+  {
+    "id": "unalike-faces/mythic-generic",
+    "name": "UNALIKE FACES (Mythic)",
+    "type": "Artifact",
+    "manaCost": 9,
+    "durability": 6,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "aura"
+        },
+        "effect": {
+          "kind": "buff",
+          "selector": {
+            "kind": "allMinions",
+            "side": "self"
+          },
+          "attack": 2,
+          "health": 2
+        }
+      },
+      {
+        "trigger": {
+          "kind": "turnStart",
+          "side": "self"
+        },
+        "effect": {
+          "kind": "draw",
+          "side": "self",
+          "amount": 1
+        }
+      }
+    ],
+    "rarity": "Mythic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F1100d14c-6713-4d28-3a3d-292a5c5d1e00%2Fpublic",
+      "ticker": "$UNALIKEFAC"
+    }
+  },
+  {
+    "id": "unalike-faces/rare-generic",
+    "name": "UNALIKE FACES (Rare)",
+    "type": "Artifact",
+    "manaCost": 3,
+    "durability": 3,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "aura"
+        },
+        "effect": {
+          "kind": "buff",
+          "selector": {
+            "kind": "allMinions",
+            "side": "self"
+          },
+          "attack": 1,
+          "health": 0
+        }
+      }
+    ],
+    "rarity": "Rare",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F75a59f97-0ad5-49fc-0f1a-baa130fe2500%2Fpublic",
+      "ticker": "$UNALIKEFAC"
+    }
+  }
+]

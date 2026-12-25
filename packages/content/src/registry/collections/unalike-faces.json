@@ -1,0 +1,12 @@
+{
+  "collectionSlug": "unalike-faces",
+  "contractAddress": "0xEa6045410D3024b5Fb22AA531c13A31Dae0a56Ea",
+  "chainId": 8453,
+  "displayName": "UNALIKE FACES",
+  "policy": "generic",
+  "richTraitKeys": [],
+  "traitMappingRules": [],
+  "reviewedBy": "content-team",
+  "reviewedAt": "2026-09-17",
+  "notes": "Sparse: verified against the live Wield all-metadata endpoint (all 10 real designs, not a sample) -- zero carry any custom trait. BoosterDropV2 confirmed live. Classifies via the sparse Spell/Artifact roll + generic effect bank."
+}

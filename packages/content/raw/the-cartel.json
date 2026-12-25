@@ -1,0 +1,268 @@
+{
+  "collectionSlug": "the-cartel",
+  "contractAddress": "0xc0B02E8e9f56A449CcCDc83AE053B887f2E6eBDd",
+  "chainId": 8453,
+  "source": "live",
+  "samples": [
+    {
+      "id": "68ffbda5913b03f926f79039",
+      "name": "The Cartel  #2",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F2f28c733-85be-4528-3abc-e718d81dc200%2Fpublic",
+      "rarity": "Mythic",
+      "tokenRange": {
+        "start": 0,
+        "end": 199,
+        "count": 200
+      },
+      "traits": []
+    },
+    {
+      "id": "68ffbda5913b03f926f7903a",
+      "name": "The Cartel  #2",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F177e7f04-2284-4760-a5c3-a5d03bf8ae00%2Fpublic",
+      "rarity": "Legendary",
+      "tokenRange": {
+        "start": 200,
+        "end": 2449,
+        "count": 2250
+      },
+      "traits": []
+    },
+    {
+      "id": "68ffbda5913b03f926f7903b",
+      "name": "The Cartel  #6",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F8ba38508-1854-4782-b487-dbde35975e00%2Fpublic",
+      "rarity": "Legendary",
+      "tokenRange": {
+        "start": 2450,
+        "end": 4699,
+        "count": 2250
+      },
+      "traits": []
+    },
+    {
+      "id": "68ffbda5913b03f926f7903c",
+      "name": "The Cartel  #1",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F7397220c-f889-4b83-e225-cb4ab8f0f800%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 4700,
+        "end": 19699,
+        "count": 15000
+      },
+      "traits": []
+    },
+    {
+      "id": "68ffbda5913b03f926f7903d",
+      "name": "The Cartel  #1",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F3a798a1c-6a33-4d3f-81a2-ed4813491e00%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 19700,
+        "end": 34699,
+        "count": 15000
+      },
+      "traits": []
+    },
+    {
+      "id": "68ffbda5913b03f926f7903e",
+      "name": "The Cartel  #1",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F2d75089f-1a70-4d03-53fe-641b954a8b00%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 34700,
+        "end": 49699,
+        "count": 15000
+      },
+      "traits": []
+    },
+    {
+      "id": "68ffbda5913b03f926f7903f",
+      "name": "The Cartel  #7",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff83981db-d549-4d9d-a9a0-b60971745b00%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 49700,
+        "end": 64699,
+        "count": 15000
+      },
+      "traits": []
+    },
+    {
+      "id": "68ffbda5913b03f926f79040",
+      "name": "The Cartel  #8",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fed75dbd0-cd4f-4ef0-4100-e17d97f44800%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 64700,
+        "end": 79699,
+        "count": 15000
+      },
+      "traits": []
+    },
+    {
+      "id": "68ffbda5913b03f926f79041",
+      "name": "The Cartel  #12",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fbf5a80c3-3abb-4ad2-94e4-3c5449cb2500%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 79700,
+        "end": 94699,
+        "count": 15000
+      },
+      "traits": []
+    },
+    {
+      "id": "68ffbda5913b03f926f79042",
+      "name": "The Cartel  #1",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F3a8bcdd1-10cc-4df0-c48c-9349280d8500%2Fpublic",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 94700,
+        "end": 134699,
+        "count": 40000
+      },
+      "traits": []
+    },
+    {
+      "id": "68ffbda5913b03f926f79043",
+      "name": "The Cartel  #1",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ffc628807-eb66-40df-267f-82e7b17e0500%2Fpublic",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 134700,
+        "end": 174699,
+        "count": 40000
+      },
+      "traits": []
+    },
+    {
+      "id": "68ffbda5913b03f926f79044",
+      "name": "The Cartel  #3",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F1fa5949e-2a34-4cfa-1612-e491843b0600%2Fpublic",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 174700,
+        "end": 214699,
+        "count": 40000
+      },
+      "traits": []
+    },
+    {
+      "id": "68ffbda5913b03f926f79045",
+      "name": "The Cartel  #5",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F2027bc05-cd8b-4198-4222-0c8de995e100%2Fpublic",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 214700,
+        "end": 254699,
+        "count": 40000
+      },
+      "traits": []
+    },
+    {
+      "id": "68ffbda5913b03f926f79046",
+      "name": "The Cartel  #9",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fdd1dd6e5-59f4-4263-ab80-19d1f67be000%2Fpublic",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 254700,
+        "end": 294699,
+        "count": 40000
+      },
+      "traits": []
+    },
+    {
+      "id": "68ffbda5913b03f926f79047",
+      "name": "The Cartel  #10",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fe06c7afa-14fc-4eb7-1ecc-e6bbe2ab6400%2Fpublic",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 294700,
+        "end": 334699,
+        "count": 40000
+      },
+      "traits": []
+    },
+    {
+      "id": "68ffbda5913b03f926f79048",
+      "name": "The Cartel  #1",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F06dd33e6-ba3a-4f86-c7d3-71e1ef72ba00%2Fpublic",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 334700,
+        "end": 467759,
+        "count": 133060
+      },
+      "traits": []
+    },
+    {
+      "id": "68ffbda5913b03f926f79049",
+      "name": "The Cartel  #1",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F98301982-9e86-40bb-b6e0-97595475ef00%2Fpublic",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 467760,
+        "end": 600819,
+        "count": 133060
+      },
+      "traits": []
+    },
+    {
+      "id": "68ffbda5913b03f926f7904a",
+      "name": "The Cartel  #1",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc05de3f0-c1c2-4e4b-d635-15424841aa00%2Fpublic",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 600820,
+        "end": 733879,
+        "count": 133060
+      },
+      "traits": []
+    },
+    {
+      "id": "68ffbda5913b03f926f7904b",
+      "name": "The Cartel  #4",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F6b50e2b5-2658-4e62-2dc6-c432a2410e00%2Fpublic",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 733880,
+        "end": 866939,
+        "count": 133060
+      },
+      "traits": []
+    },
+    {
+      "id": "68ffbda5913b03f926f7904c",
+      "name": "The Cartel  #11",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F98450480-652d-4c92-1202-d7e86c16a400%2Fpublic",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 866940,
+        "end": 999999,
+        "count": 133060
+      },
+      "traits": []
+    }
+  ]
+}

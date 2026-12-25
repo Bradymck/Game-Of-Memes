@@ -1,0 +1,12 @@
+{
+  "collectionSlug": "based-kids",
+  "contractAddress": "0x20306f3C373A445A0C607Bb0eB5Df15d29952FA4",
+  "chainId": 8453,
+  "displayName": "Based Kids",
+  "policy": "generic",
+  "richTraitKeys": [],
+  "traitMappingRules": [],
+  "reviewedBy": "content-team",
+  "reviewedAt": "2026-09-17",
+  "notes": "CORRECTED (finding #1/#7): a prior ingest believed no Wield bulk-metadata listing endpoint existed and fell back to scanning on-chain tokenIds for opened tokens, which found zero for this specific contract and shipped a hand-constructed fixture design in its place. The live Wield all-metadata endpoint (GET /vibe/boosterbox/contractAddress/{address}/all-metadata) DOES exist and returns all 111 real designs for this contract directly (rarities: 52 Common, 28 Rare, 17 Epic, 10 Legendary, 4 Mythic) -- the fabricated fixture is deleted; raw/based-kids.json is real ingested data (source: \"live\"). Sparse: zero of the 111 designs carry any custom trait. Classifies via the sparse Spell/Artifact roll + generic effect bank."
+}

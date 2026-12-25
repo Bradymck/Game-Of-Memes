@@ -1,7 +1,28 @@
 import { DEFAULT_RULESET } from "@gom/engine";
 import type { ContentRegistry, Ruleset } from "@gom/engine";
 
-export type DeckErrorCode = "WRONG_SIZE" | "UNKNOWN_CARD" | "TOO_MANY_COPIES";
+/**
+ * `BANNED_CARD`, `STARTER_RESTRICTED`, and `PENDING_CARD` are format-level
+ * codes (`deck/format.ts`'s `validateDeckAgainstFormat`) — finding #11:
+ * that function used to report a banned card or a starter-restricted card
+ * both as `TOO_MANY_COPIES`, which is simply the wrong code (neither
+ * violation has anything to do with copy counts) and made it impossible
+ * for a deck-builder UI to tell the three cases apart to show a different
+ * message/fix-it action. `PENDING_CARD` is finding #5's contentVersion
+ * enforcement: a deck id whose design isn't in the pinned manifest yet,
+ * rejected for a format that doesn't set `allowPending`. All three are
+ * declared here (not in `deck/format.ts`) so `DeckErrorCode` stays the
+ * single source of truth for every code either function can emit —
+ * `deck/format.ts`'s `FormatDeckError` is a type alias of `DeckError`,
+ * never a separate parallel enum.
+ */
+export type DeckErrorCode =
+  | "WRONG_SIZE"
+  | "UNKNOWN_CARD"
+  | "TOO_MANY_COPIES"
+  | "BANNED_CARD"
+  | "STARTER_RESTRICTED"
+  | "PENDING_CARD";
 
 export interface DeckError {
   code: DeckErrorCode;
@@ -25,8 +46,22 @@ const LEGACY_PREFIX = "legacy/";
  * its own recognizable prefix/marker here rather than replacing this
  * check.
  */
+/** Stage 2a addition: the classifier's own collapsed-sparse-design ids
+ * (`classifier/designKey.ts`'s `"<collectionSlug>/<rarity>-generic"`
+ * shape) are exactly the same "one shared definition backs many
+ * individually-scarce real NFTs" case `legacy/`-prefixed ids already
+ * are — a based-kids Common collapses hundreds of distinct tokenIds onto
+ * one `"based-kids/common-generic"` definition, so a 30-card deck of nothing
+ * but that one id is exactly as legal as 30 different `legacy/` tokens,
+ * for the same reason. A RICH design's id never ends in `-generic` (see
+ * `designKey.ts`), so this check can't accidentally exempt a genuinely
+ * scarce rich card. */
+const GENERIC_DESIGN_SUFFIX = "-generic";
+
 export function isGenericDefinitionId(definitionId: string): boolean {
-  return definitionId.startsWith(LEGACY_PREFIX);
+  if (definitionId.startsWith(LEGACY_PREFIX)) return true;
+  const lastSegment = definitionId.slice(definitionId.lastIndexOf("/") + 1);
+  return lastSegment.endsWith(GENERIC_DESIGN_SUFFIX);
 }
 
 function copyCapFor(rarity: string): number {

@@ -1,0 +1,43 @@
+{
+  "collectionSlug": "mythic-y2kgames",
+  "contractAddress": "0x3eA4861190176BcB192764B1496EbEB7e38bC366",
+  "chainId": 8453,
+  "samples": [
+    {
+      "tokenId": "280",
+      "rarityOnChain": 1,
+      "metadata": {
+        "traits": [],
+        "name": "Mythic y2kGames #24",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F63e7f623-6d7a-4d40-3781-a28434e72500%2Fpublic",
+        "wear": "0.3445692305",
+        "foil": "Standard"
+      },
+      "computedMetadataId": "69237c1e932ae73b62f45b05"
+    },
+    {
+      "tokenId": "3267",
+      "rarityOnChain": 1,
+      "metadata": {
+        "traits": [],
+        "name": "Mythic y2kGames #11",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fea94e7c8-7a55-4265-84a0-55c3ad788600%2Fpublic",
+        "wear": "0.1299622491",
+        "foil": "Prize"
+      },
+      "computedMetadataId": "690d0f91c2847308d4964404"
+    },
+    {
+      "tokenId": "3507",
+      "rarityOnChain": 1,
+      "metadata": {
+        "traits": [],
+        "name": "Mythic y2kGames #4",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F887f532a-20d8-46bf-1121-8b992567a300%2Fpublic",
+        "wear": "0.6881753296",
+        "foil": "Standard"
+      },
+      "computedMetadataId": "690d0f91c2847308d4964408"
+    }
+  ]
+}

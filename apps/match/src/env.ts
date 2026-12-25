@@ -33,4 +33,23 @@ export interface Env {
    * `curl`, a native app WebView) that legitimately sends no Origin at
    * all. Never set in anything resembling a production environment. */
   ALLOW_NO_ORIGIN?: string;
+  /**
+   * Phase 2c: the vendor API key `resolvePending.ts`'s
+   * `content/wieldClient.ts` sends as the `API-KEY` header to the
+   * boosterbox resolved-design endpoint — server-only Worker secret,
+   * never logged/echoed. Same key as `packages/content`'s
+   * `WIELD_API_KEY` env var and `apps/web`'s `getWieldApiKey()`; see
+   * `apps/match/README.md`'s secrets table for how it's provisioned
+   * locally (`.dev.vars`) vs. deployed (`wrangler secret put`).
+   */
+  WIELD_API_KEY: string;
+  /**
+   * Phase 2c: optional Base RPC endpoint `resolvePending.ts`'s
+   * `content/chainReader.ts` reads on-chain ownership/rarity through —
+   * falls back to Base's public RPC (`https://mainnet.base.org`) when
+   * unset, same posture `apps/web/lib/server/chainReader.ts` already
+   * documents. An Alchemy (or similar) key-bearing URL here avoids the
+   * public RPC's rate limits under real match-server load.
+   */
+  GOM_BASE_RPC_URL?: string;
 }

@@ -1,0 +1,67 @@
+{
+  "collectionSlug": "the-cartel",
+  "contractAddress": "0xc0B02E8e9f56A449CcCDc83AE053B887f2E6eBDd",
+  "chainId": 8453,
+  "samples": [
+    {
+      "tokenId": "195",
+      "rarityOnChain": 1,
+      "computedMetadataId": "68f8645d48bd1730a2fb30db",
+      "metadata": {
+        "name": "The Cartel  #4",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F6b50e2b5-2658-4e62-2dc6-c432a2410e00%2Fpublic",
+        "traits": [],
+        "wear": "0.7609815227",
+        "foil": "Normal"
+      }
+    },
+    {
+      "tokenId": "2048",
+      "rarityOnChain": 1,
+      "computedMetadataId": "68f6a0d2df199702882558f7",
+      "metadata": {
+        "name": "The Cartel  #11",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F98450480-652d-4c92-1202-d7e86c16a400%2Fpublic",
+        "traits": [],
+        "wear": "0.0915802049",
+        "foil": "Normal"
+      }
+    },
+    {
+      "tokenId": "2234",
+      "rarityOnChain": 2,
+      "computedMetadataId": "68f6a0d2df199702882558ef",
+      "metadata": {
+        "name": "The Cartel  #3",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F1fa5949e-2a34-4cfa-1612-e491843b0600%2Fpublic",
+        "traits": [],
+        "wear": "0.0231865857",
+        "foil": "Normal"
+      }
+    },
+    {
+      "tokenId": "3351",
+      "rarityOnChain": 1,
+      "computedMetadataId": "68f81b2393678b467d515fad",
+      "metadata": {
+        "name": "The Cartel  #11",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F98450480-652d-4c92-1202-d7e86c16a400%2Fpublic",
+        "traits": [],
+        "wear": "0.3638112593",
+        "foil": "Normal"
+      }
+    },
+    {
+      "tokenId": "3413",
+      "rarityOnChain": 1,
+      "computedMetadataId": "68f8645d48bd1730a2fb30db",
+      "metadata": {
+        "name": "The Cartel  #4",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F6b50e2b5-2658-4e62-2dc6-c432a2410e00%2Fpublic",
+        "traits": [],
+        "wear": "0.2245548960",
+        "foil": "Normal"
+      }
+    }
+  ]
+}

@@ -7,6 +7,7 @@ import type {
 } from "@gom/engine";
 import { createRegistry } from "@gom/content";
 import {
+  cardImageSrc,
   toArtifactViewModel,
   toGraveyardViewModel,
   toHandCardViewModel,
@@ -61,7 +62,7 @@ describe("toHandCardViewModel", () => {
     expect(vm).toMatchObject({
       instanceId: "i1",
       name: "Test Creature",
-      image: "/creature.png",
+      image: "/api/card-image?id=test%2Fcreature",
       ticker: "$TEST",
       rarity: "epic",
       attack: 4,
@@ -171,6 +172,27 @@ describe("toGraveyardViewModel", () => {
       definitionId: "test/creature",
     };
     const vm = toGraveyardViewModel(card, registry);
-    expect(vm).toMatchObject({ name: "Test Creature", image: "/creature.png" });
+    expect(vm).toMatchObject({
+      name: "Test Creature",
+      image: "/api/card-image?id=test%2Fcreature",
+    });
+  });
+});
+
+describe("cardImageSrc", () => {
+  it("routes a non-starter (slash-containing) definition id through the /api/card-image proxy", () => {
+    expect(
+      cardImageSrc("based-kids/common-generic", "/should-not-be-used.png"),
+    ).toBe("/api/card-image?id=based-kids%2Fcommon-generic");
+  });
+
+  it("uses the local fallback image directly for a starter (no-slash) id", () => {
+    expect(cardImageSrc("common-pup", "/placeholder.svg")).toBe(
+      "/placeholder.svg",
+    );
+  });
+
+  it("falls back to the shared placeholder if a starter id's own image is empty", () => {
+    expect(cardImageSrc("common-pup", "")).toBe("/placeholder.svg");
   });
 });

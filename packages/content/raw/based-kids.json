@@ -1,0 +1,1451 @@
+{
+  "collectionSlug": "based-kids",
+  "contractAddress": "0x20306f3C373A445A0C607Bb0eB5Df15d29952FA4",
+  "chainId": 8453,
+  "source": "live",
+  "samples": [
+    {
+      "id": "692bd58dc68a64a3df6c464e",
+      "name": "Based Kids #39",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fe36b4941-88d3-4e74-6adf-0c76822c0000%2Fpublic",
+      "rarity": "Mythic",
+      "tokenRange": {
+        "start": 0,
+        "end": 49,
+        "count": 50
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4644",
+      "name": "Based Kids #29",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fe5590831-9e4e-462b-c6d7-4406d2386200%2Fpublic",
+      "rarity": "Mythic",
+      "tokenRange": {
+        "start": 50,
+        "end": 99,
+        "count": 50
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4661",
+      "name": "Based Kids #58",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa2e74059-3945-404c-bf1b-1a0055da1900%2Fpublic",
+      "rarity": "Mythic",
+      "tokenRange": {
+        "start": 100,
+        "end": 149,
+        "count": 50
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4664",
+      "name": "Based Kids #61",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0337a71e-92af-4957-2791-b0960a234e00%2Fpublic",
+      "rarity": "Mythic",
+      "tokenRange": {
+        "start": 150,
+        "end": 199,
+        "count": 50
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4671",
+      "name": "Based Kids #74",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F105ea6cd-53f1-4933-7e47-1eee79129b00%2Fpublic",
+      "rarity": "Legendary",
+      "tokenRange": {
+        "start": 200,
+        "end": 649,
+        "count": 450
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4696",
+      "name": "Based Kids #111",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F2c7386f1-4ca2-4440-3571-f7dc68b77200%2Fpublic",
+      "rarity": "Legendary",
+      "tokenRange": {
+        "start": 650,
+        "end": 1099,
+        "count": 450
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c462b",
+      "name": "Based Kids #4",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F8a9d3579-4b69-441a-094d-8ec57245ee00%2Fpublic",
+      "rarity": "Legendary",
+      "tokenRange": {
+        "start": 1100,
+        "end": 1549,
+        "count": 450
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4651",
+      "name": "Based Kids #42",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff165aa98-84d6-455e-7781-3a33cffd7700%2Fpublic",
+      "rarity": "Legendary",
+      "tokenRange": {
+        "start": 1550,
+        "end": 1999,
+        "count": 450
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4643",
+      "name": "Based Kids #28",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F7a2a6b80-83c1-42a9-4cb1-ed96b348c000%2Fpublic",
+      "rarity": "Legendary",
+      "tokenRange": {
+        "start": 2000,
+        "end": 2449,
+        "count": 450
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4641",
+      "name": "Based Kids #26",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5c041139-47fd-41c5-1583-ff0d0b9ef200%2Fpublic",
+      "rarity": "Legendary",
+      "tokenRange": {
+        "start": 2450,
+        "end": 2899,
+        "count": 450
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4638",
+      "name": "Based Kids #17",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fbab98757-9336-4de2-36d8-04c45909a000%2Fpublic",
+      "rarity": "Legendary",
+      "tokenRange": {
+        "start": 2900,
+        "end": 3349,
+        "count": 450
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4635",
+      "name": "Based Kids #14",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F2d53d4b6-59ed-4d7e-a739-0c23fd76d600%2Fpublic",
+      "rarity": "Legendary",
+      "tokenRange": {
+        "start": 3350,
+        "end": 3799,
+        "count": 450
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c466b",
+      "name": "Based Kids #68",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F2a648253-fcdd-48ac-383a-3bc3d9fc0b00%2Fpublic",
+      "rarity": "Legendary",
+      "tokenRange": {
+        "start": 3800,
+        "end": 4249,
+        "count": 450
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c466a",
+      "name": "Based Kids #67",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fed1e2694-de71-4e17-0a34-13baad729500%2Fpublic",
+      "rarity": "Legendary",
+      "tokenRange": {
+        "start": 4250,
+        "end": 4699,
+        "count": 450
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4666",
+      "name": "Based Kids #63",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb9e45c1d-f1c6-49c9-9c18-a842b4c3ba00%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 4700,
+        "end": 9994,
+        "count": 5295
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4668",
+      "name": "Based Kids #65",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fae4357f6-d2f2-4a75-d9f0-296e7b8a2a00%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 9995,
+        "end": 15289,
+        "count": 5295
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4628",
+      "name": "Based Kids #1",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd6700908-aeb9-44c9-8db7-3d74e29aad00%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 15290,
+        "end": 20583,
+        "count": 5294
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c465a",
+      "name": "Based Kids #51",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F807fc3a3-66ed-452a-653c-e7659ea3ee00%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 20584,
+        "end": 25877,
+        "count": 5294
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4633",
+      "name": "Based Kids #12",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F41583bc2-5f91-4ea9-5789-7780551e3400%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 25878,
+        "end": 31171,
+        "count": 5294
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4634",
+      "name": "Based Kids #13",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F87665aba-8f7b-4332-0db0-19a04d28c900%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 31172,
+        "end": 36465,
+        "count": 5294
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4636",
+      "name": "Based Kids #15",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F89866dde-f8b7-45b4-3313-4647bd8a9800%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 36466,
+        "end": 41759,
+        "count": 5294
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4659",
+      "name": "Based Kids #50",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff8df3536-6d70-497b-df62-57f75c456600%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 41760,
+        "end": 47053,
+        "count": 5294
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4658",
+      "name": "Based Kids #49",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5c8c2c5d-a511-4a16-4037-c9140fb20a00%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 47054,
+        "end": 52347,
+        "count": 5294
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4656",
+      "name": "Based Kids #47",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F9e266eb8-3b62-4fe2-58e6-12004c2a7700%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 52348,
+        "end": 57641,
+        "count": 5294
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4681",
+      "name": "Based Kids #90",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff97ad288-02fc-4d19-ec8e-5ae6eb223400%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 57642,
+        "end": 62935,
+        "count": 5294
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4653",
+      "name": "Based Kids #44",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb5292f6d-e5dc-4ce1-0bf3-d1b5ff057200%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 62936,
+        "end": 68229,
+        "count": 5294
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4683",
+      "name": "Based Kids #92",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fabfa4edf-7fa4-41f9-cb08-dacd55e33800%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 68230,
+        "end": 73523,
+        "count": 5294
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4685",
+      "name": "Based Kids #94",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fbc297ceb-d2ec-4aa4-9d9b-778e84c11d00%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 73524,
+        "end": 78817,
+        "count": 5294
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c464b",
+      "name": "Based Kids #36",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F457e9b4a-0bff-4b84-9c60-592234d3ca00%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 78818,
+        "end": 84111,
+        "count": 5294
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c468d",
+      "name": "Based Kids #102",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F804f8e88-89d9-4305-8177-d907640b8f00%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 84112,
+        "end": 89405,
+        "count": 5294
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c468b",
+      "name": "Based Kids #100",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fe05159d0-83e5-4d7c-12c3-6f6cf69c1d00%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 89406,
+        "end": 94699,
+        "count": 5294
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c462c",
+      "name": "Based Kids #5",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0f4ed0c3-8f0c-4431-0e81-acc6ed2c5300%2Fpublic",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 94700,
+        "end": 103271,
+        "count": 8572
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c463a",
+      "name": "Based Kids #19",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F353c52a8-7f9b-46c4-b7cb-a398bb58e500%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 103272,
+        "end": 111843,
+        "count": 8572
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c463f",
+      "name": "Based Kids #24",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fe818a9cc-7d05-4ee9-3d49-df3d19cd9200%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 111844,
+        "end": 120415,
+        "count": 8572
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4637",
+      "name": "Based Kids #16",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa753db63-9627-4535-3579-24a748c6ff00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 120416,
+        "end": 128987,
+        "count": 8572
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c468c",
+      "name": "Based Kids #101",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd95767e9-28e8-4051-5c83-6fb51d4d7e00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 128988,
+        "end": 137559,
+        "count": 8572
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4631",
+      "name": "Based Kids #10",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fedd548ce-58d1-44ea-96eb-5a9e27874f00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 137560,
+        "end": 146131,
+        "count": 8572
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c468a",
+      "name": "Based Kids #99",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd2d91903-5c39-4302-a547-94bc46036800%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 146132,
+        "end": 154703,
+        "count": 8572
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4650",
+      "name": "Based Kids #41",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd830b654-68ab-485a-2c47-2ddc8e827600%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 154704,
+        "end": 163275,
+        "count": 8572
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4688",
+      "name": "Based Kids #97",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F1addcfb6-0ff3-4b04-aa9d-7b6ed884b400%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 163276,
+        "end": 171847,
+        "count": 8572
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4648",
+      "name": "Based Kids #33",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc4677c81-0ef6-4703-5d73-647ad263f600%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 171848,
+        "end": 180419,
+        "count": 8572
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4632",
+      "name": "Based Kids #11",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb06b10b3-db49-4898-314a-04e7df6ec600%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 180420,
+        "end": 188991,
+        "count": 8572
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c467c",
+      "name": "Based Kids #85",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ffcc79f95-8063-492e-d747-d4d4452bb100%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 188992,
+        "end": 197563,
+        "count": 8572
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c466c",
+      "name": "Based Kids #69",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F8440d15c-2b1d-4d83-7c94-139a10bdcb00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 197564,
+        "end": 206134,
+        "count": 8571
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4673",
+      "name": "Based Kids #76",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F646e581f-a2ad-46d1-f3dc-2deaa34abb00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 206135,
+        "end": 214705,
+        "count": 8571
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4669",
+      "name": "Based Kids #66",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F271c64ca-7e45-4d29-e58f-2365e175a600%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 214706,
+        "end": 223276,
+        "count": 8571
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4675",
+      "name": "Based Kids #78",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F18d8a947-c735-4804-db72-47b9da8e6100%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 223277,
+        "end": 231847,
+        "count": 8571
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4677",
+      "name": "Based Kids #80",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff7475079-69f9-45bc-bdfe-ac6aae05d800%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 231848,
+        "end": 240418,
+        "count": 8571
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4663",
+      "name": "Based Kids #60",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F808efb45-68bd-4481-0c56-e8a47fe12600%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 240419,
+        "end": 248989,
+        "count": 8571
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c467a",
+      "name": "Based Kids #83",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fbc93f52b-73fc-4d9d-c670-c8cda9fe8800%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 248990,
+        "end": 257560,
+        "count": 8571
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c467b",
+      "name": "Based Kids #84",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F8af74139-cf78-4274-e13e-d63101ac8500%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 257561,
+        "end": 266131,
+        "count": 8571
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c464d",
+      "name": "Based Kids #38",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F1abd1aea-ecdd-45fa-12cd-3910eca6de00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 266132,
+        "end": 274702,
+        "count": 8571
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c467d",
+      "name": "Based Kids #86",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa1c96931-4c74-4417-f08c-7244039a5c00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 274703,
+        "end": 283273,
+        "count": 8571
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c465f",
+      "name": "Based Kids #56",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc144ac8f-6e16-4d63-1fea-af1a43db2300%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 283274,
+        "end": 291844,
+        "count": 8571
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c467f",
+      "name": "Based Kids #88",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F85e0939c-b1d4-48a9-181e-c89fb14da000%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 291845,
+        "end": 300415,
+        "count": 8571
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c465c",
+      "name": "Based Kids #53",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F212fd070-5daf-48da-b2c7-273d7df9cb00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 300416,
+        "end": 308986,
+        "count": 8571
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4655",
+      "name": "Based Kids #46",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0f385bc4-696e-44b3-4a9d-8f59abf92400%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 308987,
+        "end": 317557,
+        "count": 8571
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c466f",
+      "name": "Based Kids #72",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F7cfdb5aa-cd4f-43be-aebb-d0f61383de00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 317558,
+        "end": 326128,
+        "count": 8571
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4684",
+      "name": "Based Kids #93",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc80f74e1-5300-4047-b859-75ce93cffa00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 326129,
+        "end": 334699,
+        "count": 8571
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c465d",
+      "name": "Based Kids #54",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F2adccc13-4f85-4fc1-8dd0-2473d5eb2500%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 334700,
+        "end": 347494,
+        "count": 12795
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4646",
+      "name": "Based Kids #31",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F22296e42-22ae-4222-9d61-cde892c0b100%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 347495,
+        "end": 360289,
+        "count": 12795
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4647",
+      "name": "Based Kids #32",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F947f88e7-0306-41b9-0f9a-c359ae9db700%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 360290,
+        "end": 373084,
+        "count": 12795
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4687",
+      "name": "Based Kids #96",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F94c4dd7d-893f-433e-30dc-0ce65cdc7b00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 373085,
+        "end": 385879,
+        "count": 12795
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4649",
+      "name": "Based Kids #34",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F46324848-7584-4607-4064-2bce91eaef00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 385880,
+        "end": 398674,
+        "count": 12795
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c464a",
+      "name": "Based Kids #35",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa5d63598-7928-4f38-2fe3-803d357b9b00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 398675,
+        "end": 411469,
+        "count": 12795
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c464c",
+      "name": "Based Kids #37",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F04110692-e4d5-4876-d550-df862c6c5d00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 411470,
+        "end": 424264,
+        "count": 12795
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4686",
+      "name": "Based Kids #95",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F70fa904e-2aa8-4f1d-6321-56499d35c100%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 424265,
+        "end": 437059,
+        "count": 12795
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c464f",
+      "name": "Based Kids #40",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F3362fadb-1c67-4e07-b5a6-3750a1fbbb00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 437060,
+        "end": 449854,
+        "count": 12795
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4682",
+      "name": "Based Kids #91",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F784965ce-3e94-46ab-0806-6ee462dea000%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 449855,
+        "end": 462649,
+        "count": 12795
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4652",
+      "name": "Based Kids #43",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F444e9e8f-7565-4e4b-0e0d-a7b7d58bcd00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 462650,
+        "end": 475444,
+        "count": 12795
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4654",
+      "name": "Based Kids #45",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F1bb616be-9301-446f-4a62-590554548400%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 475445,
+        "end": 488239,
+        "count": 12795
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4657",
+      "name": "Based Kids #48",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff63f86ac-2499-41bc-22d8-c8ced4c73500%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 488240,
+        "end": 501033,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c465b",
+      "name": "Based Kids #52",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa17dc320-de38-42ef-02e2-fb870a2ff800%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 501034,
+        "end": 513827,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4680",
+      "name": "Based Kids #89",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F89b861b0-24c9-4f61-dd51-f02e25c68a00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 513828,
+        "end": 526621,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4629",
+      "name": "Based Kids #2",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F3bbba8ce-148b-4c86-598d-225905627200%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 526622,
+        "end": 539415,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c465e",
+      "name": "Based Kids #55",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F6e74892f-0926-4c75-65ec-8703f362ef00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 539416,
+        "end": 552209,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c467e",
+      "name": "Based Kids #87",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F824ccb94-4862-4269-bde2-b6c5d940bf00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 552210,
+        "end": 565003,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4660",
+      "name": "Based Kids #57",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd28a30a8-5b88-4573-6f2d-76762f0cd400%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 565004,
+        "end": 577797,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4679",
+      "name": "Based Kids #82",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F53dda07f-af30-426b-c39a-2b7da27a7a00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 577798,
+        "end": 590591,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4662",
+      "name": "Based Kids #59",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fe49acc43-6d2c-4fe1-bd73-258135ec2900%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 590592,
+        "end": 603385,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4678",
+      "name": "Based Kids #81",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ffface549-0ead-4091-5d67-9991f52d2f00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 603386,
+        "end": 616179,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4676",
+      "name": "Based Kids #79",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F3fd11f8c-81cf-461f-0ee7-88ba5b7d9300%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 616180,
+        "end": 628973,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4665",
+      "name": "Based Kids #62",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F69dc658d-8689-425a-61d6-d3b5c1c47600%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 628974,
+        "end": 641767,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4667",
+      "name": "Based Kids #64",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F4082772a-59a2-40cc-867c-9d5046c89700%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 641768,
+        "end": 654561,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4674",
+      "name": "Based Kids #77",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff5ac45cb-b264-44e0-5a01-ad1f308aa100%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 654562,
+        "end": 667355,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4672",
+      "name": "Based Kids #75",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F172e4a69-cb76-4b10-4750-767117c9ca00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 667356,
+        "end": 680149,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4670",
+      "name": "Based Kids #73",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5f9a8915-90e8-4e2e-7359-643629cfa200%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 680150,
+        "end": 692943,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c466d",
+      "name": "Based Kids #70",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0e4edb62-69c4-465b-be6a-fea09352a400%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 692944,
+        "end": 705737,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c466e",
+      "name": "Based Kids #71",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5814f43c-5fd8-499c-8435-8b30b2e31700%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 705738,
+        "end": 718531,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4689",
+      "name": "Based Kids #98",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F478d015e-0c63-49bd-d545-e10f857fc400%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 718532,
+        "end": 731325,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4692",
+      "name": "Based Kids #107",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc44f0045-9162-4356-1d44-3ca5627b0800%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 731326,
+        "end": 744119,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4693",
+      "name": "Based Kids #108",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F3081bc90-7430-4afe-78c6-a0a199c4a800%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 744120,
+        "end": 756913,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4691",
+      "name": "Based Kids #106",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F53c402e2-4cf9-4d2a-652e-2a1f62420600%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 756914,
+        "end": 769707,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4690",
+      "name": "Based Kids #105",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd000ee28-a5a4-4541-4651-5938198e9e00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 769708,
+        "end": 782501,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4639",
+      "name": "Based Kids #18",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F15c5e1e6-3ddb-4346-2531-07eac235bf00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 782502,
+        "end": 795295,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4645",
+      "name": "Based Kids #30",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd550e109-35d8-421c-a927-619cac2a7d00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 795296,
+        "end": 808089,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4694",
+      "name": "Based Kids #109",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fe4529762-e450-4d35-e3f8-ad5473cd4900%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 808090,
+        "end": 820883,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4630",
+      "name": "Based Kids #9",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F65a19bb6-6367-44e5-9887-589ebb87f900%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 820884,
+        "end": 833677,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c468f",
+      "name": "Based Kids #104",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5e53b229-127d-4171-7bd2-c0fc009b7800%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 833678,
+        "end": 846471,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c462f",
+      "name": "Based Kids #8",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F2a813e11-d2d4-4ca9-11b2-7c5b2b27f700%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 846472,
+        "end": 859265,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c463b",
+      "name": "Based Kids #20",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F6d6cfcb9-ada8-471d-41fa-31c639ba8600%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 859266,
+        "end": 872059,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c462e",
+      "name": "Based Kids #7",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F315c0aae-e781-46c8-8510-66b6e2bc8300%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 872060,
+        "end": 884853,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c463c",
+      "name": "Based Kids #21",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff76547c7-fab5-4e39-f183-d5e42b92fa00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 884854,
+        "end": 897647,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c463d",
+      "name": "Based Kids #22",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa922722e-eec0-4cf1-4cb8-fb28263d0e00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 897648,
+        "end": 910441,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c463e",
+      "name": "Based Kids #23",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F2c87707e-4ce1-4c41-dcfa-c048e26ce200%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 910442,
+        "end": 923235,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c462d",
+      "name": "Based Kids #6",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F8da03a65-f8d0-494c-44f4-a32c3d6ab800%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 923236,
+        "end": 936029,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c468e",
+      "name": "Based Kids #103",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F7f88a565-4d33-4aa7-d5be-d1c0ad5f1a00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 936030,
+        "end": 948823,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4640",
+      "name": "Based Kids #25",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb733d1ef-b143-46da-b6dc-cc7de46de200%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 948824,
+        "end": 961617,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4695",
+      "name": "Based Kids #110",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F54d74daa-7365-4bff-7a70-cfb0641a7700%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 961618,
+        "end": 974411,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c4642",
+      "name": "Based Kids #27",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fe19a60d0-bc45-4436-4bdb-f28b9161fe00%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 974412,
+        "end": 987205,
+        "count": 12794
+      },
+      "traits": []
+    },
+    {
+      "id": "692bd58dc68a64a3df6c462a",
+      "name": "Based Kids #3",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fe68be875-e8ce-43d6-0b3f-4c04fe445900%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 987206,
+        "end": 999999,
+        "count": 12794
+      },
+      "traits": []
+    }
+  ]
+}

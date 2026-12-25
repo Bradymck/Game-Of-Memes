@@ -6,10 +6,9 @@
  * Only definition ids are persisted (to `sessionStorage`, per the plan) —
  * NOT a `ContentRegistry`, which isn't serializable. The reading side
  * rebuilds the identical registry the deck builder used (today: the
- * wallet's own `useVibeMarketCards` collection, adapted via
- * `adaptLegacyCards`, merged with `STARTER_SET` — see `decks.ts`/
- * `app/deck/page.tsx`) and re-validates the stored ids against it, rather
- * than trusting a serialized registry blindly.
+ * wallet's own `useCollection` collection, merged with `STARTER_SET` —
+ * see `decks.ts`/`app/deck/page.tsx`) and re-validates the stored ids
+ * against it, rather than trusting a serialized registry blindly.
  */
 
 const STORAGE_KEY = "gom:builtDeck";

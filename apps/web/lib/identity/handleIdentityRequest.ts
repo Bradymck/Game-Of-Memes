@@ -18,6 +18,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { mintIdentity, type IdentityPayload } from "@gom/protocol";
 import type { PrivyVerifier } from "./privyVerifier";
+// Residual 4 (LOW, fixed): imported from the dependency-free
+// `privyLookupError` module, NEVER from `./privyVerifier` as a value —
+// that file imports `@privy-io/server-auth` at module scope, which
+// actively refuses to load under this project's default `jsdom` test
+// environment this route's own tests run in (see `route.test.ts`'s top
+// comment and `./privyLookupError`'s own doc comment).
+import { PrivyLookupFailedError } from "./privyLookupError";
 import {
   GUEST_COOKIE_NAME,
   guestCookieOptions,
@@ -103,7 +110,13 @@ function isDevGuestModeEnabled(): boolean {
  * in the path; with none at all, the whole header is caller-supplied
  * regardless of which end is read).
  */
-function clientIp(req: NextRequest): string {
+/**
+ * Exported (stage 2b) so `/api/collection`'s handler can reuse the exact
+ * same best-effort-IP resolution for its own per-IP rate limit, instead
+ * of a second, subtly-different implementation of the same trust
+ * reasoning documented above.
+ */
+export function clientIp(req: NextRequest): string {
   const trusted =
     req.headers.get("x-vercel-forwarded-for") ?? req.headers.get("x-real-ip");
   if (trusted) {
@@ -144,10 +157,30 @@ export async function handleIdentityRequest(
   const privyToken = bearerMatch?.[1]?.trim();
 
   let playerId: string;
+  let wallets: string[] = [];
   let guestCookieValue: string | null = null;
 
   if (privyToken) {
-    const verified = await deps.verifier.verify(privyToken);
+    let verified: Awaited<ReturnType<PrivyVerifier["verify"]>>;
+    try {
+      verified = await deps.verifier.verify(privyToken);
+    } catch (err) {
+      // Residual 4 (LOW, fixed): `resolveVerifiedCaller` now throws
+      // `PrivyLookupFailedError` (rather than degrading to `wallets: []`)
+      // when the Privy token itself verified fine but resolving its
+      // linked wallets failed — a real holder must see a distinct,
+      // retryable 503, never be silently minted a guest-shaped identity
+      // (see that error class's doc comment for the full story). Any
+      // OTHER thrown error is a genuine bug in the verifier and is left
+      // to propagate/500, same as before this fix.
+      if (err instanceof PrivyLookupFailedError) {
+        return NextResponse.json(
+          { error: "IDENTITY_LOOKUP_FAILED" },
+          { status: 503 },
+        );
+      }
+      throw err;
+    }
     if (!verified) {
       return NextResponse.json(
         { error: "invalid or expired Privy token" },
@@ -155,6 +188,12 @@ export async function handleIdentityRequest(
       );
     }
     playerId = verified.userId;
+    // Review finding #2 (BLOCKER): `wallets` is the ONLY field that
+    // carries ownership-capable addresses — `playerId`/`sub` stays the
+    // Privy DID, never a wallet, so it can never be mistaken for one
+    // downstream (see `@gom/protocol`'s `IdentityPayloadSchema` doc
+    // comment for the full story this fixes).
+    wallets = verified.wallets;
   } else if (isDevGuestModeEnabled()) {
     const existing = req.cookies.get(GUEST_COOKIE_NAME)?.value;
     const resolved = await resolveGuestId(
@@ -164,6 +203,11 @@ export async function handleIdentityRequest(
     );
     playerId = resolved.guestId;
     guestCookieValue = resolved.cookieValue;
+    // A guest has no linked wallet by construction and therefore can
+    // never own an NFT — `apps/match`'s `resolvePendingCards` rejects a
+    // guest's pending-card claim outright (`GUEST_CANNOT_USE_PENDING`)
+    // based on this being empty, never by inspecting `sub`.
+    wallets = [];
   } else {
     return NextResponse.json(
       { error: "missing Authorization: Bearer <privy token>" },
@@ -175,6 +219,7 @@ export async function handleIdentityRequest(
   const exp = iat + IDENTITY_TTL_SECONDS;
   const payload: IdentityPayload = {
     sub: playerId,
+    wallets,
     iat,
     exp,
     aud: "gom-lobby",

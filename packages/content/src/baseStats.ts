@@ -6,6 +6,15 @@ export interface BaseStats {
   attack?: number;
   /** Creature only. */
   health?: number;
+  /** Artifact only. Added in stage 2a (`classifier/classify.ts`) — the
+   * plan's original table only specified Artifact `manaCost`, which left
+   * every classified Artifact with an undefined `durability` and
+   * `@gom/engine`'s own `def.durability ?? 1` default (`engine.ts`,
+   * `rules/turn.ts`'s per-turn decrement): a `durability`-less artifact
+   * dies at the end of its very first turn on the board. Values below are
+   * this package's own reviewed table, kept in the same ballpark as
+   * `starter.ts`'s hand-authored artifact durabilities (2-6). */
+  durability?: number;
 }
 
 /**
@@ -50,6 +59,14 @@ const ARTIFACT_MANA_COST_BY_RARITY: Record<Rarity, number> = {
   Mythic: 9,
 };
 
+const ARTIFACT_DURABILITY_BY_RARITY: Record<Rarity, number> = {
+  Common: 2,
+  Rare: 3,
+  Epic: 4,
+  Legendary: 5,
+  Mythic: 6,
+};
+
 export function baseStatsForRarity(type: CardType, rarity: Rarity): BaseStats {
   switch (type) {
     case "Creature":
@@ -57,7 +74,10 @@ export function baseStatsForRarity(type: CardType, rarity: Rarity): BaseStats {
     case "Spell":
       return { manaCost: SPELL_MANA_COST_BY_RARITY[rarity] };
     case "Artifact":
-      return { manaCost: ARTIFACT_MANA_COST_BY_RARITY[rarity] };
+      return {
+        manaCost: ARTIFACT_MANA_COST_BY_RARITY[rarity],
+        durability: ARTIFACT_DURABILITY_BY_RARITY[rarity],
+      };
     default: {
       const exhaustive: never = type;
       throw new Error(`baseStatsForRarity: unknown card type "${exhaustive}"`);

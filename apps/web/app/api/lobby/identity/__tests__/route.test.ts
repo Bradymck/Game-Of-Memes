@@ -10,6 +10,11 @@ import { verifyIdentity } from "@gom/protocol";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { handleIdentityRequest } from "@/lib/identity/handleIdentityRequest";
 import type { PrivyVerifier } from "@/lib/identity/privyVerifier";
+// Residual 4: imported from the dependency-free leaf module (never
+// `@/lib/identity/privyVerifier` as a value) — see that module's own
+// doc comment for why (this test file has no `@vitest-environment node`
+// override, unlike `privyVerifier.test.ts`).
+import { PrivyLookupFailedError } from "@/lib/identity/privyLookupError";
 import {
   CAPACITY,
   resetRateLimitStateForTests,
@@ -18,8 +23,18 @@ import { GUEST_COOKIE_NAME, resolveGuestId } from "@/lib/identity/guestCookie";
 
 const SECRET = "test-only-lobby-identity-secret";
 
-function stubVerifier(result: { userId: string } | null): PrivyVerifier {
-  return { verify: vi.fn().mockResolvedValue(result) };
+function stubVerifier(
+  result: { userId: string; wallets?: string[] } | null,
+): PrivyVerifier {
+  return {
+    verify: vi
+      .fn()
+      .mockResolvedValue(
+        result
+          ? { userId: result.userId, wallets: result.wallets ?? [] }
+          : null,
+      ),
+  };
 }
 
 function makeRequest(
@@ -103,6 +118,74 @@ describe("POST /api/lobby/identity", () => {
       expect(verified.payload.aud).toBe("gom-lobby");
       expect(verified.payload.exp - verified.payload.iat).toBe(300);
     }
+  });
+
+  it("REGRESSION (review finding #2, BLOCKER): the identity token carries the verifier's resolved wallets in a separate `wallets` field, never folded into `sub`", async () => {
+    const verifier = stubVerifier({
+      userId: "did:privy:abc123",
+      wallets: [
+        "0xaaaa00000000000000000000000000000000aaaa",
+        "0xbbbb00000000000000000000000000000000bbbb",
+      ],
+    });
+    const req = makeRequest({ authorization: "Bearer privy-access-token" });
+
+    const res = await handleIdentityRequest(req, {
+      verifier,
+      now: () => FIXED_NOW_MS,
+    });
+    const body = (await res.json()) as { token: string };
+    const iatSeconds = Math.floor(FIXED_NOW_MS / 1000);
+    const verified = await verifyIdentity(body.token, SECRET, iatSeconds);
+    expect(verified.ok).toBe(true);
+    if (verified.ok) {
+      expect(verified.payload.sub).toBe("did:privy:abc123");
+      expect(verified.payload.wallets).toEqual([
+        "0xaaaa00000000000000000000000000000000aaaa",
+        "0xbbbb00000000000000000000000000000000bbbb",
+      ]);
+    }
+  });
+
+  it("a guest identity always carries an empty wallets array", async () => {
+    process.env.PVP_DEV_GUESTS = "true";
+    const req = makeRequest({});
+
+    const res = await handleIdentityRequest(req, {
+      verifier: stubVerifier(null),
+      now: () => FIXED_NOW_MS,
+    });
+    const body = (await res.json()) as { token: string };
+    const iatSeconds = Math.floor(FIXED_NOW_MS / 1000);
+    const verified = await verifyIdentity(body.token, SECRET, iatSeconds);
+    expect(verified.ok).toBe(true);
+    if (verified.ok) {
+      expect(verified.payload.sub.startsWith("guest:")).toBe(true);
+      expect(verified.payload.wallets).toEqual([]);
+    }
+  });
+
+  // Residual 4 (LOW, fixed): before this fix, `deps.verifier.verify()`
+  // throwing was completely unhandled — the promise this route returns
+  // would reject instead of resolving to any `NextResponse` at all.
+  // Now a `PrivyLookupFailedError` specifically maps to a distinct,
+  // retryable 503, never a silent guest-shaped identity for a real,
+  // token-verified holder.
+  it("REGRESSION (residual 4): returns 503 IDENTITY_LOOKUP_FAILED when the Privy verifier's wallet lookup fails, never a silent guest downgrade", async () => {
+    const verifier: PrivyVerifier = {
+      verify: vi
+        .fn()
+        .mockRejectedValue(new PrivyLookupFailedError("did:privy:flaky")),
+    };
+    const req = makeRequest({ authorization: "Bearer privy-access-token" });
+
+    const res = await handleIdentityRequest(req, {
+      verifier,
+      now: () => FIXED_NOW_MS,
+    });
+    expect(res.status).toBe(503);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toBe("IDENTITY_LOOKUP_FAILED");
   });
 
   it("returns 401 when the Privy verifier rejects the token", async () => {

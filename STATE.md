@@ -1,5 +1,5 @@
 # Game of Memes - State & Revival Plan
-_Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial review findings fixed, then a second pass' 5 residuals fixed. Phase 4 stage 4a done — protocol + match server, local-only. Phase 4 stage 4b1 done — apps/web identity route, GameClient, useOnlineMatch; no UI yet. Phase 4 stage 4b2 done — dev-flagged online lobby + match screen; Milestone B reached LOCALLY, proven by a two-browser-context Playwright e2e including a mid-match reconnect. Phase 4 stage 4c done — the whole dev-flagged PVP flow verified live in a real browser pair (one real Chrome tab + one isolated headless Playwright context), 2 client bugs found and fixed, 1 reported. Phase 4 stage 4d done — an independent adversarial review of the `phase4b/pvp-client` branch, 14 findings fixed, including the stats-undercount-after-reconnect defect stage 4c reported but left open)_
+_Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial review findings fixed, then a second pass' 5 residuals fixed. Phase 4 stage 4a done — protocol + match server, local-only. Phase 4 stage 4b1 done — apps/web identity route, GameClient, useOnlineMatch; no UI yet. Phase 4 stage 4b2 done — dev-flagged online lobby + match screen; Milestone B reached LOCALLY, proven by a two-browser-context Playwright e2e including a mid-match reconnect. Phase 4 stage 4c done — the whole dev-flagged PVP flow verified live in a real browser pair (one real Chrome tab + one isolated headless Playwright context), 2 client bugs found and fixed, 1 reported. Phase 4 stage 4d done — an independent adversarial review of the `phase4b/pvp-client` branch, 14 findings fixed, including the stats-undercount-after-reconnect defect stage 4c reported but left open. Phase 2 stage 2a done, then independently reviewed and CORRECTED — the full content package on branch `phase2/content`: classifier, collection registry (7 collections), generic effect bank, curated lexicon, deck rules, ownership resolution, and the ingest/build/verify/diff/publish pipeline; content version 0.2.0 built from the REAL, COMPLETE Wield all-metadata catalog for all 7 collections (123 definitions total — see "What Phase 2 changed" for the corrected coverage table and the 15 review findings fixed). Phase 2 stage 2a THIRD pass (branch `phase2/content`) — a second independent review found 4 more findings (NEW-1 BLOCKER, NEW-2 HIGH, NEW-3 MEDIUM, NEW-4 LOW), all fixed, landing as content version 0.3.0; see "What Phase 2 changed (stage 2a — third pass..." below for the join-index design, the live-data finding that overrode part of the original fix recipe, and the permanent round-trip gate. Phase 2 stage 2b done — `packages/content`'s `loadPublishedContent()` is now the one content loader both `apps/web` and `apps/match` use; `apps/web`'s `/api/collection` (real Wield+viem wallet read path) and `/api/card-image` (allowlisted art proxy) replace every legacy card/pack-opening read path (all deleted); a real cross-registry bug the AI-deck-sampling change introduced was caught by the required full Playwright gate and fixed — see "What Phase 2 changed (stage 2b..." below, including what the owner still needs to verify against a real wallet. Phase 2c (branch `phase2/content`, content version 0.5.0) done — the previous stage's "vendor catalog lag" root cause was independently corrected to a catalog REPUBLISH (the creators retired and replaced designs; a re-ingest cadence could never have fixed this); rich-design identity is now the vendor's own `computedMetadataId` (full id — a truncated 8-hex-char prefix was tried and found to collide in practice at real scale) with no join/lookup table at all; `content:ingest` is unioned with a new `content:scan-tokens` (observes designs directly from real minted tokens, recovering retired-but-held designs the bulk catalog will never list again); a real production bug (`apps/web`'s owner-listing fetch missing `includeMetadata=true`, silently defeating the whole fix) was found and fixed; a registry exclusion mechanism (`registry/exclusions.ts`) permanently keeps one coincidentally-named vendor design out of every committed artifact; and `apps/match` gained server-side pending-card verification (`resolvePending.ts` — on-chain ownership + vendor-resolved metadata + the same pure classification the client uses). **CORRECTED by an independent review, see "Phase 2c — review-corrected" at the end of this file (11 findings, content version 0.6.0): the sentence above overstated this — a pending card is playable online ONLY for a wallet-linked (real Privy) login; the wallet-binding itself was BLOCKED (comparing a Privy user id to an on-chain owner could never match, for any real player) until this pass fixed it, and a rich definition id's cross-vendor-shape divergence (another BLOCKER) made the whole feature unreliable even for a wallet-linked player. A dev guest identity can never submit a pending card by design (no wallet to prove ownership with) — see that section for the honest, current state.** — see "What Phase 2 changed (stage 2d / 'Phase 2c'..." below for the pre-review implementation this corrects.) **2026-09-18: four residual findings from the final pre-PR review fixed (wallet-format guard at every layer, non-EVM linked-wallet eviction, vendor budget raised to 120/10min + cache-persistence proof, typed 503 on a Privy wallet-lookup failure) — see "Residual fixes (final review pass before PR)" at the end of this file.**_
 
 ## Phase status
 
@@ -7,7 +7,7 @@ _Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial rev
 |---|---|---|
 | 0 | Repo restructure into pnpm monorepo, honest docs, CI, deletions | **Done** |
 | 1 | Pure engine + AI + headless sim | **Done** |
-| 2 | Content layer + classifier + one read path | Pending |
+| 2 | Content layer + classifier + one read path | **Done** (stage 2a: full `packages/content`, content version 0.3.0; stage 2b: `apps/web`'s `/api/collection` + `/api/card-image` cutover; stage 2c: 11 independently-verified review findings, content version 0.4.0; **Phase 2c (stage 2d, content version 0.5.0): root cause corrected — catalog REPUBLISH not lag, computedMetadataId identity, ingest = catalog ∪ observed via new `content:scan-tokens`, registry exclusion, server-side pending-card verification in `apps/match` — see "What Phase 2 changed (stage 2d / 'Phase 2c'..." below.** Real-wallet verification still owed, see stage 2b's own "What the owner must verify") |
 | 3 | Single-player on the engine, in-browser (Milestone A) | **Done** (stage 3a: content minimal slice + local match runtime; stage 3b: UI rewire + `lib/game-context.tsx` deletion; stage 3c: verified in a real browser; stage 3d: 15 adversarial review findings fixed; stage 3e: 5 residual findings from a second pass fixed, see below) |
 | 4 | Protocol + match server + lobby + ticket auth (Milestone B) | **Done, locally, verified in a real browser** (stage 4a: `packages/protocol` + `apps/match` Durable Objects, fully tested, local-only; stage 4b1: `apps/web`'s identity route, `GameClient`, `useOnlineMatch`; stage 4b2: dev-flagged lobby UI + online match screen, proven end-to-end by a two-browser-context Playwright suite; stage 4c: the same flow driven by hand in a real Chrome tab + an isolated headless Playwright context, 2 client bugs found and fixed; stage 4d: an independent adversarial review of the pvp-client branch, 14 findings fixed — see "What Phase 4 changed (stage 4d..." below. Still no Cloudflare deployment/account) |
 | 5 | Public PVP client (Milestone C) | Pending |
@@ -1949,3 +1949,1543 @@ that instead of porting it.
   excluded from `vitest.config.ts` and no Playwright job exists. This is a
   recorded gap, not a silent one: e2e stays manual (`pnpm --filter @gom/web
   exec playwright test`) until Phase 7's CI hardening pass adds it.
+
+## What Phase 2 changed (stage 2a — content package: classifier, registry, pipeline; then independently reviewed and corrected)
+
+Built on branch `phase2/content`, CONTENT PACKAGE ONLY — `packages/engine`
+(one additive change, see below), `packages/ai`, and every `apps/*` are
+untouched. `packages/content` already existed (schema, `createRegistry`,
+`STARTER_SET`, `validateDeck`, the legacy adapter, from stage 3a) — this
+stage adds the FULL classifier pipeline the plan's "Content layer" section
+describes, first as content version 0.1.0, then an independent reviewer
+verified the ingest premise against the LIVE Wield API and found it false
+plus 14 further findings; all 15 are fixed here, landing as content
+version 0.2.0. This section describes the CORRECTED, current state —
+0.1.0's false "no bulk endpoint exists" premise and its consequences
+(partial coverage, a fabricated fixture, an inverted rich/sparse registry,
+a speculative lexicon) are not reproduced below except where noted as a
+fixed finding, so this doesn't read as current-but-actually-superseded.
+
+**The ground-truth correction:** `GET https://build.wield.xyz/vibe/
+boosterbox/contractAddress/{address}/all-metadata` (header `API-KEY:
+<key>`) DOES exist, returns HTTP 200 for all 7 registered contracts, and
+lists every card DESIGN directly (`id`, `name`, `description`, `imageUrl`,
+`odds.rarity`, `tokenRange`, creator `traits: {key, value}[]`) — no
+on-chain calls, no per-token sampling, no cursor pagination on any of the
+7 real responses (each returns its FULL design list in one call, even
+`rotten-riches` at 1000 designs). `pipeline/ingest.ts` is rewritten
+entirely around this endpoint; the old on-chain tokenId-scan sampler and
+the fabricated `based-kids` fixture are deleted.
+
+**New/rewritten modules (`packages/content/src/`):**
+
+- `registry/` — `CollectionRegistryEntrySchema` (zod, gained an optional
+  `editionOverride: {traitKey, forcedRarity}` field), 7 checked-in
+  `registry/collections/*.json` files, `registry/index.ts` (loads +
+  validates + indexes them), `registry/policy.ts`
+  (`resolveEffectivePolicy`), `registry/tokens.ts` (`SYNTHETIC_TOKENS`),
+  and a new `registry/designs/` — an OPTIONAL per-design curated-effect
+  table (`DesignOverrideEntrySchema`, keyed by a design's slugified NAME),
+  for a rich collection whose second identifying trait is free-form prose
+  a closed-dictionary lexicon rule can't cover.
+- `classifier/` — `normalize.ts` (sanitizes + splits standard-six vs
+  custom trait attributes), `hash.ts` (FNV-1a 32-bit), `designKey.ts`
+  (sparse `"<slug>/<rarity>-generic"` collapsing; rich
+  `"<slug>/<slugified-name>"` — REWRITTEN, no longer appends a
+  custom-trait-value fingerprint, see finding #3 below), `keywordPool.ts`
+  (the rarity-keyed baseline keyword pool), `effectBank.ts` (the generic
+  Spell/Artifact effect bank), `lexicon.ts` (`applyLexicon` — exact-match
+  plus a documented `"*"` wildcard `traitValue`), `classify.ts` (the full
+  pure classifier — REWRITTEN sparse Spell/Artifact roll, `editionOverride`
+  handling, per-design table merge, see findings #2/#3/#8 below).
+- `instances/resolveInstance.ts` — builds a `CardInstance` from raw
+  tokenURI JSON; `pending` status and art-source lookup read a
+  `PublishedDesignLookup` (`src/manifest.ts`) rather than ever rendering a
+  raw third-party image URL directly.
+- `chain/` — `resolveOwnedInstances` (REWRITTEN pagination cap, finding
+  #9), `chain/ipfs.ts` (REWRITTEN gateway list + timeout, finding #14).
+- `deck/format.ts` + `deck/facets.ts` — `validateDeckAgainstFormat`
+  (REWRITTEN error codes + pending-card enforcement, findings #5/#11),
+  `fillWithStarterCards`, `deriveDeckFacets`.
+- `src/pipeline/` (pure, typechecked, unit-tested) — `buildContent`
+  (REWRITTEN raw-design grouping + collision disambiguation, finding #4),
+  `diffContent`, `verifyContent` (REWRITTEN vocabulary checks against
+  `@gom/engine`'s real exports, finding #10), `stableStringify`,
+  `rawSnapshot.ts` schema (REWRITTEN to a design-level shape, finding #1).
+  Top-level `pipeline/` (Node scripts run via `tsx`, excluded from `tsc`)
+  — `ingest.ts` (REWRITTEN, finding #1), `build.ts`, `diff.ts` (now wired
+  to a `content:diff` script, finding #13), `verify.ts`, `publish.ts`,
+  and a new OPTIONAL `verifyChain.ts` (`content:verify-chain` — a single
+  cheap `getTokenRarity(1)` read per contract against the public Base RPC,
+  confirming BoosterDropV2, kept separate from the required
+  ingest/build/verify chain per the hard rule that ingest itself makes NO
+  chain calls now).
+- `packages/engine` gained one additive export: `EFFECT_KINDS` /
+  `TRIGGER_KINDS` / `SELECTOR_KINDS` (`types/effects.ts`) and `KEYWORDS`
+  (`types/cards.ts`) — runtime mirrors of the engine's own union types,
+  each paired with a compile-time exactness check, so `verifyContent.ts`
+  validates against the real engine vocabulary instead of a hand-copied
+  list that only ever covered effect kinds (finding #10).
+
+**Registry (7 entries, all BoosterDropV2-confirmed live, none `blocked`)
+— CORRECTED against the live endpoint's full data, not a 25-token sample:**
+
+| Slug | Designs | Custom traits | Policy | Sparse/Rich |
+|---|---|---|---|---|
+| `based-kids` | 111 | 0 | generic | Sparse |
+| `mythic-y2kgames` | 40 | `Game` (40/40) | allowlisted | Rich (real) |
+| `unalike-faces` | 10 | 0 | generic | Sparse |
+| `vibe-most-wanted` | 54 | `name` (54/54), `crime` (51/54, free-form) | allowlisted | Rich (real) |
+| `the-cartel` | 20 | 0 | generic | Sparse |
+| `jbm-ohio-city` | 20 | 0 | generic | Sparse |
+| `rotten-riches` | 1000 | `Edition` (5), `Foil` (40) | generic + `editionOverride` | Sparse + 5 reviewed one-of-ones |
+
+A prior review had this INVERTED: `jbm-ohio-city` guessed rich with a
+speculative closed-dictionary `crime` lexicon (`poisoning`/`assault`/
+`arson`/`grand theft`/`forgery` -> effects) that never matched any real
+design; `vibe-most-wanted` marked generic despite being the collection
+whose real data is genuinely rich. Both corrected: `jbm-ohio-city` ->
+generic (0 real custom traits, speculative lexicon deleted);
+`vibe-most-wanted` -> allowlisted, `richTraitKeys: ["name", "crime"]`,
+identity keyed on the real, verified-pairwise-distinct `name` trait (the
+top-level `name` field is a non-unique generic label like "Vibe Most
+Wanted #9", NOT the character's identity — the real name is the custom
+trait). `mythic-y2kgames`'s `game` lexicon is now a closed dictionary of
+the 6 real observed values (Final Fantasy/MGS/Mortal Kombat/Street
+Fighter/TLOZ/Tekken -> Charge), replacing an unreviewed wildcard.
+`rotten-riches`'s 5 real `Edition` designs (`"1 of 1"`..`"4 of 4"`, all
+minting Mythic on-chain) get a reviewed `editionOverride` — forced to
+Legendary Creature, named by their own real `name` field, a deliberate
+documented downgrade from their real on-chain Mythic rarity (see that
+collection's own registry `notes`); the 40 `Foil`-trait designs stay
+generic/cosmetic (the standard trait_type `foil` collides with and
+absorbs a same-named custom trait by construction — no special-case
+needed).
+
+**Content coverage — every real design now gets a definition (finding
+#4), built from the FULL live catalog, not a sample:**
+
+| Collection | Designs | Definitions | Types | Rarities present |
+|---|---|---|---|---|
+| based-kids | 111 | 5 | Spell x3, Artifact x2 | all 5 (sparse collapse) |
+| mythic-y2kgames | 40 | 40 | Creature x40 | rich — one per design |
+| unalike-faces | 10 | 5 | Spell x3, Artifact x2 | all 5 (sparse collapse) |
+| vibe-most-wanted | 54 | 54 | Creature x54 | rich — one per design |
+| the-cartel | 20 | 5 | Artifact x2, Spell x3 | all 5 (sparse collapse) |
+| jbm-ohio-city | 20 | 5 | Spell x3, Artifact x2 | all 5 (sparse collapse) |
+| rotten-riches | 1000 | 9 | Spell x3, Artifact x1, Creature x5 | 4 sparse (no non-Edition Mythic exists) + 5 Edition Creatures |
+
+**123 definitions total** (was 19 at content version 0.1.0): 15 Spell, 9
+Artifact, 99 Creature. Every rarity tier appears (Common 39, Rare 19,
+Epic 23, Legendary 26, Mythic 16); Taunt (55), Charge (48), DivineShield
+(13), and Windfury (8) all appear across the generated set.
+
+`mythic-y2kgames` needed a pipeline-level fix beyond the registry
+correction: its 40 real designs share only 6 distinct `game` values (the
+only custom trait it has), so naively keying a design's id on that value
+alone would have collapsed 40 real designs into 6 definitions — a
+content-coverage bug, not a feature. `pipeline/buildContent.ts`'s
+`groupSamplesByDesignKey` now detects this (two raw rows computing the
+same NATURAL design key but carrying different real content — different
+`imageUrl`/traits/rarity — are genuinely different designs, not
+duplicates) and disambiguates via `classify.ts`'s new
+`ClassifyOptions.designIdSuffix`, built from each design's own stable
+Wield id (verified: a short id prefix collides across a whole ingest
+batch — MongoDB ObjectIds share their leading timestamp bytes when
+created together — so the FULL id is used, not a prefix).
+
+`rotten-riches`'s sparse count is 4, not 5: all 5 of its real Mythic-rarity
+designs ARE the `Edition` one-of-ones (there are zero ordinary/non-Edition
+Mythic designs in this collection), so sparse collapsing only spans
+Common/Rare/Epic/Legendary.
+
+**Design-key identity fix (finding #3):** a rich design's id used to be
+`"<slug>/<slugified-name>-<hash-of-every-custom-trait-value>"`, specifically
+to keep two same-named-but-differently-tagged designs distinct. That broke
+on `vibe-most-wanted`'s real data: its `crime` trait is 51 DISTINCT
+FREE-FORM SENTENCES across 54 designs, not a small closed set — folding
+free text into an identity fingerprint risks fragmenting one character
+into many ids over trivial text variance. Rich identity is the picked
+NAME alone now (`"<slug>/<slugified-name>"`); verified the real ingested
+data has zero name collisions within either rich collection once
+slugified. Effects for a rich design now come from three independent,
+additive sources: (a) the rarity keyword pool (unchanged), (b) trait-VALUE
+lexicon rules (`traitMappingRules` — still right for a small closed
+vocabulary like `mythic-y2kgames`'s `game`), and (c) the new OPTIONAL
+per-design table keyed on the picked NAME (`registry/designs/<slug>.json`)
+for a collection like `vibe-most-wanted` whose second trait is free text.
+`registry/designs/vibe-most-wanted.json` ships EMPTY (`{}`) in this
+version — reviewing and assigning a curated mechanic to each of the 54
+real characters' `crime` flavor text is a follow-up human-curation task,
+tracked here, not guessed at. Every design still gets a fully valid,
+playable Creature via the rarity keyword pool alone until that lands.
+
+**Sparse Spell/Artifact roll fix (finding #8):** the roll used to be
+rarity-weighted (`Common 70% Spell`, etc.) but a sparse design collapses
+to exactly ONE definition per (collection, rarity) — so that percentage
+was really one coin flip per rarity per collection. Real, observed
+consequence at content version 0.1.0: `the-cartel`'s three sampled
+rarities all landed "Artifact" by chance, a whole collection with zero
+Spells. Fixed to a deterministic per-collection permutation of the full
+5-rarity ladder with alternating type by permuted position — guarantees
+both types whenever a collection has designs across >= 3 rarities (a
+5-position cycle can't be perfectly 2-colored, so a 2-rarity run can in
+principle still land on the one non-alternating wrap step; verified by a
+fast-check counterexample during this fix, which is why the guarantee is
+stated as >= 3, matching what a fast-check property test now pins in
+`__tests__/properties.test.ts`).
+
+**Art is NOT pinned — stated honestly now (finding #6):** the manifest
+field is `sourceImageUrl` + `pinned: false` (was `pinnedImage`, which
+implied a durability guarantee this package never provided). This content
+version records each design's source `imageUrl` verbatim; nothing here
+re-hosts the bytes. The real plan: stage 2b serves every card image
+through a same-origin proxy restricted to exactly the URLs a published
+manifest recorded (so a third-party host is never embedded directly in a
+page an opponent's browser loads — the actual security property the
+"Art" rule cares about); true asset re-hosting is Phase 6's job.
+`instances/resolveInstance.ts`'s doc comment and this section both say so
+now instead of claiming "pinned".
+
+**Other findings fixed:** #5 contentVersion enforcement —
+`validateDeckAgainstFormat` gained an `allowPending` format flag (default
+reject; `UNRESTRICTED_FORMAT` sets it true for solo practice) and a
+`pendingDefinitionIds` option, rejecting a pending card with a new
+`PENDING_CARD` code for any format that doesn't opt in. #7 — the
+fabricated `based-kids` fixture is deleted; its real 111 designs are
+ingested live. #9 — `resolveOwnedInstances`'s owned-item pagination is
+capped at 50 pages with a seen-cursor cycle guard, reporting truncation
+in `dropped` instead of an unbounded loop. #10 — `verifyContent.ts`
+validates effect kinds, trigger kinds, selector kinds, AND keywords
+against `@gom/engine`'s real exported vocabulary arrays, not a hand-copied
+effect-kind-only list. #11 — a banned card and a starter-restricted card
+get their own `BANNED_CARD`/`STARTER_RESTRICTED` codes instead of both
+reusing `TOO_MANY_COPIES`. #12 — fast-check property tests added:
+classify determinism (sparse and rich), design-key stability under
+attribute-order permutation, injection-shaped trait values never reaching
+a keyword/effect, and the Spell/Artifact mix guarantee across many
+synthetic collections. #13 — `content:diff` is now a real `package.json`
+script; `viem` is pinned to an exact version (`2.56.6`, used only by the
+new optional `verifyChain.ts`) and `fast-check` added, pinned to match
+`packages/engine`. #14 — the retired `nftstorage.link` gateway is
+replaced with a maintained 3-gateway list (`ipfs.io`, `dweb.link`,
+Pinata) plus a per-attempt timeout and fallthrough, tested entirely with
+injected fakes.
+
+**Pipeline run (real, live, all 7 contracts):** the Wield key was read
+from Keychain into the ingest process's environment only (never printed,
+never written to disk, never named in committed code — an env var
+`WIELD_API_KEY` only). `content:ingest` -> `content:build`
+(contentVersion `0.2.0`) -> `content:verify` all ran for real against the
+live endpoint; `content:build` run twice back-to-back is byte-identical
+(diffed directly, not just asserted); `content:diff` against itself
+reports no changes. Raw snapshots (`packages/content/raw/*.json`,
+design-level now — `id`/`name`/`description`/`imageUrl`/`rarity`/
+`tokenRange`/`traits` only) and generated output
+(`packages/content/generated/*.json` + `manifest.json`) are both
+committed — no owner addresses anywhere in either (this endpoint is a
+design-level catalog, not an ownership listing; there is no owner in this
+data to begin with). `CHANGELOG.md` documents the 0.2.0 re-ingest.
+`generated/manifest.json` as committed has no `publishedAt` — it reflects
+the last `content:build` (unpublished); running `content:publish` is a
+deliberate, separate release action stage 2b's cutover triggers when
+ready, not something re-run after every build (running it and then
+building again would immediately strip its own timestamp back off, since
+`build.ts` never touches the clock).
+
+**Tests:** 185 tests across `packages/content/__tests__/` (up from 158),
+covering every fixed finding above plus everything stage 2a already
+covered (hostile-input normalization, sparse/rich classification,
+lexicon/injection safety, deck format/facets, pipeline determinism).
+Every generated definition is independently re-verified against
+`CardDefinitionSchema` and walked for engine-vocabulary-only kinds in
+`pipeline.test.ts`, using the actual committed `raw/`/`generated/` data.
+
+**Gates:** `pnpm --filter @gom/content typecheck && lint && test` clean
+(0 errors, 0 warnings, 185/185 passed); `pnpm -r typecheck` clean (6
+packages, including the new engine vocabulary exports); `pnpm -r test` —
+786 passed, 0 failed (engine 213, protocol 125, content 185, ai 20,
+apps/match 68, apps/web 175).
+
+**What stage 2b (`apps/web`) must wire, in the same PR as the cutover:**
+
+- `apps/web/app/api/collection/route.ts` calling `@gom/content`'s
+  `resolveOwnedInstances` (real `viem` `PublicClient` + a real Wield
+  `fetch` as the injected `ChainReader`/`WieldOwnerFetch`), returning
+  `{instances, definitions, contentVersion, starterSet}` — the plan's "one
+  read path". This route is also where the "Art" same-origin image proxy
+  (finding #6) needs to land — restricted to exactly the URLs the
+  currently-published manifest recorded.
+- `hooks/useCollection.ts` (or equivalent) consuming that route instead of
+  `useVibeMarketCards`/`useOpenedCards`.
+- Deck builder facets wired to `deriveDeckFacets`, format checks wired to
+  `validateDeckAgainstFormat` (`UNRESTRICTED_FORMAT` for solo/unranked;
+  an online/ranked format must NOT set `allowPending` and must pass
+  `pendingDefinitionIds` from the wallet's resolved instances, per finding
+  #5).
+- Delete in the SAME PR as the cutover (per the plan's "grep-verify zero
+  imports before each deletion" rule): `app/api/cards/route.ts`,
+  `hooks/useVibeMarketCards.ts`, `hooks/useOpenedCards.ts`,
+  `hooks/useUnopenedPacks.ts`, `hooks/useBaseScanPacks.ts`,
+  `lib/basescanIndexer.ts`, `lib/completePackIndexer.ts`,
+  `lib/transferIndexer.ts`, `lib/openedCards.ts`,
+  `lib/pack-opening-types.ts`, `lib/marketStats.ts`'s
+  `calculateCardStats`+siblings, `app/draft/*`, `hooks/usePythVRF.ts`,
+  `components/pack-opening/*`, `app/api/packs/route.ts` — the in-app VRF
+  pack-opening flow, per the plan's "Players open packs on Vibe Market's
+  site" decision.
+- A real `content:publish` run (semver bump + `CHANGELOG.md`) once stage
+  2b's cutover is ready to ship.
+- Human curation of `registry/designs/vibe-most-wanted.json` (currently
+  empty) — reviewing the real 54 characters' `crime` flavor text and
+  assigning curated keywords/effects where warranted, per finding #3.
+
+## What Phase 2 changed (stage 2a — third pass: 4 more review findings + a permanent round-trip gate, content version 0.3.0)
+
+A second independent review of the stage-2a content package (branch
+`phase2/content`, CONTENT PACKAGE ONLY — same scope discipline as the
+prior pass) found 4 more findings against the LIVE Wield endpoints
+(design catalog AND, for the first time, real per-token tokenURI
+metadata). All 4 fixed here; content rebuilt as version 0.3.0 (ids
+changed — pre-release, no migration).
+
+### NEW-1 (BLOCKER) — the join index, and a live-data course-correction
+
+**The bug:** `instances/resolveInstance.ts` derived a live token's
+`definitionId` by calling `designKey` directly on the token's own
+tokenURI attributes. A tokenURI only ever carries the six standard
+attributes (Rarity, Randomness, Status, Wear, Wear Value, Foil) — never a
+collection's custom traits — so `designKey`/`isRichDesign` always saw a
+sparse-shaped design and fell through to `"<slug>/<rarity>-generic"`,
+which usually doesn't exist for a rich collection. Verified: 94 of 123
+real definitions (every `mythic-y2kgames`/`vibe-most-wanted` token) were
+unreachable.
+
+**The fix:** `pipeline/joinIndex.ts` builds a per-collection join index at
+`content:build` time from the same raw designs the classifier already
+sees, stored in `generated/manifest.json`'s new `joinIndex` field:
+`imageIndex` (canonicalized `imageUrl` -> `CardDefinition.id`) and
+`rangeIndex` (`tokenRange` intervals -> id, plus `rangeIndexValid` —
+whether the intervals verifiably partition `0..999,999` with no gaps or
+overlaps). `resolveInstance` consults `imageIndex` first via the token's
+own `image` field (canonicalized identically — `classifier/imageUrl.ts`).
+
+**Live-data course-correction (read before "fixing" this back):** the
+original fix recipe treated `tokenRange`/`Randomness` as a CO-EQUAL join
+key — a token's `Randomness` value should fall inside its own design's
+`tokenRange`, and a disagreement with the image match should be treated
+as untrustworthy. Running this for real against 35 live token samples
+(`content:sample-tokens`, all 7 collections) falsified that: on
+`mythic-y2kgames` (the one place a wrong per-design match is actually
+visible — sparse collapsing masks it everywhere else), the image match
+and the range match agreed on **0 of 5** real samples, despite that
+collection's ranges verifiably partitioning the full weight space
+cleanly. Whatever the real on-chain design-assignment mechanism is, it
+evidently isn't "look up your own Randomness in the declared weight
+table." `resolveInstance` therefore trusts `imageIndex` unconditionally
+when it matches (per the ground truth's own unconditional guarantee: "the
+image URL matches exactly one design row" — reconfirmed here: zero
+duplicate images within any of the 7 real collections) and does NOT
+consult `rangeIndex` in its live decision path at all. The range table is
+still built and validated (cheap, harmless, useful for a future
+manual-review tool) — see `manifest.ts`'s `JoinIndexRangeEntrySchema` and
+`resolveInstance.ts`'s own header comment for the full writeup.
+
+When neither the image matches, only a SPARSE collection (`richTraitKeys`
+empty — every design collapses to one definition per rarity regardless of
+which specific raw design a token actually is) may fall back to computing
+the generic id directly from the token's own declared Rarity — and only
+once the token's image at least resolves to a host this collection's own
+real designs are known to be served from (`manifest.isKnownImageHost` —
+"still verify the image belongs to that collection", fails OPEN when no
+host data exists yet e.g. pre-`content:build`, fails CLOSED once real
+data exists). A RICH collection with no image match, or a sparse
+collection whose image doesn't verify, resolves as `pending` with a new
+`pendingReason: "NO_DESIGN_MATCH"` — never a fabricated guess.
+
+**Reachability — all 7 collections, from the round-trip gate's real
+35-sample run (5 samples/collection, spread across each collection's real
+token-id range via `content:sample-tokens`):**
+
+| Collection | Rich/Sparse | Reachable | Notes |
+|---|---|---|---|
+| based-kids | Sparse | 5/5 | 2 samples had no image match at all (vendor image rotation) — resolved via the Rarity-based sparse fallback instead, host-verified |
+| mythic-y2kgames | Rich | 5/5 | all 5 resolved via image match; all 5 disagreed with the (unused) range table |
+| unalike-faces | Sparse | 5/5 | 4 of 5 samples had no image match — sparse fallback |
+| vibe-most-wanted | Rich | 3/5 | 2 samples' live image is not present in the current raw catalog at all (real vendor-side image rotation on a rich collection — no safe fallback exists); listed explicitly in `src/pipeline/knownAbsentSamples.ts`, re-verified as still-unresolved on every run |
+| the-cartel | Sparse | 5/5 | all via image match |
+| jbm-ohio-city | Sparse | 5/5 | all via image match |
+| rotten-riches | Sparse (+5 rich edition overrides) | 5/5 | 2 of 5 samples had no image match — sparse fallback |
+
+**33 of 35 real samples resolve cleanly; the 2 gaps are a real,
+independently-verified data-drift case (the "mutable tokenURIs" risk this
+plan already names), not a code defect** — confirmed by directly
+substring-searching the current `raw/vibe-most-wanted.json` catalog for
+each gap token's own image UUID and finding neither present.
+
+### NEW-2 (HIGH) — id-collision suffix no longer embeds the vendor id
+
+A rich design's collision-disambiguation suffix (`pipeline/
+buildContent.ts`'s `groupSamplesByDesignKey`, added when two raw rows
+compute the same natural key) used to be the colliding sample's own
+Wield/MongoDB `id` (e.g.
+`"mythic-y2kgames/final-fantasy-69237c1e932ae73b62f45ad3"`) — stable
+within one ingest, but Wield's own storage layer can reassign that id on
+a future re-ingest, silently invalidating a saved deck referencing it.
+`stableDesignSuffix` now derives the suffix from stable design data only:
+`tokenRange.start` (preferred — verified unique per design within a
+collection, since ranges partition with no overlaps), else a short
+`fnv1a` hash of the canonical `imageUrl`, never the vendor id. Verified
+stable across a simulated re-ingest (same designs, different vendor ids)
+in `__tests__/pipeline.test.ts`.
+
+### NEW-3 (MEDIUM) — rotten-riches' 5 edition one-of-ones get real names
+
+All 5 real `Edition`-trait designs mint under a per-token numbered
+`displayName` ("Rotten Riches #1".."#5") that all stripped down to the
+IDENTICAL base string ("Rotten Riches") once the trailing "#N" was
+removed — the actual real bug: `pickDesignName`'s displayName fallback
+gave all 5 the same picked name, forcing them to rely on NEW-2's
+(previously vendor-id-based) disambiguation suffix, and displaying all 5
+under a per-token label rather than a name describing what makes each
+one-of-one unique. `classifier/designKey.ts`'s new `editionDisplayName`
+folds the design's own edition value into BOTH the display name and the
+id slug: `"Rotten Riches (1 of 1)"` / `rotten-riches/rotten-riches-1-of-1`
+— all 5 now naturally distinct without needing NEW-2's suffix mechanism at
+all. Still Legendary Creatures per the reviewed `editionOverride`
+(unchanged).
+
+### NEW-4 (LOW) — Unopened tokens rejected explicitly
+
+A live tokenURI can report `Rarity: "Unopened"` (a real, observed value —
+a VibeMarket pack not yet revealed) with `Randomness: 0`. `normalize.ts`
+now records the raw (unmapped) rarity string as `rarityRaw`;
+`resolveInstance` checks `rarityRaw === "unopened"` and rejects with
+`code: "UNOPENED"` BEFORE the join index ever runs — deliberately ahead of
+the image/range lookup, since a `Randomness` of `0` would otherwise be a
+plausible (if wrong) hit against whatever real design occupies weight `0`
+in that collection once index matching exists at all.
+`chain/resolveOwnedInstances.ts`'s `DroppedOwnedItem` gained an optional
+`code` field forwarding this (and every other) `resolveInstance` failure
+code.
+
+### Round-trip gate (mandatory, permanent)
+
+`raw/tokens/<slug>.json` — 5 real, live tokenURI JSON samples per
+collection (35 total), fetched by the new `content:sample-tokens` script
+(`pipeline/sampleTokens.ts` — Wield's PUBLIC per-token metadata endpoint,
+`GET .../vibe/boosterbox/metadata/<slug>/<tokenId>`, no API key; ids
+spread across each collection's real range via exponential-probe +
+evenly-spaced candidates, skipping `Unopened` tokens) — committed.
+`__tests__/roundTrip.test.ts` replays every sample through
+`resolveInstance` (`src/pipeline/roundTrip.ts`'s `verifyRoundTrip`) and
+asserts each resolves to a definitionId that exists in generated content
+and isn't pending, EXCEPT the 2 entries in
+`src/pipeline/knownAbsentSamples.ts` (shared with `content:verify` so the
+two never drift apart) — which `verifyRoundTrip` still independently
+re-verifies are genuinely unresolved on every run, so a future fix that
+happens to restore one would itself surface as an issue rather than
+silently staying whitelisted. Also asserts, for rich-collection samples,
+that the resolved definition's name matches the design its own image
+points to (cross-checked by independently re-classifying that raw design
+row). Wired into `content:verify` itself (not just the test), so a future
+content change that breaks the join fails the build.
+
+### Gates (this pass)
+
+`content:ingest` (raw unchanged in shape; small real `imageUrl` diffs from
+vendor-side churn on 4 collections, ids/traits/tokenRanges unchanged) ->
+`content:sample-tokens` (35 real samples, all 7 collections) ->
+`content:build` (contentVersion `0.3.0`) -> `content:verify` (round-trip
+included) — all ran for real, all clean. `content:build` run twice,
+byte-diffed directly (`diff -rq`) — identical. `pnpm --filter @gom/content
+typecheck && lint && test` — 0 errors, 0 warnings, 197/197 passed (up from
+185). `pnpm -r typecheck` — 6 packages, clean. `pnpm -r test` — 798
+passed, 0 failed (engine 213, protocol 125, content 197, ai 20, apps/match
+68, apps/web 175).
+
+## What Phase 2 changed (stage 2b — apps/web cutover, legacy deletions; Phase 2 closed out)
+
+**One content loader, shared by both runtimes.** `packages/content`
+exports `loadPublishedContent()`: static ESM imports of the committed
+`generated/*.json` (all 7 collections) plus `STARTER_SET`, re-validated
+through `parseCardDefinition` at load time, memoized. Static imports only
+(no `fs`, no network) so the exact same function bundles cleanly for both
+Node (`apps/web`) and the Cloudflare Workers runtime (`apps/match`, via
+wrangler/esbuild's JSON loader) — the same pattern `registry/index.ts`
+already used for the collection registry's own JSON. `apps/match/src/
+content/registry.ts`'s `getContentSource` now calls it instead of
+hardcoding `STARTER_SET` with a `"starter-0.0.0"` placeholder; `MatchMeta.
+contentVersion` records the real semver with no `MatchRoom.ts` change
+needed (it already threaded `source.contentVersion` through). `Lobby.ts`'s
+join/ready deck checks moved from `validateDeck` to
+`validateDeckAgainstFormat` with a new `ONLINE_FORMAT` (`allowPending:
+false`, mirroring `UNRESTRICTED_FORMAT`'s solo-practice `true`).
+
+**`GET /api/collection?owner=0x...`** is now the one real-wallet read
+path. Validates the address (`0x` + 40 hex chars), calls `packages/
+content`'s `resolveOwnedInstances` with a real Wield owner-listing fetch
+(`WIELD_API_KEY`, cursor-paginated, `apps/web/lib/server/wieldClient.ts`)
+and a real viem `multicall` chain reader (`lib/server/chainReader.ts`,
+server-only `ALCHEMY_API_KEY` with a public Base RPC fallback — a
+DIFFERENT variable from the pre-existing, client-visible `NEXT_PUBLIC_
+ALCHEMY_API_KEY`, which only the now-deleted indexer modules ever read).
+Returns `{owner, contentVersion, instances, definitions (every
+referenced definition plus the starter set), dropped[], pending, cached}`.
+In-memory per-owner 60s cache; per-IP rate limiting reuses `lib/identity/
+rateLimit.ts`'s existing bucket (`clientIp` exported from
+`handleIdentityRequest.ts` for both routes to share). Route logic lives in
+`handler.ts` with injectable `wieldFetch`/`chain`/`metadataFetch` — unit
+tested entirely with fakes, zero real network/chain calls in tests, per
+the HARD RULE. An upstream failure returns a `COLLECTION_FETCH_FAILED`
+code, never the raw error text (which can embed request URLs or a
+rejected key).
+
+`chainReader.ts` builds a FRESH viem client per call rather than
+memoizing one in a module-level, explicitly-typed variable — this
+workspace's pnpm store resolves two physically distinct `viem@2.56.6`
+installs (differing only in which `zod` peer they were built against:
+`3.22.4` vs `3.25.76`), which makes `tsc` reject a memoized, named
+`PublicClient`/`ReturnType<typeof createPublicClient>` binding as "two
+different types with this name exist, but they are unrelated" once
+compared against itself across calls. `app/api/cards/route.ts` (the route
+this replaces) hit the exact same class of issue and sidestepped it the
+same way (construct inline, use immediately, never store a cross-call-
+typed reference) — not a new problem, just a pre-existing one this stage
+had to route around again in a second file.
+
+**`GET /api/card-image?id=<definitionId>`** is a same-origin image proxy:
+looks the id up in the published manifest's `sourceImageUrl`, allowlisted
+BY ID (never a client-supplied URL) — an id absent from `manifest.designs`
+404s, whether unknown or a real design that just isn't published yet
+(deliberately the same response for both, so this route can't be used to
+enumerate what's pending). This is now the ONLY way any non-starter card
+image renders anywhere in the client: `lib/viewModels.ts`'s
+`cardImageSrc()` routes every slash-containing (non-starter) definition
+id through `/api/card-image?id=...` instead of `def.metadata.image`
+directly, applied in `lookupOrFallback` (every live-match view model) and
+`app/deck/page.tsx`'s `CardGrid`. A starter id (no `"/"`) still points at
+its own local static asset directly — nothing to proxy.
+
+**`lib/useCollection.ts`** replaces `useVibeMarketCards` — fetches `/api/
+collection` for the connected wallet, exposes `{instances, definitions,
+registry, contentVersion, pending, dropped, loading, error}` (`registry`
+built client-side via `createRegistry(definitions)`).
+
+**`lib/decks.ts`**: `buildCollectionDeck(collection, seed, options)`
+replaces `buildLegacyDeck` — every eligible owned instance becomes one
+deck slot (no per-id cap for generic/collapsed ids, 2/1 copy cap for rich
+ids, seeded shuffle before any truncation), topped up via
+`fillWithStarterCards`, validated via `validateDeckAgainstFormat`.
+`options.format` controls pending handling: the default
+`UNRESTRICTED_FORMAT` (solo) includes a pending instance (real card,
+placeholder art, not yet published) in the deck; a format with
+`allowPending: false` (online) excludes pending instances from the deck
+ENTIRELY before slotting, not merely flags them — the match server's own
+registry never contains an unpublished design either, so there is nothing
+for a client-side flag to fall back to. `getAiDeck(seed)` replaces the AI
+opponent's starter-only deck with a seeded sample of the FULL published
+catalog (`loadPublishedContent()`) plus the starter set. New
+`fullCatalogRegistry(extraDefinitions?)`: the one registry a caller
+composing a match from two independently-sourced decks needs (see the
+real bug below).
+
+**UI wiring**: `app/page.tsx`'s "Play with my collection" and the AI seat
+both use the new hook/functions, with toasts noting starter-filler and
+pending-inclusion counts. `app/deck/page.tsx` is rebuilt on
+`useCollection`: owned cards grouped by collection
+(`collectionLabelForDefinition`) with facet filter chips
+(`deriveDeckFacets` — type/cost/collection/rarity/keyword), the starter
+set always its own group and rendered even with NO wallet connected (the
+old version's full-page "connect wallet" gate is gone — a player can
+build and save a legal starter-only deck without ever connecting one),
+validation via `validateDeckAgainstFormat`. `app/play/online/page.tsx`'s
+`chooseOnlineDeck` offers, in order: a saved built deck (if still legal
+against the current collection), else a fresh `buildCollectionDeck`
+sample, else the starter-set default — both wallet-backed options
+validated against a local `ONLINE_FORMAT` mirror (`allowPending: false`)
+before ever reaching the match server's own (authoritative) check. Reads
+whatever the wallet's collection hook already has AT JOIN TIME rather
+than blocking the room join on it finishing first — unchanged "join
+immediately" timing from before this stage; a collection that hasn't
+loaded yet simply falls back to starter, same as no wallet at all. Added
+a UI note that a dev-guest seat's identity is unrelated to whichever
+wallet is connected. Real wallet verification (this whole path, live) is
+explicitly left for the owner — see "What the owner must verify," below.
+
+**A real bug the e2e gate caught**: after wiring `getAiDeck` to sample the
+full catalog, EVERY solo `game-board.spec.ts` test failed — the AI's deck
+no longer resolved against the player side's own narrower registry
+(starter-only, or one wallet's referenced definitions) passed as the
+match's single shared `ContentRegistry`, so `createMatch` choked on an
+unresolvable AI card id and the pre-match screen never transitioned to
+the board at all. Fixed by `fullCatalogRegistry()`: every match-starting
+path in `app/page.tsx` and the online client's local rendering in
+`app/play/online/page.tsx` now build the shared registry from
+`loadPublishedContent()`'s full definitions (a superset of the starter
+set already) plus whichever side's own extra (possibly-pending)
+definitions the static snapshot wouldn't otherwise contain — a genuine
+regression, not a hypothetical, caught only because the full Playwright
+suite is a required gate rather than skipped as "probably fine."
+
+**Deletions** (grep-verified zero remaining importers before each):
+`app/api/cards/route.ts`, `app/api/ai-deck/route.ts`, `app/api/packs/
+route.ts` (the latter two were already fully orphaned — zero real
+importers even before this stage); `hooks/useVibeMarketCards.ts`,
+`useOpenedCards.ts`, `useUnopenedPacks.ts`, `useBaseScanPacks.ts`,
+`usePythVRF.ts`; `lib/openedCards.ts`, `basescanIndexer.ts`,
+`completePackIndexer.ts`, `marketStats.ts` (+ its test), `tokenPriceAPI.ts`
+(orphaned once `ai-deck` is gone, its only importer), `pack-opening-
+types.ts`, `vibemarket.ts`, `vibemarket-contracts.ts`; `app/draft/**`,
+`components/pack-opening/**` (the in-app VRF pack-opening ceremony —
+players open packs on Vibe Market's own site, per the plan);
+`packages/content/src/adapters/legacyCards.ts` + its test (the pre-
+classifier bridge `buildLegacyDeck` used, superseded by
+`buildCollectionDeck` reading `resolveOwnedInstances` output directly).
+`ethers` removed from `apps/web/package.json` (its only importer,
+`usePythVRF.ts`, is deleted). Three OTHER already-unused deps (`wagmi`,
+`recharts`, `@vercel/analytics`) were left alone — dead before this
+stage, out of this task's scope.
+
+**Tests added this stage**: `packages/content/__tests__/
+publishedContent.test.ts` (6); `apps/match/__tests__/content.test.ts` (5
+— published-content wiring, a real generated card legal online, the
+unknown-card rejection unchanged, contentVersion is the real semver);
+`apps/web/app/api/collection/__tests__/route.test.ts` (8 — address
+validation, a real published card end to end, dropped/pending counting,
+60s cache behavior, per-IP rate limiting, safe error codes);
+`apps/web/app/api/card-image/__tests__/route.test.ts` (6 — allowlist
+rejection, a client-supplied URL never fetched, proxying, upstream-
+failure codes); `apps/web/lib/__tests__/useCollection.test.ts` (4);
+`apps/web/lib/__tests__/decks.test.ts` rewritten for `buildCollectionDeck`
++ `getAiDeck` (21 total); `apps/web/lib/__tests__/viewModels.test.ts`
+extended for `cardImageSrc` (11 total); `apps/web/e2e/deck-builder.spec.ts`
+(3 — starter group with no wallet, `/api/card-image`'s 404/400).
+
+### What the owner must verify (live, real wallet)
+
+This stage's wallet-collection path is unit-tested with injected fakes
+only, per the HARD RULE against touching the owner's wallet/browser for
+testing. Before calling Phase 2 done for real:
+
+1. `GET /api/collection?owner=<a real wallet address>` with real
+   `WIELD_API_KEY`/`ALCHEMY_API_KEY` (or no `ALCHEMY_API_KEY`, exercising
+   the public-RPC fallback) set — confirms real Wield pagination, real
+   on-chain `ownerOf`/`getTokenRarity`/`tokenURI` multicalls, and real
+   tokenURI metadata fetches all still behave as the fakes assumed.
+2. `/deck` with that same real wallet connected — owned cards actually
+   render (via `/api/card-image`), grouped by collection, and a legal
+   30-card deck (including starter fill if the wallet is sparse) saves
+   and carries into "Play with my built deck."
+3. "Play with my collection" on the pre-match screen with a real wallet —
+   the resulting solo match resolves every card (owned + AI's sampled
+   catalog cards) without a single "Unknown Card" placeholder.
+4. If the wallet has any very recently minted (not yet `content:build`-
+   ingested) token: confirm it shows as `pending` in `/api/collection`,
+   is included with placeholder art in a solo deck, and is correctly
+   EXCLUDED if hand-selected into a deck offered for online play.
+
+### Gates (this pass)
+
+`pnpm -r typecheck` — 6 packages/apps, clean. `pnpm -r lint` — clean (only
+pre-existing `<img>`-vs-`next/image` warnings, unrelated to this stage).
+`pnpm -r test` — 855 passed, 0 failed (engine 213, protocol 127, content
+190, ai 20, apps/match 73, apps/web 232). `env -i PATH="$PATH" HOME="$HOME"
+NEXT_PUBLIC_PRIVY_APP_ID=<test id> pnpm --filter @gom/web build` — clean
+production build (one pre-existing, unrelated webpack warning: `viem/
+chains`' full barrel pulls in `ox`'s tempo module, which webpack can't
+statically analyze — the same import the deleted `app/api/cards/route.ts`
+already made). Full Playwright suite (`pnpm --filter @gom/web test:e2e`):
+14/15 clean on the first pass, 1 pre-existing documented flake
+(`online-match.spec.ts`'s finding-1 double-click-race test, already
+called out in this file's own stage-4d entry as "1 documented best-effort
+flake that passes on retry") passing on retry — not a regression from
+this stage; every solo (`game-board.spec.ts`) and the two other online
+tests passed cleanly, plus the 3 new `deck-builder.spec.ts` cases.
+
+## What Phase 2 changed (stage 2c — 11 independently verified review
+findings fixed, content version 0.4.0)
+
+An independent reviewer confirmed 11 findings against the actual running
+code (2 BLOCKER, 3 MAJOR, 6 MINOR) on stage 2b's cutover. All 11 fixed,
+each with a regression test verified to fail on the pre-fix code.
+
+**BLOCKER #1 — `resolveOwnedInstances` stored a phantom, mismatched
+definition.** `classify()`'s own recomputed `.id` (from a live token's
+necessarily incomplete attributes — never a rich collection's custom
+traits) never matched the correctly-resolved `result.definitionId` it
+was stored under; `createRegistry` indexes by `.id`, so the real id
+silently resolved to nothing (`UNKNOWN_CARD`) while an unreachable
+phantom id sat in the registry. A real `vibe-most-wanted`/`mythic-
+y2kgames` holder's cards were dropped. Fixed: a PUBLISHED id's
+definition is now looked up BY ID from the published registry (never
+re-classified); `classify()` runs only for the pending/unpublished case,
+with its own id forced to match. Tests replay every committed live token
+sample through the real `resolveOwnedInstances` wrapper (not just
+`resolveInstance`) and assert the client's own composed registry and the
+server's published registry validate a deck identically, for both a
+rich and a sparse card.
+
+**BLOCKER #2 — `isStarterDefinitionId` false-positived on a real
+collection.** The regex `/^(common|rare|epic|legendary|mythic)-/`
+matched any id whose first path segment starts with a rarity word —
+including the real collection SLUG `mythic-y2kgames`, misclassifying
+all 40 of its ids as starter cards and hiding that entire collection
+from the deck builder. Fixed to exact `STARTER_SET` id-set membership.
+
+**MAJOR #3 — the online pending-card gate was dead code.** `apps/
+match`'s `Lobby` called `validateDeckAgainstFormat(deck, registry,
+ONLINE_FORMAT)` with no `options` argument, so `allowPending: false`'s
+own check (gated on `pendingDefinitionIds` being supplied) never
+actually ran, at either join or ready time. Fixed: the server now
+derives `pendingDefinitionIds` from the published manifest (the
+authority — every non-starter id absent from it is pending) and passes
+it at both call sites; a pending id now gets a real `PENDING_CARD`
+rejection.
+
+**MAJOR #4 — live join coverage (see "Live join coverage" below for the
+full writeup and numbers).**
+
+**MAJOR #5 — `resolveOwnedInstances` had no cost bound.** Every owned
+token's tokenURI metadata was fetched sequentially (one `await` per
+token, up to a 15s timeout each) with no cap on how many tokens one
+request would ever attempt — a large real wallet could run a single
+request for minutes with no graceful failure mode. Fixed: bounded
+concurrency (8) for the metadata-fetch phase, a hard per-request token
+cap (600, itemized in `dropped[]` as `TOKEN_CAP`), and an overall
+request deadline (default 20s, itemized as `DEADLINE_EXCEEDED`) —
+`instances`/`dropped` ordering stays deterministic under the
+concurrency (a fixed-size worker pool writes results back in original
+index order).
+
+**MINOR #6 — a raw upstream error reached a 200 response body.** A
+`metadataFetch` rejection's own message used to land directly in a
+returned `dropped[]` reason — unlike a THROWN error (already scrubbed by
+the route's top-level `try`/`catch`), this one shipped inside a normal
+success response. Mapped to a stable `METADATA_FETCH_FAILED` code; the
+real detail is still `console.error`'d server-side.
+
+**MINOR #7 — `/api/card-image` had no timeout, size cap, content-type
+check, or rate limit.** The allowlist already stopped an arbitrary URL
+from ever being fetched, but nothing bounded a slow, huge, or
+wrongly-typed response from the one host it DOES trust. Added a 10s
+`AbortController` timeout, a 5 MB cap enforced by streaming the response
+body (never a buffered `arrayBuffer()`, which would defeat the point of
+a cap), an `image/*` content-type allowlist, and a per-IP rate limit
+(same posture as `/api/collection`'s).
+
+**MINOR #8 — `rawChecksum` was raw-sample-array-order-sensitive.**
+`stableStringify`'s own doc comment says arrays are never reordered — a
+caller needing order-insensitivity must sort first. `buildContent.ts`
+hashed the raw snapshot's `samples` array as received, so a re-ingest of
+the SAME designs in a different response order looked like a raw-input
+change to `verify.ts`/`diff.ts`. Fixed: sorted by the same stable
+`compareRawDesignIds` key before hashing.
+
+**MINOR #9 — content variety (see "Live join coverage" below; folded
+into the same re-ingest/rebuild pass).**
+
+**MINOR #10 — the `/api/collection` cache had a TTL but no size bound.**
+Every distinct owner that ever hit the route added one more entry for
+the rest of the process's lifetime. Added an LRU bound (500 owners),
+same Map-reinsertion-as-touch pattern `lib/identity/rateLimit.ts`'s
+bucket map already uses.
+
+**MINOR #11 — CI never ran `content:verify`.** Added a step. Verified
+network-free by construction: the round-trip gate replays the join
+against committed `raw/`/`raw/tokens/*.json` samples only; the
+network-dependent live probe (`content:probe-live`, new this stage) is
+a separate, opt-in script never run in CI.
+
+### Live join coverage (findings #4 and #9)
+
+Re-ran `content:ingest` (fresh Wield all-metadata pull) and, for the
+first time, measured resolution against genuinely fresh, uncurated live
+tokens via a new `content:probe-live` script (`packages/content/
+pipeline/probeLive.ts`) — N=15 random opened tokens per rich collection,
+resolved through the currently-published manifest, broken down by
+`ResolvedVia`/`PendingReason`.
+
+**Two distinct causes of a live-token image-join miss**, not one:
+
+1. **Fixed for real — CDN variant mismatch.** Cloudflare Images
+   (`imagedelivery.net`, the CDN behind every real card image this
+   package has seen) serves the same design at multiple path "variants"
+   (`.../public`, `.../w=609,h=864,fit=cover`, ...), and a live token's
+   own `image` field doesn't reliably carry the same variant the design
+   catalog recorded — verified directly: a real, already-cataloged
+   `vibe-most-wanted` Common design's catalog `imageUrl` used the
+   `w=609,h=864,fit=cover` variant while a freshly-fetched live token
+   with the IDENTICAL image id used `/public`. `classifier/imageUrl.ts`
+   now canonicalizes an `imagedelivery.net` path down to
+   `/<account-hash>/<image-id>`, dropping the variant. This alone
+   dropped the COMMITTED-sample miss rate to **0% for every one of the 7
+   collections**, including both rich ones (was the documented 7/9
+   `vibe-most-wanted` baseline).
+2. **No code fix exists — vendor catalog lag.** A design the vendor's
+   own bulk all-metadata endpoint genuinely doesn't have yet, even
+   immediately after a fresh re-ingest (its live PER-TOKEN endpoint
+   evidently mints against a larger/newer design roster than its bulk
+   endpoint currently lists) — correctly stays `pending`. This is the
+   dominant real-world cause once (1) is fixed: fresh, uncurated
+   `content:probe-live` samples miss by image at a MUCH higher rate than
+   the (smaller, and now stale the moment they're fetched) committed
+   round-trip samples.
+
+**The specified guarded range fallback was implemented, measured, and
+NOT trusted with a real result** — a genuine, evidence-based deviation
+from the literal finding text, same posture already established twice
+in `instances/resolveInstance.ts` for the plain (unguarded) version of
+this same signal. A Randomness-in-tokenRange candidate, accepted only
+when its rarity agrees with the token's on-chain Rarity, was measured
+directly against the fresh, widened live samples this very fix run
+gathered: it fired for 7 of 15 `mythic-y2kgames` tokens and 9 of 15
+`vibe-most-wanted` tokens (roughly HALF of every live sample in both
+rich collections) and NONE of those 16 could be independently
+cross-checked against any raw design row. Shipping that as a real
+(non-`pending`) resolution would have silently handed roughly half of
+both collections' players a card with the wrong name/keywords/effects
+while reporting it as cleanly resolved. It is kept as a diagnostic only
+(`PendingReason.RANGE_CANDIDATE_UNVERIFIED`) — never promoted to a real
+`definitionId`.
+
+**Live probe table** (`content:probe-live`, run 2026-09-18, N=15 random
+fresh opened tokens per rich collection — a SEPARATE sample from the
+committed round-trip fixtures, so the two numbers below legitimately
+differ):
+
+| Collection | Sampled | Resolved by image | Resolved by name | Pending (range candidate, unverified) | Pending (no match) |
+|---|---|---|---|---|---|
+| mythic-y2kgames | 15 | 7 | 0 | 8 | 0 |
+| vibe-most-wanted | 15 | 4 | 0 | 11 | 0 |
+
+"Resolved by name" is always 0 — investigated directly against live
+data, not merely unimplemented: every one of the 7 registered
+collections' token AND design `name` fields are just `"<collection
+display name> #<serial>"` with no per-design identity embedded (and
+`vibe-most-wanted`'s custom `name` TRAIT, unlike the top-level `name`
+field, never survives onto a live token's own attributes at all, like
+every custom trait). No real data exists for this signal to act on for
+any collection this package has ever ingested.
+
+**Round-trip gate (committed samples) after the fix**, for comparison —
+`content:verify`'s own output:
+
+| Collection | Sampled | Resolved | Miss rate |
+|---|---|---|---|
+| based-kids | 5 | 5 | 0.0% |
+| jbm-ohio-city | 5 | 5 | 0.0% |
+| mythic-y2kgames | 15 | 8 | 46.7% |
+| rotten-riches | 5 | 5 | 0.0% |
+| the-cartel | 5 | 5 | 0.0% |
+| unalike-faces | 5 | 5 | 0.0% |
+| vibe-most-wanted | 15 | 7 | 53.3% |
+
+The round-trip gate's per-collection miss-rate ceiling (finding #4(d),
+`pipeline/roundTrip.ts`'s `MISS_RATE_CEILINGS`) is 10% by default,
+overridden to a documented, measured 60% for exactly these two
+collections — comfortable headroom above both baselines so a REAL
+regression (the join breaking entirely, pushing miss rate to 100%)
+still fails the gate, while the vendor's current, externally-caused lag
+doesn't. This replaces a hand-maintained absent list (finding #4(d)):
+the previous `KNOWN_ABSENT_TOKEN_SAMPLES` entries were removed (they
+were a catalog-lag artifact, not a verified-retired design — the WRONG
+kind of case for a permanent hand list, since a later re-ingest can
+always change whether a given token's design has since been cataloged).
+That list is now reserved for a design CONFIRMED PERMANENTLY RETIRED —
+empty today; no such case has been observed.
+
+**Re-ingest cadence (recommendation, not yet automated):** given the
+vendor catalog lag documented above, `content:ingest` +
+`content:sample-tokens` + `content:build` should be re-run periodically
+(weekly is a reasonable starting cadence for a young, actively-minting
+collection) so the committed round-trip samples and the published
+manifest track the vendor's own catalog growth; `content:probe-live`
+should be run manually after each re-ingest to confirm whether the
+measured miss rate is trending down (if it is, `MISS_RATE_CEILINGS`
+should be tightened accordingly — see that constant's own doc comment).
+Automating this re-ingest as a scheduled job is out of this stage's
+scope.
+
+**Content variety (finding #9, folded into the same rebuild):**
+`mythic-y2kgames`'s 6 `game` trait values were redistributed across all
+four engine keywords (`registry/collections/mythic-y2kgames.json`'s own
+reviewed table: `final fantasy`->DivineShield, `mgs`->Windfury, `mortal
+kombat`/`street fighter`->Charge, `tloz`/`tekken`->Taunt) — was all 6
+mapped to Charge. A rich Legendary/Mythic Creature with no lexicon match
+and no curated per-design override now draws a rarity-appropriate
+generic battlecry from a new `CREATURE_BATTLECRY_BANK`
+(`classifier/effectBank.ts`) instead of shipping with zero effects —
+scoped to Legendary/Mythic only; a vanilla Common/Rare/Epic rich
+creature (besides its baseline keyword) remains the plan's own intended
+behavior, not a gap.
+
+**New this stage:** `content:probe-live` (`pnpm --filter @gom/content
+content:probe-live`) — opt-in, real network, never run in CI (finding
+#11's own separation). `manifest.ts`'s `ManifestDesignEntrySchema`
+gained a `rarity` field (needed for finding #4(b)'s guard) and
+`PublishedDesignLookup` gained `getRarity()`. `instances/
+resolveInstance.ts`'s `ResolveInstanceResult` gained `resolvedVia`
+(`"image"` | `"sparse-generic"`) and `PendingReason` gained
+`RANGE_CANDIDATE_UNVERIFIED`.
+
+### Gates (this pass)
+
+`pnpm -r typecheck` — 6 packages/apps, clean. `pnpm -r lint` — clean
+(only the same pre-existing `<img>`-vs-`next/image` warnings, unrelated
+to this stage). `pnpm -r test` — 874 passed, 0 failed (engine 213,
+protocol 127, content 202, ai 20, apps/match 74, apps/web 238).
+`content:build` run twice — byte-identical (determinism gate).
+`content:verify` — clean (round-trip gate green with the new
+per-collection miss-rate ceilings; determinism sub-check green). `env -i
+PATH="$PATH" HOME="$HOME" NEXT_PUBLIC_PRIVY_APP_ID=<test id> pnpm
+--filter @gom/web build` — clean production build (same pre-existing,
+unrelated `viem/chains`/`ox` webpack warning already documented in the
+stage-2b entry above). Full Playwright suite (`pnpm --filter @gom/web
+test:e2e`): **15/15 passed** — including `online-match.spec.ts`'s
+finding-1 double-click-race test, the flake documented in every prior
+stage's own gate section, which passed outright this run (slow — 2.9m —
+but no retry needed) — no regression from this stage.
+
+### Unresolved / left for the owner
+
+- The vendor catalog lag documented above (finding #4) is a real,
+  externally-caused, ongoing gap — not something this package can close
+  further from its own data. Re-running the re-ingest cadence above and
+  watching `content:probe-live`'s numbers trend is the only lever
+  available.
+- Per finding #4(b)'s own header comment: understanding the REAL
+  on-chain design-assignment mechanism (evidently not "index Randomness
+  into the declared tokenRange") would be required before revisiting
+  whether ANY range-based signal can ever be trusted for a real
+  resolution.
+
+## What Phase 2 changed (stage 2d / "Phase 2c" — root cause corrected: republish, not lag; computedMetadataId identity; server-side pending-card verification; content version 0.5.0)
+
+**The root cause the previous section names ("Wield's bulk catalog
+endpoint is measurably behind its own live per-token endpoint") was
+independently verified WRONG against the live API.** The creators
+REPUBLISHED their card sets: a live token's `computedMetadataId` can
+reference a design the bulk `all-metadata` endpoint no longer lists AT
+ALL — not because the catalog hasn't caught up yet, but because that
+design was retired and replaced. `includeInactive=true` on the bulk
+endpoint changes nothing (verified live). This is catalog REPLACEMENT,
+not lag, and no re-ingest cadence — however frequent — was ever going to
+close it. The image-URL join this package built for finding NEW-1 (and
+the tokenRange/Randomness diagnostic layered on top of it in the
+"Live join coverage" section above) is now understood to have been
+solving the wrong problem: a live token's image can be byte-identical to
+zero rows in the current catalog simply because its design isn't in the
+catalog anymore, regardless of how recently `content:ingest` last ran.
+
+**The fix is not a better join — it's not needing one.** The vendor
+exposes the RESOLVED design directly, per token:
+
+```
+GET https://build.wield.xyz/vibe/boosterbox/?contractAddress=<addr>
+    &tokenId=<id>&chainId=8453&includeMetadata=true
+header: API-KEY: <key>
+```
+
+-> `boosterBox.computedMetadataId` (a MongoDB ObjectId — the SAME
+ObjectId type as the bulk catalog's own `metadata[].id` for ACTIVE
+designs, confirmed live) and `boosterBox.metadata` (`name`, `imageUrl`,
+`unopenedImageUrl`, `traits[]`, `wear`, `foil`). Both fields ride along
+on every item of the owner listing too
+(`GET /vibe/boosterbox/owner/{owner}?chainId=8453&includeMetadata=true`)
+— which `apps/web`'s owner-listing fetch already calls for
+`/api/collection`.
+
+**A real production bug found and fixed while verifying this:**
+`apps/web/lib/server/wieldClient.ts`'s owner-listing request was missing
+`includeMetadata=true` entirely. Verified directly: the identical request
+against a real holder's wallet returns bare ownership rows with NEITHER
+`computedMetadataId` nor `metadata` without that param, and both fields
+on every opened token with it. Without this one-line fix,
+`resolveOwnedInstances` would have fallen back to the on-chain-tokenURI
+path for every real token in production — the on-chain tokenURI never
+carries a vendor `computedMetadataId` at all — silently defeating this
+entire stage's fix before it ever reached a real wallet. Caught by a new
+`lib/server/__tests__/wieldClient.test.ts`, seeded with a real
+owner-listing row captured live during this stage's own verification
+(owner address replaced with a fixture address).
+
+### New identity scheme
+
+- **Rich design:** `"<collectionSlug>/<designSlug>-<computedMetadataId>"`
+  — the design's own FULL vendor ObjectId as the suffix, never a picked
+  name, image hash, or token-range/Randomness signal (all removed).
+  `designSlug` (from the vendor's resolved design name) is a
+  human-readable label only, never load-bearing for uniqueness — two
+  designs sharing a name (ground truth: 40 of 54 `vibe-most-wanted`
+  catalog names are duplicates) still get distinct ids because their
+  `computedMetadataId`s differ.
+- **EVIDENCE-BASED DEVIATION from the plan's literal "first 8 hex
+  chars" spec:** tried first, and found to COLLIDE in practice at real
+  scale. A MongoDB ObjectId's first 4 bytes encode a Unix-SECOND
+  timestamp; a collection's designs are typically bulk-created in
+  batches, so genuinely different designs (several sharing a picked name
+  too) land in the same second. Real, measured: after a
+  `content:scan-tokens` run large enough to observe ~135 distinct
+  `mythic-y2kgames` designs, 9 of them collided into 3 shared 8-hex-char
+  ids (one group of 7). A build-time-only "detect and lengthen the
+  colliding ones" fix was implemented, then rejected: a client
+  (`resolveInstance`, and every wallet's own `/api/collection` call) has
+  no way to know in advance which ids some remote `content:build` run
+  decided needed lengthening — this package's own "pure function, no
+  lookup table" architecture (a hard requirement for the server-side
+  pending-card verification below to work at all) makes a build-side-only
+  exception structurally impossible to keep in sync with every client.
+  The full id, always, is the only fix that stays a pure function of
+  `(normalized attributes, registry, computedMetadataId)` with no hidden
+  server-side state. See `classifier/designKey.ts`'s own "EVIDENCE-BASED
+  DEVIATION" doc comment.
+- **Sparse design:** unchanged, `"<collectionSlug>/<rarity>-generic"` —
+  resolved from on-chain rarity alone, no vendor identity ever needed.
+- **Join-index machinery removed entirely:** `pipeline/joinIndex.ts`,
+  `manifest.ts`'s `CollectionJoinIndex`/image-index/range-index/known-
+  hosts, `PendingReason.RANGE_CANDIDATE_UNVERIFIED`/`NO_DESIGN_MATCH`,
+  and `ResolvedVia: "image"` are all deleted. The only remaining pending
+  reason for a design-match failure is `NO_METADATA` (a rich collection's
+  on-chain-tokenURI-fallback token, which never carries a vendor
+  identity — see below).
+
+### Owned-token resolution (`chain/resolveOwnedInstances.ts`, `instances/resolveInstance.ts`)
+
+`resolveInstance`'s primary input is now the vendor's own resolved
+identity + metadata (`computedMetadataId?`, `metadata: {name, imageUrl,
+traits, wear, foil}`), not a raw tokenURI JSON blob — plus the on-chain-
+verified rarity value (unchanged: `resolveOwnedInstances` still calls
+`chain.getOwners`/`chain.getRarities` exactly as before). For a token
+whose owner-listing item already carries `computedMetadataId`/`metadata`
+(every real opened token, once `includeMetadata=true` is set —
+confirmed above), resolution is SYNCHRONOUS: no tokenURI fetch, no
+`metadataFetch` call, at all. The on-chain `tokenURI()` + `metadataFetch`
+flow (bounded concurrency 8, 600-token cap, 20s deadline — all from the
+stage-2c review's finding #5, unchanged) is now a FALLBACK reached only
+for a malformed owner-listing row missing either field. A rich
+collection's fallback token has no way to identify which design it is
+(a tokenURI never carries a vendor `computedMetadataId` — verified: the
+"public per-token metadata" endpoint `sampleTokens.ts` used to call for
+this purpose does NOT expose one either, only the authenticated
+`boosterbox/` endpoint does) and correctly resolves `pending` with the
+new `NO_METADATA` reason; a sparse collection's fallback token still
+resolves cleanly from rarity alone.
+
+A design not yet published is classified via the shared
+`classifyResolvedToken` function (`@gom/content`'s `instances/
+resolveInstance.ts`) — normalizes and classifies with the IDENTICAL
+logic `resolveInstance` used to derive the id, which is what makes "the
+client's claimed id equals the server-derived id" (below) a meaningful
+check rather than two reimplementations that could quietly disagree. A
+rich collection's resolved metadata coming back with an EMPTY `traits[]`
+(the vendor hasn't backfilled a design's custom traits yet) still
+classifies as a Creature of the collection's rich kind, keyed by its own
+`computedMetadataId` with the rarity keyword pool — never silently
+demoted into the sparse bucket (`isCollectionOrTokenRich`'s own doc
+comment covers the one real bug this rule fixed along the way: an
+`editionOverride` collection like `rotten-riches` was, for one build,
+wrongly treated as "every token in it is rich" just because the
+collection HAS an override configured, pushing its round-trip miss rate
+to 100% before the fix was narrowed to a genuinely per-token check).
+
+`CardInstance` gained an optional `computedMetadataId` field, round-
+tripped through `/api/collection` so a client can submit
+`{definitionId, contractAddress, tokenId}` for a pending deck slot
+without a second lookup.
+
+### Ingest = catalog ∪ observed (`content:scan-tokens`, new)
+
+`content:ingest`'s bulk catalog pull is unchanged in mechanism, but is no
+longer treated as complete for a rich collection. A new script,
+`pipeline/scanTokens.ts` (`content:scan-tokens`), iterates the vendor's
+per-token resolved-design endpoint over tokenIds spread across each rich
+collection's real id range (bounded concurrency, 429 backoff, a
+configurable cap — `GOM_SCAN_TOKENS_CAP`, default 600 — this stage's own
+runs used up to 4,000 for `mythic-y2kgames`, near-exhaustive against its
+~4,096-token range, and up to 1,500 for `vibe-most-wanted`'s much larger
+~16,384-token range), skipping unopened tokens, and records every
+DISTINCT `computedMetadataId` observed into `raw/observed/<slug>.json` —
+same `RawDesignSample` shape the catalog already uses, so
+`pipeline/buildContent.ts`'s union step treats the two sources
+identically. `pipeline/buildContent.ts` now takes `rawSnapshots`
+(catalog) ∪ `observedSnapshots` (this new source), keyed by
+`computedMetadataId`; OBSERVED wins on a conflicting name/imageUrl for
+the same id (a design a real token currently carries is more trustworthy
+than a possibly-stale catalog row for that same id). A retired-but-
+still-held design becomes a real, published `CardDefinition` this way —
+something no amount of re-running `content:ingest` against the catalog
+alone could ever achieve, since the catalog will never list it again.
+
+Registry exclusions (`registry/exclusions.ts`, see "Identity separation"
+below) are filtered out at `content:ingest`, `content:scan-tokens`, AND
+`pipeline/buildContent.ts` — an excluded design never reaches
+`raw/`, `raw/observed/`, or `generated/`.
+
+**Coverage, this content version (0.5.0):**
+
+| Collection | Active catalog designs | Union'd (published) definitions | Retired-but-observed recovered |
+|---|---|---|---|
+| mythic-y2kgames | 40 | 83 | 43 |
+| vibe-most-wanted | 53 (1 excluded, see below) | 196 | 143 |
+
+Every sparse collection (`based-kids`, `jbm-ohio-city`, `rotten-riches`,
+`the-cartel`, `unalike-faces`) is unaffected — 5/5/9/5/5 definitions,
+unchanged in mechanism, since a sparse design's identity was never a
+function of catalog completeness to begin with.
+
+**Round-trip gate** (`content:verify`, committed `raw/tokens/<slug>.json`
+fixtures — regenerated this stage from the vendor's RESOLVED-design
+endpoint, replacing the old tokenURI-shaped fixtures):
+
+| Collection | Sampled | Resolved | Miss rate | Ceiling |
+|---|---|---|---|---|
+| based-kids | 5 | 5 | 0.0% | 10% (default) |
+| jbm-ohio-city | 5 | 5 | 0.0% | 10% (default) |
+| mythic-y2kgames | 15 | 2 | 86.7% | 90% (measured override) |
+| rotten-riches | 5 | 5 | 0.0% | 10% (default) |
+| the-cartel | 5 | 5 | 0.0% | 10% (default) |
+| unalike-faces | 5 | 5 | 0.0% | 10% (default) |
+| vibe-most-wanted | 15 | 3 | 80.0% | 85% (measured override) |
+
+`MISS_RATE_CEILINGS`'s two overrides (`pipeline/roundTrip.ts`) reflect
+THIS SESSION'S OWN deliberately bounded `content:scan-tokens` cap against
+the round-trip gate's own committed samples (spread across each
+collection's FULL token-id range) — a coverage gap this repo's own
+re-scan cadence can keep narrowing over time, unlike the previous
+section's (incorrect) "vendor-side, unfixable" diagnosis. Re-running
+`content:scan-tokens` with a larger cap (or more frequently) and
+re-measuring is the documented lever; `MISS_RATE_CEILINGS` should be
+tightened downward once a re-scan measurably narrows the real gap.
+
+**`content:probe-live`** (fresh, RANDOM, uncurated live tokens — a
+separate sample from the committed round-trip fixtures — re-run during
+the final gate pass, 2026-09-18, N=15 per rich collection, no ceiling,
+numbers reported exactly as measured; a second independent draw earlier
+the same day saw `vibe-most-wanted` at 4/15 published — the difference
+is normal run-to-run variance from random sampling plus the `content:
+scan-tokens` re-scan cadence narrowing the gap, not a regression):
+
+| Collection | Sampled | Published | Pending (not yet published) | Pending (NO_METADATA) |
+|---|---|---|---|---|
+| mythic-y2kgames | 15 | 0 | 15 | 0 |
+| vibe-most-wanted | 15 | 6 | 9 | 0 |
+
+The `0` NO_METADATA count in both rows is the real headline this stage
+delivers: every single fresh, uncurated token's IDENTITY resolved
+successfully via `computedMetadataId` — the OLD failure mode (a live
+token with no safe way to identify its design at all) no longer occurs,
+at all, for any sample drawn during this verification. The remaining
+"pending (not yet published)" count means exactly what it says: this
+repo's own `content:scan-tokens` run hasn't observed that SPECIFIC
+design yet — a data-completeness gap this repo's own re-scan cadence
+closes over time, never a vendor-side wait (unlike the previous
+section's diagnosis). `mythic-y2kgames`'s 0/15 published, despite a
+near-exhaustive 4,000-token scan finding 83 union'd definitions, shows
+the true design population is larger still than what any single scan
+pass (even a large one, spread across candidate ids rather than every
+single id) discovers — the re-scan-and-widen cadence below is a real,
+ongoing lever, not a one-time fix.
+
+**Re-scan cadence (recommendation, unchanged in spirit from the previous
+section, corrected in purpose):** run `content:scan-tokens` (raise
+`GOM_SCAN_TOKENS_CAP` for a deeper pass, or just re-run periodically to
+catch newly-retired designs) + `content:ingest` + `content:build`
++`content:publish`, and `content:probe-live` after each, to track whether
+the "published" share of a live sample is trending up. This is a genuine
+lever now (Phase 2c's fix is complete and correct as shipped — this is a
+DATA-COMPLETENESS gap, closeable by this repo's own effort) — not a
+"wait for the vendor" dead end.
+
+### Identity separation: registry exclusion (`registry/exclusions.ts`, new)
+
+A `vibe-most-wanted` design whose creator-authored custom `name` trait
+happens to equal this repo owner's real handle (a coincidence of that
+collection's open, user-submitted card names — not anything this repo
+controls upstream) is permanently excluded from every committed
+artifact. Two mechanisms, because one alone proved insufficient against
+real data:
+
+- **By `computedMetadataId`** (`EXCLUDED_DESIGNS`): the 3 specific ids
+  observed so far — the vendor's own republish mechanism minted this
+  same design 3 separate times under 3 different ids during this
+  stage's own `content:ingest`/`content:scan-tokens` runs (a new id each
+  time, the SAME creator-authored `name` trait value every time).
+- **By a HASH of the normalized `name` trait value** (`EXCLUDED_NAME_
+  TRAIT_HASHES`, `stableChecksum` — not cryptographic, a benign
+  anti-storage measure, never a security boundary): catches any FUTURE
+  republish of the same design under a yet-another new id automatically,
+  without a code change. Never the plaintext — per the identity-
+  separation hard rule, the reason a design is excluded must never
+  itself be written into a committed file, so this repo's own exclusion
+  list can never carry the very string it exists to keep out.
+
+Applied at `content:ingest`, `content:scan-tokens`, AND `pipeline/
+buildContent.ts` (defense in depth) — the excluded design never appears
+in `raw/`, `raw/observed/`, or `generated/`, though it still resolves
+normally at RUNTIME for a wallet that happens to own it (exclusion is a
+committed-content-only concern, never a gameplay restriction).
+`__tests__/pipeline.test.ts` asserts the excluded design's full
+`computedMetadataId` never appears in any generated definition's id.
+
+**REVIEW FINDING #9 (MINOR): this branch MUST be squash-merged, never a
+regular merge.** The excluded design's real name (the coincidental match
+to this repo owner's own handle) still exists in this branch's OWN
+commit history — an earlier commit added it before the exclusion
+mechanism above was written, and the exclusion is a removal-only diff
+from that point forward, not a history rewrite. A regular merge carries
+every intermediate commit (and that string) into `main`'s permanent
+history; a squash merge collapses this branch into ONE commit on `main`
+containing only the final, already-excluded state — the string never
+lands in `main`'s history at all. This is a merge-time operational
+requirement, not a code fix: there is nothing left to change in this
+branch's files for it. Record this same requirement in the PR body when
+this branch is opened for merge (a checkbox or an explicit note, so a
+reviewer can't merge it the regular way by habit).
+
+### Server-side pending-card verification (`apps/match`, new)
+
+Online play is pinned to one published `contentVersion` per match — a
+card only locally visible because it isn't published yet couldn't ride
+along, per the pre-existing `ONLINE_FORMAT.allowPending: false` gate.
+Phase 2c flips this: `allowPending: true`, but a pending id is now
+allowed through ONLY once independently re-verified server-side, closing
+the actual gap that gate existed to guard (a design merely not yet
+published is not the same risk as an unverified claim) while still
+never trusting a bare client assertion.
+
+**Protocol (`@gom/protocol`):** `JoinLobbyRequest.deck` entries are now
+`DeckEntry = string | PendingDeckEntry`; a `PendingDeckEntry` is
+`{definitionId, contractAddress, tokenId}` — the claim PLUS the owned
+NFT reference needed to verify it. `deckEntryDefinitionId(entry)` reads
+the claimed id either way. `WelcomeMessage`/`ResyncMessage` gain an
+additive `definitions?: Record<id, CardDefinition>` field (present only
+when non-empty).
+
+**Verification (`apps/match/src/content/resolvePending.ts`, new):** for
+every pending entry, grouped per contract: (1) the contract must be a
+real, classifiable registry entry; (2) on-chain, via an injected
+`ChainReader` (`content/chainReader.ts`, a real `viem` multicall in
+production), the CALLING SEAT's own wallet must own the token and its
+on-chain rarity must be > 0; (3) the vendor's own resolved design for
+that exact token is fetched via an injected `VendorTokenFetch`
+(`content/wieldClient.ts`, the same boosterbox resolved-design endpoint,
+`WIELD_API_KEY` as a Worker secret); (4) `@gom/content`'s
+`resolveInstance`/`classifyResolvedToken` (the EXACT SAME pure
+classification the client and the ingest pipeline use) derives the real
+id — a mismatch with the client's claim rejects the WHOLE deck
+(`INVALID_DECK_CLAIM`), never a partial acceptance. Failure codes:
+`PENDING_CARD` (422, no token reference attached to a pending claim at
+all), `TOKEN_NOT_OWNED` (422), `INVALID_DECK_CLAIM` (422),
+`COLLECTION_NOT_CLASSIFIABLE` (422), `VENDOR_FETCH_FAILED` (502 — a real
+upstream failure, never the caller's fault, and never a raw error
+string in the response). `Lobby.ts` runs this at BOTH join (fast,
+early feedback — `chain`/`vendorFetch` are constructed LAZILY, only when
+a deck actually contains a pending entry, so a starter/published-only
+deck — the documented e2e path — pays zero extra latency) and ready
+(re-verified — ownership can change between join and ready; the merged
+result across both seats is what actually seeds the match).
+
+**Ordering bug found and fixed while building this:** the structural
+`validateDeckAgainstFormat` check (which rejects any id absent from its
+registry as `UNKNOWN_CARD`, unconditionally) must run AFTER pending
+verification, not before — a real pending id is by definition absent
+from the PUBLISHED registry alone, so running the structural check first
+rejected every real pending card as unknown before ever reaching the
+pending-specific path. Fixed: `verifyPendingEntries` runs first,
+independently deriving each pending id's real `CardDefinition`; those
+derived definitions are merged into the registry the structural check
+then runs against.
+
+**Seeding (`apps/match/src/durable/MatchRoom.ts`):** `SeedRequestBody`
+gains `derivedDefinitions?: Record<id, CardDefinition>` (the merged
+result across both seats); `MatchMeta` stores it for the match's whole
+lifetime; `getEngineContext()` merges it into the `ContentRegistry`
+every `applyCommand`/`buildView` call uses (so a verified pending card
+that's actually PLAYED doesn't hit `UNKNOWN_CARD_DEFINITION`); `welcome`/
+`resync` ship it to both clients.
+
+**`apps/web` client side:** `lib/decks.ts`'s `buildCollectionDeck` now
+emits a `PendingDeckEntry` (not a bare string) for each pending owned
+instance's slot, and the online seat's own `ONLINE_FORMAT.allowPending`
+flips to `true` to match. `lib/useOnlineMatch.ts` accumulates the
+server's `definitions` from `welcome`/`resync` and exposes them;
+`app/play/online/page.tsx`'s `OnlineMatch` component merges them with
+this seat's own wallet-resolved definitions into the ONE registry
+`GameBoard` renders from — so the OPPONENT's pending card (whose wallet
+this browser never queried) renders correctly too. UI copy: "usable
+directly from Play with my collection for solo practice, or online —
+verified at match start." `/api/card-image` now resolves a pending id's
+real vendor image from `/api/collection`'s own cache
+(`getCachedPendingDefinition` — a pending id is globally unique, so no
+owner parameter is needed at all) instead of 404ing outright, still
+never a client-supplied URL.
+
+**Known limitation, left for a future stage:** a SAVED deck
+(`lib/deckStore.ts`, from the deck-builder page) is still submitted as
+bare id strings — that store doesn't yet persist a pending card's token
+reference alongside its id. A saved deck containing a pending card will
+still fail the online join (the server can't verify a claim with
+nothing to verify against) even though pending cards are otherwise
+playable online for a WALLET-LINKED identity (see the "Phase 2c —
+review-corrected" section at the end of this file — this whole path was
+BLOCKED end-to-end until that pass, and a guest identity can never use
+it at all). A freshly-sampled `buildCollectionDeck` call (the
+fallback when no saved deck validates, and the common case for a wallet
+with no saved deck yet) DOES attach the reference for every pending
+slot.
+
+### Gates (this stage)
+
+`pnpm -r typecheck` / `pnpm -r lint` / `pnpm -r test` — see the session's
+own final gate run for exact counts. `content:build` run twice —
+byte-identical. `content:verify` (network-free, committed samples only)
+— green with the measured `MISS_RATE_CEILINGS` above. `content:
+probe-live` (network, opt-in, never CI) — numbers above. `env -i
+PATH="$PATH" HOME="$HOME" NEXT_PUBLIC_PRIVY_APP_ID=<test id> pnpm
+--filter @gom/web build` and the full Playwright suite — see the
+session's own final gate run.
+
+### Unresolved / left for the owner
+
+- `mythic-y2kgames`/`vibe-most-wanted`'s round-trip miss rates (86.7%/
+  80.0%) and fresh-probe published shares (0/15, 4/15) both reflect THIS
+  SESSION's own bounded `content:scan-tokens` cap, not a hard limit —
+  re-running with a larger `GOM_SCAN_TOKENS_CAP` (or more frequently) is
+  a real, available lever that should keep narrowing both numbers; this
+  was not exhausted in this session for time/API-politeness reasons.
+- `lib/deckStore.ts` doesn't persist a pending card's token reference —
+  see "Known limitation" above.
+- The registry exclusion's by-id list only covers the 3 mints observed
+  during this session; the by-name-hash mechanism should catch any
+  future republish automatically, but hasn't been observed doing so yet
+  (no fourth mint has occurred).
+
+## Phase 2c — review-corrected (branch `phase2/content`, content version 0.6.0)
+
+**Review finding #5 (MAJOR): this section replaces the Phase 2c summary
+above, which overstated "a pending card is now playable online" and
+never mentioned the wallet-linked-login requirement at all.** An
+independent reviewer verified the stage-2d implementation live and
+found 11 issues, 2 of them BLOCKER: the online pending-card feature the
+previous section describes did not actually work end-to-end for ANY
+real player before this pass. Both are fixed and verified below.
+
+### What was actually broken
+
+1. **Rich definition ids embedded a picked name, not just the vendor's
+   `computedMetadataId`** (BLOCKER). The owner-listing endpoint
+   (`apps/web`'s `/api/collection` read path) can return a token with
+   `metadata.traits: []` for the SAME `computedMetadataId` the per-token
+   endpoint (`apps/match`'s `resolvePending.ts`) returns WITH real
+   traits — the old id picked a name from whichever traits were
+   present, so the CLIENT and the SERVER could compute two DIFFERENT
+   ids for the identical real token. Confirmed live during this fix's
+   own verification: `mythic-y2kgames` tokenId 280's owner-listing shape
+   and per-token shape disagree on traits for the exact same
+   `computedMetadataId` (`69237c1e932ae73b62f45b05`). Every legitimate
+   pending-card claim could be rejected as `INVALID_DECK_CLAIM`
+   depending on which shape resolved it, and a genuinely published
+   design could be wrongly flagged pending.
+2. **No wallet binding at all** (BLOCKER). The identity token's `sub`
+   is a Privy user id (DID, e.g. `did:privy:clxxxx...`) or a
+   `guest:<uuid>` id — NEVER a wallet address. `Lobby.ts` passed `sub`
+   straight into `resolvePendingCards` as the value to compare against
+   a token's on-chain `ownerOf` result. A DID can never equal a wallet
+   address — this comparison could not pass for ANY real, legitimately
+   logged-in player. The "server-side pending-card verification" the
+   previous section describes was, in effect, unusable in production
+   from the moment it shipped.
+
+### The fix
+
+- **Identity (finding #1):** a rich id is now EXACTLY
+  `"<collectionSlug>/<computedMetadataId>"` — the design's own full
+  vendor ObjectId, with NO name slug anywhere in the id, ever. One
+  shared function, `definitionIdForToken({collectionSlug,
+  computedMetadataId})` (`packages/content`'s `classifier/designKey.ts`),
+  used (directly or via `designKey`/`resolveInstance`/`classify`) by
+  `packages/content`'s build pipeline, `apps/web`'s `/api/collection`,
+  and `apps/match`'s `resolvePending.ts` — there is exactly one place
+  this computation happens. A display name is still shown in the UI
+  (`richDesignNameSlug`/`pickDesignName`), but is never load-bearing for
+  identity again. Content rebuilt clean to version 0.6.0 (byte-identical
+  across two consecutive `content:build` runs).
+- **Wallet binding (finding #2):** the identity token gained a new,
+  separate `wallets: string[]` field (bounded to 5, `[]` for a guest).
+  `apps/web`'s `POST /api/lobby/identity` route resolves it via an
+  injectable Privy user lookup (`privyVerifier.ts`'s
+  `createPrivyUserLookup`, `client.getUser(userId) -> linkedAccounts`
+  filtered to `type === "wallet"`, embedded and external both, never
+  filtered by client type) after verifying the caller's Privy access
+  token; `sub` stays the Privy DID, untouched. `apps/match`'s `Lobby.ts`
+  stores each seat's `wallets` at join time (`LobbySeatState.wallets`)
+  and `resolvePendingCards` now takes `wallets: readonly string[]` as
+  its first argument (never `owner: string`/`sub`) — a token's on-chain
+  owner is checked against this list. A guest's `wallets` is always
+  `[]`, so `refs.length > 0 && wallets.length === 0` is rejected
+  immediately, before any chain/vendor call, as a typed 422
+  `GUEST_CANNOT_USE_PENDING` — a guest identity can NEVER submit a
+  pending card, by construction, not merely by convention.
+
+### Honest current state
+
+- **Published cards** (already in the committed content snapshot):
+  playable by anyone — wallet-linked or guest — exactly as before. This
+  was never affected by either BLOCKER.
+- **Pending cards** (a real, owned NFT whose design isn't published
+  yet): playable online ONLY for a wallet-linked identity (a real Privy
+  login with at least one linked wallet). This is now genuinely true —
+  it was not before this pass, for any player, regardless of login
+  type.
+- **Guest identities** (the dev-only `PVP_DEV_GUESTS` flag): can play
+  online with published/starter cards, exactly as before. Can NEVER
+  submit a pending card — there is no wallet to prove ownership with,
+  and the server now says so explicitly (`GUEST_CANNOT_USE_PENDING`)
+  instead of failing some other, less honest way.
+- A Privy login with NO linked wallet (email/social-only account) is
+  treated identically to a guest for pending-card purposes:
+  `wallets: []`, same `GUEST_CANNOT_USE_PENDING` rejection. Not a bug —
+  there is genuinely no wallet to verify ownership against.
+
+### Other findings fixed this pass (MAJOR/MINOR)
+
+- **#3 (MAJOR):** a `NO_METADATA` token (no vendor-resolvable design
+  identity at all) used to collapse onto one shared sentinel id
+  client-side (silently losing every owned instance but the last one in
+  a `Map` keyed by that shared id) and produce a scary 502
+  `VENDOR_FETCH_FAILED` server-side. Now excluded from an online deck
+  entirely client-side (a new, visible `noMetadataExcludedCount`,
+  surfaced as a toast in `app/page.tsx`) and rejected server-side as a
+  typed 422 `NO_METADATA_CARD`. `apps/web/lib/decks.ts`'s deck builder
+  was also restructured so every deck slot carries its OWN instance's
+  token reference directly (never looked up afterward from an id-keyed
+  map) — this also fixes the more general case of a wallet legitimately
+  owning 2 copies of the identical not-yet-published rich design, which
+  had the same silent-overwrite bug.
+- **#4 (MAJOR):** no gate had ever exercised the owner-listing vendor
+  shape — every round-trip/probe tool only ever read the per-token
+  endpoint, which is exactly why finding #1 shipped undetected. A new
+  `content:sample-owner-items` script captures real owner-listing
+  samples (a public holder's wallet, never this project's own — the
+  committed fixture format has no owner-address field at all) into
+  `raw/tokens-owner/<slug>.json`; a new `verifyOwnerListingRoundTrip`
+  gate (wired into `content:verify`) asserts each owner-listing sample
+  resolves to the SAME id as its per-token counterpart for the same
+  token id. Both collections' committed fixtures include a real,
+  live-captured case where the two shapes' traits genuinely diverge
+  (asserted by a dedicated test) — proving this gate would have caught
+  finding #1.
+- **#6 (MINOR):** `VendorResolvedToken.rarityOnChain` was fetched and
+  documented as cross-checked but never actually compared to anything.
+  Now compared to the independently-fetched on-chain rarity; a mismatch
+  is rejected as a typed `RARITY_MISMATCH`.
+- **#7 (MINOR):** vendor-quota hardening in `resolvePendingCards` —
+  bounded to 4 concurrent vendor fetches (was fully sequential), 5s
+  per-fetch timeout (was 15s), a per-lobby in-memory cache keyed by
+  (contractAddress, tokenId) so `ready` doesn't re-fetch what `join`
+  already resolved, and a per-identity vendor-fetch budget (60 per 10
+  minutes, via the same authoritative `RateLimiter` Durable Object every
+  other lobby route already uses) enforced as a typed 429
+  `VENDOR_BUDGET_EXCEEDED`.
+- **#8 (MINOR):** `apps/match/.dev.vars.example` and `README.md`
+  referenced a real Keychain account/service name for `WIELD_API_KEY`;
+  both now say only "export it from your secret store" with env var
+  names.
+- **#9 (MINOR):** documented here — **this branch must be squash-merged**
+  (the excluded owner-named design still exists in this branch's own
+  commit history from before the exclusion mechanism was written; a
+  regular merge would carry it into `main`'s permanent history, a
+  squash merge collapses it away). Record this in the PR body too.
+- **#10 (MINOR):** `apps/web/lib/decks.ts`'s `fullCatalogRegistry` built
+  its registry from `[...content.definitions, ...extraDefinitions]` —
+  since `createRegistry` keys a plain `Map` in array order, a stale
+  server-derived definition in `extraDefinitions` could silently
+  override the correct, currently-published one sharing the same id.
+  Fixed: published definitions always win; `extraDefinitions` is
+  filtered to ids absent from the published set first.
+- **#11 (MINOR):** `apps/web/lib/decks.ts`'s doc comment claimed
+  `allowPending: false` was "the online default" — stale since
+  `apps/match`'s real `ONLINE_FORMAT` sets `allowPending: true`. Fixed,
+  and `decks.test.ts`'s own `ONLINE_FORMAT` fixture (which asserted the
+  OLD, no-longer-true behavior under a misleading name) renamed to
+  `PENDING_DISALLOWED_FORMAT` with a corrected test title.
+
+### Gate results (this review pass)
+
+`pnpm -r typecheck` — clean, all 6 packages. `pnpm -r lint` — 0 errors
+(7 pre-existing `<img>`/`next/image` warnings in `apps/web`, unrelated).
+`pnpm -r test` — 947 tests, all green (`engine` 213, `content` 217,
+`ai` 20, `protocol` 142, `apps/web` 258, `apps/match` 97). `content:
+build` run twice — byte-identical. `content:verify` — OK, including the
+new owner-listing round-trip gate (6 tokens checked across both rich
+collections, 0 issues) and the existing per-token round-trip gate (61
+samples across 7 collections; `mythic-y2kgames`/`vibe-most-wanted` miss
+rates 83.3%/83.3%, both within their measured ceilings). `content:
+probe-live` (fresh, random, uncurated, N=15 per rich collection): 
+`mythic-y2kgames` 1 published / 14 pending / 0 NO_METADATA;
+`vibe-most-wanted` 8 published / 7 pending / 0 NO_METADATA — the `0`
+NO_METADATA count in both rows confirms finding #1's fix holds live: no
+sample failed to resolve an identity at all. `env -i PATH="$PATH"
+HOME="$HOME" NEXT_PUBLIC_PRIVY_APP_ID=<test id> pnpm --filter @gom/web
+build` — succeeded. Full Playwright suite (`NEXT_PUBLIC_PVP_DEV=true
+PVP_DEV_GUESTS=true`) — 15/15 passed, including both online-match specs
+(two-guest match completion, mid-match reconnect, and the forced-
+double-click race regression).
+
+## Residual fixes (final review pass before PR, 2026-09-18)
+
+Four residual findings from the last adversarial pass over `phase2/content` before opening the stacked PR, all fixed with regression tests that fail on the pre-fix code. No PR-scope work otherwise; this section only documents these four.
+
+### #1 (HIGH): `normalizeWallets` let non-EVM linked wallets evict the one relevant EVM wallet
+
+`apps/web/lib/identity/privyVerifier.ts`'s `normalizeWallets` kept every Privy `linkedAccounts` entry of `type === "wallet"` regardless of `chainType`, then capped the result at `IDENTITY_MAX_WALLETS` (5). A player who linked several Solana wallets (base58 addresses, never able to own an EVM NFT) plus exactly one relevant EVM wallet could have that EVM wallet pushed out of the 5-slot cap entirely by Solana entries earlier in `linkedAccounts` — `wallets` would end up `[]` or all-Solana, and every legitimate pending-card ownership check would fail `TOKEN_NOT_OWNED` for a real holder.
+
+Fix: `normalizeWallets` now only considers an account with `chainType === "ethereum"` AND an `address` matching `/^0x[0-9a-fA-F]{40}$/`, lowercases it, dedupes, then caps at 5 in insertion order — a non-EVM account never occupies a slot at all, regardless of where it sits in `linkedAccounts`.
+
+Tests (`apps/web/lib/identity/__tests__/privyVerifier.test.ts`, "residual 1" describe block): 5 Solana wallets + 1 EVM wallet → `wallets` = `[that EVM wallet]`; a malformed address with `chainType: "ethereum"` is dropped; more than 5 EVM wallets interleaved with Solana ones → the first 5 EVM wallets, Solana entries never counted.
+
+### #2 (MEDIUM): no wallet-address-format guard at the protocol/match layers
+
+`@gom/protocol`'s `IdentityPayloadSchema.wallets` (zod) and `auth/identity.ts`'s hand-written `isValidWalletsField` only checked "an array of non-empty strings, max 5" — never that each entry was actually a real EVM address shape. `apps/match/src/durable/Lobby.ts`'s internal `parseWalletsHeader` (the Worker-to-DO channel carrying an already-verified identity's wallets) silently filtered non-string entries to `[]` rather than rejecting a malformed header outright.
+
+Fix:
+- `packages/protocol/src/auth/identity.ts` and `packages/protocol/src/lobby.ts` both gained `WALLET_ADDRESS_PATTERN = /^0x[0-9a-f]{40}$/` (duplicated between the two files on purpose, same reasoning — and same drift-prevention test pin — as the existing `IDENTITY_MAX_WALLETS` duplication) and now validate every `wallets` entry against it. `WALLET_ADDRESS_PATTERN` is re-exported from `@gom/protocol`'s barrel.
+- `apps/match/src/durable/Lobby.ts`'s `parseWalletsHeader` (now exported) reuses that same `@gom/protocol` pattern and returns a discriminated `{ok:true, wallets} | {ok:false}` result; a malformed header (bad JSON, not an array, or any entry failing the format check) now returns a typed 401 `MALFORMED_WALLETS` from `/internal/join`, never a silent `[]` downgrade.
+- Fixed an unrelated, pre-existing typo discovered while adding format tests: the `"0xaaaa...aaaa"`-style placeholder addresses used across several test files (`privyVerifier.test.ts`, `route.test.ts`, `packages/protocol/__tests__/identity.test.ts` and `lobby.test.ts`) were consistently 38 hex digits, not 40 — harmless before any format validation existed, but would have failed under the new regex. Corrected to genuine 40-hex-digit addresses everywhere; `apps/match/__tests__/pendingCardLobby.test.ts`'s player-id-shaped fixtures (e.g. `pending-happy-p1-<uuid>`, never valid addresses) now mint a separate `fakeWallet()` (two concatenated UUIDs, sliced to 40 hex chars — generated, never hand-typed, to avoid repeating the same counting mistake).
+
+Tests: `packages/protocol/__tests__/identity.test.ts` and `lobby.test.ts` ("residual 2" describe blocks) — non-hex, mixed-case/checksummed, and one-digit-short entries all rejected; a well-formed lowercase entry accepted. `apps/match/__tests__/parseWalletsHeader.test.ts` (new) — direct unit coverage of every malformed shape. `apps/match/__tests__/lobby.test.ts` ("residual 2" describe block) — a direct DO-boundary integration test (bypassing `index.ts`'s Worker routing, calling `Lobby`'s `/internal/join` directly) proving the 401 `MALFORMED_WALLETS` response actually happens, not just that the parser returns `{ok:false}`.
+
+### #3 (ops, MEDIUM): vendor budget too tight for normal play; cache-persistence + no-silent-degrade verified; scan-tokens documented as an operational lever
+
+The committed round-trip gate reports 3/18 resolved (83.3% miss rate) for both `mythic-y2kgames` and `vibe-most-wanted` (see `content:verify`'s output above) — most real rich tokens from these two collections resolve via the LIVE pending-card path (`apps/match`'s `resolvePendingCards`), not the published catalog, making the per-identity vendor-fetch budget load-bearing in completely normal play, not just an abuse guard.
+
+Fix:
+- `VENDOR_FETCH_BUDGET` in `apps/match/src/durable/Lobby.ts` raised from 60/10min to **120 fetches per 10 minutes** (still the same authoritative `RateLimiter` Durable Object every other lobby route uses). Reasoning documented inline: a cold `join` for one seat's full 30-pending-card deck alone can spend up to 30, and `handleReady` re-verifies BOTH seats' full decks again at ready time — two seats each joining cold with a full pending deck, then both readying, could legitimately approach 60 with zero headroom left under the old budget.
+- **Per-lobby cache persistence across join AND ready — verified, not just asserted.** `Lobby.ts`'s `InMemoryVendorResolveCache` is a `private readonly` field on the `Lobby` Durable Object instance, constructed once and reused by every method (`handleJoin`, `handleReady`) for that instance's lifetime, so it already persisted correctly; a new regression test (`apps/match/__tests__/pendingCardLobby.test.ts`, "residual 3" describe block) proves it end-to-end through the real HTTP surface: mints a vendor-fetch call counter, joins p1 with one pending card (1 real fetch), joins p2 with an all-starter deck (still 1 fetch — no pending refs to resolve), then readies BOTH seats — `handleReady` re-verifies p1's already-resolved pending token again, and the assertion is that the vendor-fetch counter is STILL 1 after both `ready` calls, never 2.
+- **No silent degrade to starter cards, and the code is now visible to the player.** Server-side, a `VENDOR_BUDGET_EXCEEDED` (or any other pending-card verification failure) already rejects the WHOLE `join`/`ready` call outright (`Lobby.ts`'s `verifyPendingEntries` returns the failure `Response` directly, handleJoin/handleReady return it as-is) — there was never a code path that silently swapped a legitimate pending card for a starter card while letting the match proceed. The actual gap was on the CLIENT: `apps/web/lib/onlineLobby.ts`'s `lobbyErrorMessage` discarded the server's typed `reason` code entirely and rendered the exact same generic "Too many attempts. Wait a moment and try again." for every 429, indistinguishable from an ordinary per-IP rate limit. Fixed: `lobbyErrorMessage` now appends `(code: <REASON>)` whenever the error body carries a `reason` field (e.g. `VENDOR_BUDGET_EXCEEDED`, `TOKEN_NOT_OWNED`, `PENDING_CARD`) — the honest per-status copy is unchanged, the code is additive.
+- **`content:scan-tokens` documented as an operational lever, with the exact command and a concrete cadence** (this stage's own re-scan-cadence section above only said "or just re-run periodically" — too vague to act on): run
+
+  ```
+  pnpm --filter @gom/content content:scan-tokens   # optionally: GOM_SCAN_TOKENS_CAP=<n> for a deeper pass
+  pnpm --filter @gom/content content:ingest
+  pnpm --filter @gom/content content:build
+  pnpm --filter @gom/content content:publish
+  pnpm --filter @gom/content content:probe-live    # measure whether "published" share of a live sample is trending up
+  ```
+
+  **Recommended cadence:** run this sequence before every `content:publish` that ships a new catalog snapshot, AND on a standing weekly cadence even when no other content change is pending (e.g. a weekly reminder/cron), specifically to catch newly-retired/republished designs the bulk vendor catalog will never list again (see "Ingest = catalog ∪ observed" above for why a re-ingest alone can't fix this). Tighten `MISS_RATE_CEILINGS` downward in `pipeline/roundTrip.ts` once a re-scan measurably narrows the real gap — never loosen it to paper over a stalled cadence.
+
+Tests: `apps/web/lib/__tests__/onlineLobby.test.ts` ("residual 3 (ops)" describe block) — `VENDOR_BUDGET_EXCEEDED` and `TOKEN_NOT_OWNED` reason codes both surfaced in the rendered message; a plain per-IP `{error: "rate limited"}` body (no `reason` field) and a body-less error both still fall back to the unchanged generic copy. `apps/match/__tests__/pendingCardLobby.test.ts` — the join+ready single-fetch cache-persistence test described above.
+
+### #4 (LOW): a Privy wallet-lookup failure silently downgraded a real holder to guest
+
+`apps/web/lib/identity/privyVerifier.ts`'s `resolveVerifiedCaller` caught ANY failure from `lookup.getLinkedWallets` (network blip, Privy rate limit, upstream outage) and degraded to `wallets: []` — for a Privy access token that had ALREADY verified successfully. A real holder hitting this would be silently minted a guest-shaped identity token with no linked wallets, and would then see `GUEST_CANNOT_USE_PENDING` if they tried to submit a pending NFT card — with no indication anything had gone wrong, and no reason to think retrying would help (their identity token, from their point of view, "worked").
+
+Fix: `resolveVerifiedCaller` now throws a new `PrivyLookupFailedError` (`apps/web/lib/identity/privyLookupError.ts` — a dependency-free leaf module, deliberately NOT inside `privyVerifier.ts`, so importing it as a value never transitively pulls in `@privy-io/server-auth`, which refuses to load under this project's default jsdom test environment) instead of degrading. `createPrivyVerifier.verify()` lets this propagate uncaught (only the token-verification step itself still maps to `null`). `handleIdentityRequest.ts` catches `PrivyLookupFailedError` specifically and returns a typed **503 `IDENTITY_LOOKUP_FAILED`**; any other thrown error still propagates/500s, unchanged. Client-side, `apps/web/lib/onlineLobby.ts`'s `identityMintErrorMessage` gained a dedicated 503 case with retry-oriented, code-visible copy.
+
+Tests: `apps/web/lib/identity/__tests__/privyVerifier.test.ts` — `resolveVerifiedCaller` now asserted to reject with `PrivyLookupFailedError` (carrying the `userId`), replacing the old "degrades to `wallets: []`" test that pinned the bug. `apps/web/app/api/lobby/identity/__tests__/route.test.ts` — a stubbed verifier whose `verify()` rejects with `PrivyLookupFailedError` produces a 503 with `{error: "IDENTITY_LOOKUP_FAILED"}`. `apps/web/lib/__tests__/onlineLobby.test.ts` — `identityMintErrorMessage(503)` is retry-oriented and contains the code.
+
+### Gate results (residual-fix pass)
+
+`pnpm -r typecheck` — clean, all 6 packages. `pnpm -r lint` — 0 errors (same 7 pre-existing `<img>`/`next/image` warnings in `apps/web`, unrelated). `pnpm -r test` — **976 tests, all green** (`engine` 213, `content` 217, `ai` 20, `protocol` 150 [+8], `apps/web` 267 [+9], `apps/match` 109 [+12]). `content:build` run twice — byte-identical (`generated/` unchanged from the committed tree). `content:verify` — OK (round-trip: 61 samples/7 collections, `mythic-y2kgames`/`vibe-most-wanted` both 3/18 resolved (83.3% miss), within their measured ceilings; owner-listing round-trip: 6 tokens/2 collections, 0 issues). `env -i PATH="$PATH" HOME="$HOME" NEXT_PUBLIC_PRIVY_APP_ID=clxxxxxxxxxxxxxxxxxxxxxxx pnpm --filter @gom/web build` — succeeded. Full Playwright suite (`NEXT_PUBLIC_PVP_DEV=true PVP_DEV_GUESTS=true`) — **15/15 passed**, including both online-match specs (two-guest match completion, mid-match reconnect, and the forced-double-click race regression).

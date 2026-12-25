@@ -1,0 +1,268 @@
+{
+  "collectionSlug": "vibe-most-wanted",
+  "contractAddress": "0xF14C1dC8Ce5fE65413379F76c43fA1460C31E728",
+  "chainId": 8453,
+  "samples": [
+    {
+      "tokenId": "1586",
+      "rarityOnChain": 1,
+      "computedMetadataId": "68dabec5a8f6e89234c3a08e",
+      "metadata": {
+        "name": "Vibe Most Wanted #5",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F48532394-43ef-46fa-49f1-c2ea600f6400%2Fpublic",
+        "traits": [],
+        "wear": "0.9297866779",
+        "foil": "Normal"
+      }
+    },
+    {
+      "tokenId": "2643",
+      "rarityOnChain": 1,
+      "computedMetadataId": "68dabec5a8f6e89234c3a094",
+      "metadata": {
+        "name": "Vibe Most Wanted #11",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa7a49109-1d1a-464f-9b72-0bc2e4ce3f00%2Fpublic",
+        "traits": [],
+        "wear": "0.8864423394",
+        "foil": "Normal"
+      }
+    },
+    {
+      "tokenId": "3072",
+      "rarityOnChain": 3,
+      "computedMetadataId": "68dabec5a8f6e89234c3a092",
+      "metadata": {
+        "name": "Vibe Most Wanted #9",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff4a4ef0e-d3af-44bc-4734-c8a1a7b0d100%2Fpublic",
+        "traits": [],
+        "wear": "0.2410535910",
+        "foil": "Normal"
+      }
+    },
+    {
+      "tokenId": "3171",
+      "rarityOnChain": 1,
+      "computedMetadataId": "68dabec5a8f6e89234c3a08e",
+      "metadata": {
+        "name": "Vibe Most Wanted #5",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F48532394-43ef-46fa-49f1-c2ea600f6400%2Fpublic",
+        "traits": [],
+        "wear": "0.6351215240",
+        "foil": "Normal"
+      }
+    },
+    {
+      "tokenId": "3700",
+      "rarityOnChain": 2,
+      "computedMetadataId": "68dabec5a8f6e89234c3a08c",
+      "metadata": {
+        "name": "Vibe Most Wanted #3",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb9f70c04-8c0b-414f-6a42-814657ef2a00%2Fpublic",
+        "traits": [],
+        "wear": "0.2517603250",
+        "foil": "Normal"
+      }
+    },
+    {
+      "tokenId": "6871",
+      "rarityOnChain": 2,
+      "computedMetadataId": "68e727bdf50a53c5464b596d",
+      "metadata": {
+        "name": "Vibe Most Wanted #9",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F477ea618-0054-4078-d5dd-81ad38c8cb00%2Fpublic",
+        "traits": [],
+        "wear": "0.9711806974",
+        "foil": "Normal"
+      }
+    },
+    {
+      "tokenId": "7168",
+      "rarityOnChain": 1,
+      "computedMetadataId": "68e727bdf50a53c5464b5971",
+      "metadata": {
+        "name": "Vibe Most Wanted #1",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F972c7568-7f9e-428b-b1a1-28a840847d00%2Fpublic",
+        "traits": [],
+        "wear": "0.8271945001",
+        "foil": "Normal"
+      }
+    },
+    {
+      "tokenId": "7452",
+      "rarityOnChain": 1,
+      "metadata": {
+        "traits": [],
+        "name": "Vibe Most Wanted #7",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F24969f85-7659-473d-deac-45f9b6dd5200%2Fpublic",
+        "wear": "0.5148589811",
+        "foil": "Normal"
+      },
+      "computedMetadataId": "68f56d0fba0108c6609aa24d"
+    },
+    {
+      "tokenId": "7453",
+      "rarityOnChain": 1,
+      "metadata": {
+        "traits": [],
+        "name": "Vibe Most Wanted #5",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F48532394-43ef-46fa-49f1-c2ea600f6400%2Fpublic",
+        "wear": "0.3441332151",
+        "foil": "Normal"
+      },
+      "computedMetadataId": "68f56d0fba0108c6609aa253"
+    },
+    {
+      "tokenId": "7455",
+      "rarityOnChain": 2,
+      "metadata": {
+        "traits": [],
+        "name": "Vibe Most Wanted #12",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fc0e67dfa-3b4a-4c14-7460-783866f87900%2Fpublic",
+        "wear": "0.5279960987",
+        "foil": "Normal"
+      },
+      "computedMetadataId": "68f56d0fba0108c6609aa24a"
+    },
+    {
+      "tokenId": "8192",
+      "rarityOnChain": 1,
+      "computedMetadataId": "68f56d0fba0108c6609aa24f",
+      "metadata": {
+        "name": "Vibe Most Wanted #1",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F972c7568-7f9e-428b-b1a1-28a840847d00%2Fpublic",
+        "traits": [],
+        "wear": "0.2952083957",
+        "foil": "Normal"
+      }
+    },
+    {
+      "tokenId": "9216",
+      "rarityOnChain": 1,
+      "computedMetadataId": "68f56d0fba0108c6609aa250",
+      "metadata": {
+        "name": "Vibe Most Wanted #2",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5bfa5c3a-28b5-4d12-987f-e21888379800%2Fpublic",
+        "traits": [],
+        "wear": "0.9504240969",
+        "foil": "Normal"
+      }
+    },
+    {
+      "tokenId": "10240",
+      "rarityOnChain": 4,
+      "computedMetadataId": "68f56d0fba0108c6609aa23f",
+      "metadata": {
+        "name": "Vibe Most Wanted #7",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F52f68b3b-44b9-4f74-861c-79ee10e45300%2Fpublic",
+        "traits": [],
+        "wear": "0.8684145521",
+        "foil": "Normal"
+      }
+    },
+    {
+      "tokenId": "11264",
+      "rarityOnChain": 1,
+      "computedMetadataId": "69158918b63658083bd2d0fb",
+      "metadata": {
+        "name": "Vibe Most Wanted #4",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F811a5f12-e163-40ba-4c7d-08ed8b8bda00%2Fpublic",
+        "traits": [
+          {
+            "key": "name",
+            "value": "filthy"
+          },
+          {
+            "key": "crime",
+            "value": "He got the intern hooked on feet"
+          }
+        ],
+        "wear": "0.5607433117",
+        "foil": "Normal"
+      }
+    },
+    {
+      "tokenId": "12288",
+      "rarityOnChain": 1,
+      "computedMetadataId": "6942f2390922a7377a3363dc",
+      "metadata": {
+        "name": "Vibe Most Wanted #6",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F869c891c-0b23-4ff9-6ad0-649159956200%2Fpublic",
+        "traits": [
+          {
+            "key": "name",
+            "value": "morlacos"
+          },
+          {
+            "key": "crime",
+            "value": "Fue encontrado con un bate de b\u00e9isbol en el culo"
+          }
+        ],
+        "wear": "0.2224075843",
+        "foil": "Normal"
+      }
+    },
+    {
+      "tokenId": "13312",
+      "rarityOnChain": 2,
+      "computedMetadataId": "694dabb0e3fa42c295af69f6",
+      "metadata": {
+        "name": "Vibe Most Wanted #9",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F477ea618-0054-4078-d5dd-81ad38c8cb00%2Fpublic",
+        "traits": [
+          {
+            "key": "name",
+            "value": "smolemaru"
+          },
+          {
+            "key": "crime",
+            "value": "Has a really creative mind for create collections"
+          }
+        ],
+        "wear": "0.5435964978",
+        "foil": "Normal"
+      }
+    },
+    {
+      "tokenId": "14336",
+      "rarityOnChain": 3,
+      "computedMetadataId": "696444b580e9326ad6afe90d",
+      "metadata": {
+        "name": "Vibe Most Wanted #2",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F5e98e983-bd6b-4d63-b39d-8707e5b7c000%2Fpublic",
+        "traits": [
+          {
+            "key": "name",
+            "value": "proxy"
+          },
+          {
+            "key": "crime",
+            "value": "no has creator coin"
+          }
+        ],
+        "wear": "0.7164845939",
+        "foil": "Normal"
+      }
+    },
+    {
+      "tokenId": "15360",
+      "rarityOnChain": 3,
+      "computedMetadataId": "69815149652fe76ed43ccf29",
+      "metadata": {
+        "name": "Vibe Most Wanted #3",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F2a3f2689-a6b6-4512-5a39-45b736281a00%2Fpublic",
+        "traits": [
+          {
+            "key": "name",
+            "value": "brian armstrong"
+          },
+          {
+            "key": "crime",
+            "value": "This mfer is clearly Clark Kent who shaved his head to look like Lex Luthor"
+          }
+        ],
+        "wear": "0.2226450928",
+        "foil": "Normal"
+      }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "collectionSlug": "the-cartel",
+  "contractAddress": "0xc0B02E8e9f56A449CcCDc83AE053B887f2E6eBDd",
+  "chainId": 8453,
+  "displayName": "The Cartel",
+  "policy": "generic",
+  "richTraitKeys": [],
+  "traitMappingRules": [],
+  "reviewedBy": "content-team",
+  "reviewedAt": "2026-09-17",
+  "notes": "Sparse: verified against the live Wield all-metadata endpoint (all 20 real designs, not a sample) -- zero carry any custom trait. BoosterDropV2 confirmed live. Classifies via the sparse Spell/Artifact roll + generic effect bank."
+}

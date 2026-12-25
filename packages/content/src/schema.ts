@@ -206,6 +206,18 @@ export const CardInstanceSchema = z.object({
   tokenId: z.string().min(1),
   definitionId: z.string().min(1),
   contentVersion: z.string().min(1),
+  /**
+   * Phase 2c: the vendor's own resolved design identity for this exact
+   * token (`vendor/objectId.ts`'s hex form) — present whenever
+   * `instances/resolveInstance.ts` had one available (i.e. NOT the
+   * on-chain-tokenURI fallback path). Round-trips through `/api/
+   * collection` so `apps/web` can submit `{definitionId, contractAddress,
+   * tokenId}` token references for a PENDING card's deck slot — the
+   * server independently re-derives the same id from these three fields
+   * (`apps/match`'s `resolvePending.ts`) rather than trusting the
+   * client's claim.
+   */
+  computedMetadataId: z.string().min(1).optional(),
   /** Cosmetic only (per the plan's classifier step 8) — free-form so this
    * schema doesn't have to guess whether a given collection reports wear
    * as a percentage, a tier string, or something else. */
@@ -217,6 +229,34 @@ export const CardInstanceSchema = z.object({
       name: z.string().min(1),
     })
     .optional(),
+  /**
+   * Stage 2a addition (`instances/resolveInstance.ts`): true when this
+   * instance's `definitionId` (a design key) is not yet present in the
+   * PUBLISHED content snapshot the instance was resolved against — a
+   * design that has been ingested/classified locally but not yet rolled
+   * into a released `contentVersion`, per the plan's "Art" rule ("`pending`
+   * cards render placeholder art until the next publish"). Absent (not
+   * `false`) for an instance resolved against a snapshot that already
+   * contains its design, so existing callers that never set this field
+   * (`adapters/legacyCards.ts`, every pre-stage-2a test fixture) are
+   * unaffected — this is an ADDITIVE, optional field, not a new
+   * requirement on every `CardInstance`.
+   */
+  pending: z.boolean().optional(),
+  /**
+   * Review finding #3 (MAJOR, new field): mirrors `instances/
+   * resolveInstance.ts`'s `PendingReason` — set to `"NO_METADATA"` when
+   * this `pending` instance's design could not be identified at all (the
+   * on-chain-tokenURI fallback path for a rich collection, which never
+   * carries a vendor `computedMetadataId`). Round-trips through `/api/
+   * collection` so `apps/web/lib/decks.ts`'s deck builder can exclude
+   * these instances from an online deck ENTIRELY (with a visible,
+   * counted reason — `BuildCollectionDeckInfo.noMetadataExcludedCount`)
+   * instead of submitting an unverifiable claim the match server can
+   * only reject as `NO_METADATA_CARD`. Absent for every other instance,
+   * pending or not.
+   */
+  pendingReason: z.literal("NO_METADATA").optional(),
 });
 
 export type CardInstance = z.infer<typeof CardInstanceSchema>;

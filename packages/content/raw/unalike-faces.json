@@ -1,0 +1,138 @@
+{
+  "collectionSlug": "unalike-faces",
+  "contractAddress": "0xEa6045410D3024b5Fb22AA531c13A31Dae0a56Ea",
+  "chainId": 8453,
+  "source": "live",
+  "samples": [
+    {
+      "id": "69065cd5cc70d02497a8f951",
+      "name": "UNALIKE FACES #1",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F1100d14c-6713-4d28-3a3d-292a5c5d1e00%2Fpublic",
+      "rarity": "Mythic",
+      "tokenRange": {
+        "start": 0,
+        "end": 99,
+        "count": 100
+      },
+      "traits": []
+    },
+    {
+      "id": "69065cd5cc70d02497a8f952",
+      "name": "UNALIKE FACES #2",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F8c54e8d3-5a77-47a5-204d-26d58d28bf00%2Fpublic",
+      "rarity": "Mythic",
+      "tokenRange": {
+        "start": 100,
+        "end": 199,
+        "count": 100
+      },
+      "traits": []
+    },
+    {
+      "id": "69065cd5cc70d02497a8f953",
+      "name": "UNALIKE FACES #2",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fce148609-d73b-4a1a-eeaa-9b3a33e3d900%2Fpublic",
+      "rarity": "Legendary",
+      "tokenRange": {
+        "start": 200,
+        "end": 2449,
+        "count": 2250
+      },
+      "traits": []
+    },
+    {
+      "id": "69065cd5cc70d02497a8f954",
+      "name": "UNALIKE FACES #1",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd40c91d5-f96a-46ac-6894-fbc094fc0700%2Fpublic",
+      "rarity": "Legendary",
+      "tokenRange": {
+        "start": 2450,
+        "end": 4699,
+        "count": 2250
+      },
+      "traits": []
+    },
+    {
+      "id": "69065cd5cc70d02497a8f955",
+      "name": "UNALIKE FACES #3",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd155cfbf-9356-4e88-1755-0b99d8b13100%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 4700,
+        "end": 49699,
+        "count": 45000
+      },
+      "traits": []
+    },
+    {
+      "id": "69065cd5cc70d02497a8f956",
+      "name": "UNALIKE FACES #3",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F48faf230-69dd-4d05-c271-00adfaf64800%2Fpublic",
+      "rarity": "Epic",
+      "tokenRange": {
+        "start": 49700,
+        "end": 94699,
+        "count": 45000
+      },
+      "traits": []
+    },
+    {
+      "id": "69065cd5cc70d02497a8f957",
+      "name": "UNALIKE FACES #1",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F75a59f97-0ad5-49fc-0f1a-baa130fe2500%2Fpublic",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 94700,
+        "end": 214699,
+        "count": 120000
+      },
+      "traits": []
+    },
+    {
+      "id": "69065cd5cc70d02497a8f958",
+      "name": "UNALIKE FACES #4",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0c73e8dd-5fc3-429b-5425-a54c24290400%2Fpublic",
+      "rarity": "Rare",
+      "tokenRange": {
+        "start": 214700,
+        "end": 334699,
+        "count": 120000
+      },
+      "traits": []
+    },
+    {
+      "id": "69065cd5cc70d02497a8f959",
+      "name": "UNALIKE FACES #1",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F54444ada-4163-473e-d621-9dca20626500%2Fpublic",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 334700,
+        "end": 667349,
+        "count": 332650
+      },
+      "traits": []
+    },
+    {
+      "id": "69065cd5cc70d02497a8f95a",
+      "name": "UNALIKE FACES #1",
+      "description": "",
+      "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Ff8c70f07-719b-452a-dd26-1f442bf04000%2Fpublic",
+      "rarity": "Common",
+      "tokenRange": {
+        "start": 667350,
+        "end": 999999,
+        "count": 332650
+      },
+      "traits": []
+    }
+  ]
+}
