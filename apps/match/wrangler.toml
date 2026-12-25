@@ -40,9 +40,12 @@ class_name = "RateLimiter"
 tag = "v1"
 new_sqlite_classes = ["MatchRoom", "Lobby", "RateLimiter"]
 
-# `TICKET_HMAC_SECRET`, `IDENTITY_HMAC_SECRET`, `ALLOWED_ORIGINS`, and
-# `ALLOW_NO_ORIGIN` are read from `.dev.vars` locally (see `.dev.vars.
-# example`) and would be real Worker secrets/vars in any deployed
-# environment (out of scope for stage 4a) — none is declared under
-# `[vars]` here so no value, placeholder or otherwise, ever lands in
-# committed config.
+# `TICKET_HMAC_SECRET`, `IDENTITY_HMAC_SECRET`, `ALLOWED_ORIGINS`,
+# `ALLOW_NO_ORIGIN`, and (Phase 6) `SUPABASE_URL`/
+# `SUPABASE_SERVICE_ROLE_KEY` are read from `.dev.vars` locally (see
+# `.dev.vars.example`) and would be real Worker secrets/vars in any
+# deployed environment (out of scope for stage 4a) — none is declared
+# under `[vars]` here so no value, placeholder or otherwise, ever lands
+# in committed config. The two Supabase vars are optional (see
+# `src/persistence/supabaseWriter.ts`'s doc comment) — persistence is a
+# graceful no-op without them.

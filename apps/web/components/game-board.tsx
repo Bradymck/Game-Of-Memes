@@ -112,7 +112,6 @@ export function GameBoard({
   const isOnline = difficulty === undefined;
 
   const [targeting, setTargeting] = useState<TargetingState>(null);
-  const [matchStartTime, setMatchStartTime] = useState(() => Date.now());
   /** The instanceId (hand card or attacking minion) a just-rejected command
    * referenced, briefly, so that card/minion can shake — see
    * `submitCommand` below. `null` when nothing is currently shaking. */
@@ -335,7 +334,6 @@ export function GameBoard({
     // button only ever renders when `onPlayAgain` was provided (see the
     // `GameOverScreen` call below).
     onPlayAgain?.();
-    setMatchStartTime(Date.now());
   }
 
   if (!view || !animation) {
@@ -872,8 +870,6 @@ export function GameBoard({
           damageDealtToOpponentHero={
             animation.matchStats.damageDealtToOpponentHero
           }
-          difficulty={difficulty ?? "online"}
-          matchStartTime={matchStartTime}
           primaryAction={
             !isOnline && onPlayAgain
               ? { label: "Play Again", onClick: handlePlayAgain }

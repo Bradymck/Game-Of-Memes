@@ -1,9 +1,11 @@
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import type { ServerMessage } from "@gom/protocol";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   nextMessage,
   openMatchSocketOrThrow,
+  playToConcede,
+  setUpMainPhaseMatch,
   setUpReadyMatch,
   testEnv,
 } from "./helpers";
@@ -13,73 +15,6 @@ type WelcomeMsg = Extract<ServerMessage, { type: "welcome" }>;
 
 function send(ws: WebSocket, body: unknown): void {
   ws.send(JSON.stringify(body));
-}
-
-/** Sets up a ready match, connects both seats, and mulligans both (keeping
- * every card — zero redraws, fully deterministic) so the match is in
- * `main` phase with a turn timer already scheduled. Returns everything a
- * timer test needs: both sockets, both player ids in turn order, and the
- * `MatchRoom` stub for forcing its alarm via `runDurableObjectAlarm`. */
-async function setUpMainPhaseMatch(): Promise<{
-  matchId: string;
-  sockets: Record<"p1" | "p2", WebSocket>;
-  firstPlayerId: "p1" | "p2";
-  secondPlayerId: "p1" | "p2";
-  stub: DurableObjectStub;
-}> {
-  const { matchId, ticketP1, ticketP2, identityTokenP1, identityTokenP2 } =
-    await setUpReadyMatch();
-
-  const { ws: wsP1 } = await openMatchSocketOrThrow({
-    matchId,
-    identityToken: identityTokenP1,
-    ticketToken: ticketP1,
-  });
-  const welcomeP1 = await nextMessage<WelcomeMsg>(wsP1);
-  const { ws: wsP2 } = await openMatchSocketOrThrow({
-    matchId,
-    identityToken: identityTokenP2,
-    ticketToken: ticketP2,
-  });
-  const welcomeP2 = await nextMessage<WelcomeMsg>(wsP2);
-
-  const firstPlayerId = welcomeP1.view.activePlayerId as "p1" | "p2";
-  const secondPlayerId = (firstPlayerId === "p1" ? "p2" : "p1") as "p1" | "p2";
-  const sockets: Record<"p1" | "p2", WebSocket> = { p1: wsP1, p2: wsP2 };
-  const hands: Record<"p1" | "p2", string[]> = {
-    p1: welcomeP1.view.self.hand.map((c) => c.instanceId),
-    p2: welcomeP2.view.self.hand.map((c) => c.instanceId),
-  };
-
-  send(sockets[firstPlayerId], {
-    v: 1,
-    clientSeq: 0,
-    matchId,
-    command: {
-      type: "Mulligan",
-      playerId: firstPlayerId,
-      keepInstanceIds: hands[firstPlayerId],
-    },
-  });
-  await nextMessage(sockets[firstPlayerId]);
-  await nextMessage(sockets[secondPlayerId]);
-
-  send(sockets[secondPlayerId], {
-    v: 1,
-    clientSeq: 0,
-    matchId,
-    command: {
-      type: "Mulligan",
-      playerId: secondPlayerId,
-      keepInstanceIds: hands[secondPlayerId],
-    },
-  });
-  await nextMessage(sockets[secondPlayerId]);
-  await nextMessage(sockets[firstPlayerId]);
-
-  const stub = testEnv.MATCH_ROOM.get(testEnv.MATCH_ROOM.idFromName(matchId));
-
-  return { matchId, sockets, firstPlayerId, secondPlayerId, stub };
 }
 
 describe("turn timeout alarm", () => {
@@ -284,5 +219,98 @@ describe("mulligan timeout alarm (finding 8)", () => {
     // Both players' auto-mulligans resolved in one pass, landing the
     // match straight in the main phase.
     expect(msgOnP1.events.some((e) => e.type === "TurnStarted")).toBe(true);
+  });
+});
+
+// Finding 8: the alarm-driven half of the flush retry loop was previously
+// untested — every persistence test drove `attemptFlush()` directly via
+// white-box access. This exercises the REAL dispatch path: `alarm()`
+// picking `flushRetry` as the earliest timer (see `timers.ts`'s
+// `earliestTimer`) and calling `attemptFlush()` from there, across a
+// failing attempt and a later successful one.
+describe("flush retry alarm (finding 8)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete (testEnv as unknown as Record<string, unknown>).SUPABASE_URL;
+    delete (testEnv as unknown as Record<string, unknown>)
+      .SUPABASE_SERVICE_ROLE_KEY;
+  });
+
+  it("backs off on a failing fetch, then succeeds on a later alarm, without disturbing any other pending timer", async () => {
+    const { matchId } = await playToConcede();
+    const stub = testEnv.MATCH_ROOM.get(testEnv.MATCH_ROOM.idFromName(matchId));
+
+    // Reset to a clean slate (undo the automatic no-op flush this concede
+    // already triggered, per persistence.test.ts's own doc comment on why
+    // that happens) and seed an unrelated timer far in the future, so we
+    // can prove the flush-retry alarm never perturbs it.
+    const distantRoomExpiry = Date.now() + 60 * 60 * 1000;
+    await runInDurableObject(stub, async (_instance, state) => {
+      const kv = state.storage.kv;
+      kv.delete("flushStatus");
+      kv.delete("matchEndedAt");
+      const timers = kv.get<Record<string, unknown>>("timers")!;
+      kv.put("timers", {
+        ...timers,
+        flushRetryAt: Date.now(),
+        roomExpiryAt: distantRoomExpiry,
+      });
+    });
+
+    let failingCalls = 0;
+    const failingFetch = vi.fn(async () => {
+      failingCalls += 1;
+      return new Response("boom", { status: 500 });
+    });
+    vi.stubGlobal("fetch", failingFetch);
+    Object.assign(testEnv, {
+      SUPABASE_URL: "https://fake-project.supabase.co",
+      SUPABASE_SERVICE_ROLE_KEY: "test-service-role-key",
+    });
+
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    // Only the matches insert was attempted before the (500) failure —
+    // events/commands/complete never reached.
+    expect(failingCalls).toBe(1);
+
+    const afterFailure = await runInDurableObject(
+      stub,
+      async (_instance, state) => ({
+        flushStatus: state.storage.kv.get("flushStatus"),
+        timers: state.storage.kv.get<Record<string, unknown>>("timers")!,
+      }),
+    );
+    expect(afterFailure.flushStatus).toEqual({ state: "pending", attempts: 1 });
+    expect(afterFailure.timers.flushRetryAt).toBeGreaterThan(Date.now());
+    expect(afterFailure.timers.roomExpiryAt).toBe(distantRoomExpiry);
+
+    // Force the retry due "now" and swap in a succeeding fetch.
+    vi.unstubAllGlobals();
+    let successCalls = 0;
+    const succeedingFetch = vi.fn(async () => {
+      successCalls += 1;
+      return new Response(null, { status: 201 });
+    });
+    vi.stubGlobal("fetch", succeedingFetch);
+    await runInDurableObject(stub, async (_instance, state) => {
+      const timers = state.storage.kv.get<Record<string, unknown>>("timers")!;
+      state.storage.kv.put("timers", { ...timers, flushRetryAt: Date.now() });
+    });
+
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    // matches, events, commands, complete-PATCH.
+    expect(successCalls).toBe(4);
+
+    const afterSuccess = await runInDurableObject(
+      stub,
+      async (_instance, state) => ({
+        flushStatus: state.storage.kv.get("flushStatus"),
+        timers: state.storage.kv.get<Record<string, unknown>>("timers")!,
+      }),
+    );
+    expect(afterSuccess.flushStatus).toMatchObject({ state: "succeeded" });
+    expect(afterSuccess.timers.flushRetryAt).toBeNull();
+    // Still untouched by either flush attempt.
+    expect(afterSuccess.timers.roomExpiryAt).toBe(distantRoomExpiry);
   });
 });

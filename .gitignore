@@ -33,6 +33,12 @@ playwright-report/
 .dev.vars.*
 !.dev.vars.example
 
+# Supabase CLI local link/session cache (project ref, pooler host,
+# component versions) — regenerated per machine by `supabase link`,
+# never meant to be tracked (finding 12: these 8 files were accidentally
+# committed for this worktree's dedicated project).
+supabase/.temp/
+
 # misc
 .DS_Store
 *.pem

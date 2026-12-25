@@ -572,6 +572,25 @@ export class Lobby extends DurableObject<Env> {
       return this.stateResponse(lobby, playerId, 200);
     }
 
+    // Finding 4 (SELF_MATCH): about to add a SECOND, genuinely new seat —
+    // refuse outright if the joining identity already occupies the OTHER
+    // seat. Under this lobby's normal invariant (seatOrder and seats are
+    // always mutated together, above) this can never actually be reached
+    // via the ordinary join path — the `lobby.seats[playerId]` check just
+    // above already catches "the same identity, again" first. This is
+    // explicit, redundant defense-in-depth on purpose: the leaderboard's
+    // sybil-resistance (see gom_leaderboard's eligibility gate) should
+    // never rest ENTIRELY on that one early-return staying correct
+    // through every future refactor of how seats are tracked — a match
+    // seeded with the same identity in both chairs is exactly the
+    // exploit this closes, so it's checked here directly rather than
+    // only incidentally.
+    if (lobby.seatOrder.includes(playerId)) {
+      return new Response(JSON.stringify({ ok: false, reason: "SELF_MATCH" }), {
+        status: 409,
+      });
+    }
+
     if (lobby.seatOrder.length >= 2) {
       return new Response(JSON.stringify({ ok: false, reason: "FULL" }), {
         status: 409,

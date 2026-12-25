@@ -46,6 +46,12 @@ authoritative rate limiter, and several match-server correctness fixes).
 - `src/content/registry.ts` — the (currently starter-set-only) content
   source `MatchRoom`/`Lobby` build a `ContentRegistry` from; Phase 2's
   real content pipeline swaps this one function's implementation.
+- `src/persistence/supabaseWriter.ts` — Phase 6: writes a completed
+  match's result + event log + command log to Supabase over raw
+  `fetch`/PostgREST (no SDK), idempotent by primary key. See "Persistence
+  (Phase 6)" below and `STATE.md`'s "What Phase 6 changed" section for
+  the full design (schema, flush trigger, retry/backoff, the replay
+  guarantee).
 
 ## Local development
 
@@ -87,6 +93,21 @@ secrets for local dev):
   chainReader.ts`'s on-chain ownership/rarity verification for a pending
   card claim). Falls back to Base's public RPC (`https://mainnet.base.org`)
   when unset.
+- `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` — **Phase 6, optional.**
+  The dedicated Game of Memes Supabase project (ref
+  `hvxgsrvuviawhhcoqwhz`) — never the old shared project. Both unset
+  (the default for local dev and every test in this suite) makes match
+  persistence a graceful no-op, logged once — see
+  `src/persistence/supabaseWriter.ts`'s doc comment. Real values live in
+  a secret store, never a file — export them from wherever your project
+  keeps secrets (see `.claude/rules/credentials.md`) directly into your
+  shell, never into `.dev.vars` or any other committed file:
+
+  ```bash
+  SUPABASE_URL=$(your-secret-store-get SUPABASE_URL) \
+  SUPABASE_SERVICE_ROLE_KEY=$(your-secret-store-get SUPABASE_SERVICE_ROLE_KEY) \
+  pnpm --filter @gom/match exec wrangler dev --var SUPABASE_URL:"$SUPABASE_URL" --var SUPABASE_SERVICE_ROLE_KEY:"$SUPABASE_SERVICE_ROLE_KEY"
+  ```
 
 The test suite (`pnpm test`) does **not** read `.dev.vars` — it supplies
 its own fixed test-only constants directly in `vitest.config.ts`, so a
@@ -105,6 +126,35 @@ pnpm --filter @gom/web dev        # http://localhost:3000
 Stage 4b is what actually wires `apps/web` to this Worker (a
 `NEXT_PUBLIC_PVP_DEV`-gated lobby UI + `GameClient` over the WebSocket
 contract below) — until then, this Worker has no client.
+
+## Persistence (Phase 6)
+
+On `MatchEnded`, `MatchRoom` flushes the match's result + full event log
++ full command log to the dedicated Game of Memes Supabase project (see
+`STATE.md`'s "What Phase 6 changed" for the full design). Summary:
+
+- **What's persisted:** one `gom_matches` row (meta + `winner_id`/
+  `end_reason`/`turn_count`/`final_state_hash`), every `gom_match_events`
+  row (the raw event log, for humans/debugging), every
+  `gom_match_commands` row (the ACTUAL replay input — `@gom/engine`'s
+  `replay()` folds Commands, not Events). Only COMPLETED matches — no
+  partial/periodic flush of an in-progress one.
+- **Replay guarantee:** `createMatch(...)` from `gom_matches`' own
+  columns, then fold `gom_match_commands` (by `cmd_seq`) through
+  `applyCommand`, reproduces `gom_matches.final_state_hash` exactly.
+- **Idempotency:** every insert is `ON CONFLICT DO NOTHING` by primary
+  key (safe to resend); `gom_player_stats` is maintained by a DB trigger
+  on `gom_matches` insert (only fires once, ever, per match) rather than
+  by this Worker directly. A KV flag additionally short-circuits a repeat
+  flush attempt before it makes any network call at all.
+- **Retry:** on failure, schedules a retry via this file's existing
+  single-alarm mechanism (`timers.ts`'s `flushRetryAt`), exponential
+  backoff capped at 5 minutes. Never blocks a player's own game events on
+  the flush.
+- **Unconfigured = graceful no-op:** with `SUPABASE_URL`/
+  `SUPABASE_SERVICE_ROLE_KEY` unset (the default everywhere in this
+  repo), persistence silently no-ops and logs a warning once per Worker
+  isolate — the match still completes normally for both players.
 
 ## Identity token contract for stage 4b
 

@@ -1,3 +1,4 @@
+import { runDurableObjectAlarm } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { STARTER_SET } from "@gom/content";
 import {
@@ -5,8 +6,12 @@ import {
   mintIdentity,
   type CreateLobbyResponse,
   type LobbyStateResponse,
+  type ServerMessage,
 } from "@gom/protocol";
 import type { Env } from "../src/env";
+
+type EventsMsg = Extract<ServerMessage, { type: "events" }>;
+type WelcomeMsg = Extract<ServerMessage, { type: "welcome" }>;
 
 /** The real Worker bindings, as configured by `wrangler.toml` and run by
  * `@cloudflare/vitest-pool-workers`'s Miniflare instance — not a mock. */
@@ -390,4 +395,238 @@ export async function setUpReadyMatch(
     identityTokenP1,
     identityTokenP2,
   };
+}
+
+function sendCommand(ws: WebSocket, body: unknown): void {
+  ws.send(JSON.stringify(body));
+}
+
+/** Drives a fresh ready match to completion via the simplest legal
+ * command that ends a match in any phase: `Concede` (legal from mulligan
+ * onward — see `checkConcede`). Exercises the real lobby -> WebSocket ->
+ * `applyCommand` -> `MatchEnded` -> flush-trigger path exactly as a real
+ * client would, rather than reaching into DO internals to fabricate a
+ * gameOver state. Shared by `persistence.test.ts` and `alarms.test.ts`. */
+export async function playToConcede(): Promise<{
+  matchId: string;
+  loserId: string;
+  winnerId: string;
+}> {
+  const { matchId, ticketP1, ticketP2, identityTokenP1, identityTokenP2 } =
+    await setUpReadyMatch(["p1", "p2"]);
+
+  const { ws: wsP1 } = await openMatchSocketOrThrow({
+    matchId,
+    identityToken: identityTokenP1,
+    ticketToken: ticketP1,
+  });
+  await nextMessage<WelcomeMsg>(wsP1);
+  const { ws: wsP2 } = await openMatchSocketOrThrow({
+    matchId,
+    identityToken: identityTokenP2,
+    ticketToken: ticketP2,
+  });
+  await nextMessage<WelcomeMsg>(wsP2);
+
+  sendCommand(wsP1, {
+    v: 1,
+    clientSeq: 0,
+    matchId,
+    command: { type: "Concede", playerId: "p1" },
+  });
+
+  const eventsP1 = await nextMessage<EventsMsg>(wsP1);
+  if (!eventsP1.events.some((e) => e.type === "MatchEnded")) {
+    throw new Error("playToConcede: MatchEnded event never arrived");
+  }
+
+  return { matchId, loserId: "p1", winnerId: "p2" };
+}
+
+/** Sets up a ready match, connects both seats, and mulligans both (keeping
+ * every card — zero redraws, fully deterministic) so the match is in
+ * `main` phase with a turn timer already scheduled. Returns everything a
+ * timer test needs: both sockets, both player ids in turn order, and the
+ * `MatchRoom` stub for forcing its alarm via `runDurableObjectAlarm`.
+ * Shared by `alarms.test.ts` and `persistence.test.ts` (findings 7/8). */
+export async function setUpMainPhaseMatch(): Promise<{
+  matchId: string;
+  sockets: Record<"p1" | "p2", WebSocket>;
+  firstPlayerId: "p1" | "p2";
+  secondPlayerId: "p1" | "p2";
+  stub: DurableObjectStub;
+}> {
+  const { matchId, ticketP1, ticketP2, identityTokenP1, identityTokenP2 } =
+    await setUpReadyMatch();
+
+  const { ws: wsP1 } = await openMatchSocketOrThrow({
+    matchId,
+    identityToken: identityTokenP1,
+    ticketToken: ticketP1,
+  });
+  const welcomeP1 = await nextMessage<WelcomeMsg>(wsP1);
+  const { ws: wsP2 } = await openMatchSocketOrThrow({
+    matchId,
+    identityToken: identityTokenP2,
+    ticketToken: ticketP2,
+  });
+  const welcomeP2 = await nextMessage<WelcomeMsg>(wsP2);
+
+  const firstPlayerId = welcomeP1.view.activePlayerId as "p1" | "p2";
+  const secondPlayerId = (firstPlayerId === "p1" ? "p2" : "p1") as "p1" | "p2";
+  const sockets: Record<"p1" | "p2", WebSocket> = { p1: wsP1, p2: wsP2 };
+  const hands: Record<"p1" | "p2", string[]> = {
+    p1: welcomeP1.view.self.hand.map((c) => c.instanceId),
+    p2: welcomeP2.view.self.hand.map((c) => c.instanceId),
+  };
+
+  sendCommand(sockets[firstPlayerId], {
+    v: 1,
+    clientSeq: 0,
+    matchId,
+    command: {
+      type: "Mulligan",
+      playerId: firstPlayerId,
+      keepInstanceIds: hands[firstPlayerId],
+    },
+  });
+  await nextMessage(sockets[firstPlayerId]);
+  await nextMessage(sockets[secondPlayerId]);
+
+  sendCommand(sockets[secondPlayerId], {
+    v: 1,
+    clientSeq: 0,
+    matchId,
+    command: {
+      type: "Mulligan",
+      playerId: secondPlayerId,
+      keepInstanceIds: hands[secondPlayerId],
+    },
+  });
+  await nextMessage(sockets[secondPlayerId]);
+  await nextMessage(sockets[firstPlayerId]);
+
+  const stub = testEnv.MATCH_ROOM.get(testEnv.MATCH_ROOM.idFromName(matchId));
+
+  return { matchId, sockets, firstPlayerId, secondPlayerId, stub };
+}
+
+/** Finding 7: drives a match all the way to a `"timeout"` `MatchEnded` —
+ * three consecutive turn-timeout alarms for the SAME player (see
+ * `MAX_CONSECUTIVE_TIMEOUTS`), exactly the escalation path
+ * `alarms.test.ts`'s own timeout test exercises, factored out so
+ * `persistence.test.ts`'s replay-guarantee test can cover this ending
+ * too. */
+export async function playToTimeout(): Promise<{ matchId: string }> {
+  const { matchId, sockets, firstPlayerId, secondPlayerId, stub } =
+    await setUpMainPhaseMatch();
+
+  let secondClientSeq = 1; // clientSeq 0 was this seat's mulligan.
+  for (let strike = 1; strike <= 2; strike++) {
+    await runDurableObjectAlarm(stub);
+    await nextMessage(sockets[firstPlayerId]);
+    await nextMessage(sockets[secondPlayerId]);
+
+    sendCommand(sockets[secondPlayerId], {
+      v: 1,
+      clientSeq: secondClientSeq,
+      matchId,
+      command: { type: "EndTurn", playerId: secondPlayerId },
+    });
+    await nextMessage<EventsMsg>(sockets[secondPlayerId]);
+    await nextMessage(sockets[firstPlayerId]);
+    secondClientSeq += 1;
+  }
+
+  await runDurableObjectAlarm(stub);
+  await nextMessage<EventsMsg>(sockets[firstPlayerId]); // synthesized EndTurn
+  await nextMessage<EventsMsg>(sockets[secondPlayerId]);
+  const matchEndOnFirst = await nextMessage<EventsMsg>(sockets[firstPlayerId]);
+  await nextMessage<EventsMsg>(sockets[secondPlayerId]);
+  if (
+    !matchEndOnFirst.events.some(
+      (e) => e.type === "MatchEnded" && e.reason === "timeout",
+    )
+  ) {
+    throw new Error("playToTimeout: match did not end with reason=timeout");
+  }
+
+  return { matchId };
+}
+
+/** Finding 7: drives a match to a no-fault `"aborted"` `MatchEnded` via
+ * the 2-hour room-expiry safety net — reaches into DO storage to make
+ * that deadline due immediately (the same white-box technique
+ * `alarms.test.ts`'s own room-expiry test uses) rather than waiting 2
+ * real hours. */
+export async function playToAbort(): Promise<{ matchId: string }> {
+  const { matchId, sockets, firstPlayerId, stub } = await setUpMainPhaseMatch();
+
+  const { runInDurableObject } = await import("cloudflare:test");
+  await runInDurableObject(stub, async (_instance, state) => {
+    const timers = state.storage.kv.get<Record<string, unknown>>("timers")!;
+    state.storage.kv.put("timers", {
+      ...timers,
+      turnTimeoutAt: null,
+      disconnectGraceAt: {},
+      mulliganDeadlineAt: null,
+      roomExpiryAt: Date.now(),
+    });
+  });
+
+  await runDurableObjectAlarm(stub);
+  const msg = await nextMessage<EventsMsg>(sockets[firstPlayerId]);
+  if (
+    !msg.events.some((e) => e.type === "MatchEnded" && e.reason === "aborted")
+  ) {
+    throw new Error("playToAbort: match did not end with reason=aborted");
+  }
+
+  return { matchId };
+}
+
+/** Finding 7: drives a match to completion via the mulligan-timeout
+ * auto-keep path (both seats never mulligan; the 45s deadline auto-keeps
+ * for both), then a normal `Concede` once in `main` phase — this
+ * specifically exercises a SERVER-SYNTHESIZED `Mulligan` command landing
+ * in the replay log alongside a client-issued one, per finding 7's ask
+ * for "mulligan-timeout" replay coverage. */
+export async function playToMulliganTimeoutThenConcede(): Promise<{
+  matchId: string;
+}> {
+  const { matchId, ticketP1, ticketP2, identityTokenP1, identityTokenP2 } =
+    await setUpReadyMatch();
+
+  const { ws: wsP1 } = await openMatchSocketOrThrow({
+    matchId,
+    identityToken: identityTokenP1,
+    ticketToken: ticketP1,
+  });
+  await nextMessage<WelcomeMsg>(wsP1);
+  const { ws: wsP2 } = await openMatchSocketOrThrow({
+    matchId,
+    identityToken: identityTokenP2,
+    ticketToken: ticketP2,
+  });
+  await nextMessage<WelcomeMsg>(wsP2);
+
+  const stub = testEnv.MATCH_ROOM.get(testEnv.MATCH_ROOM.idFromName(matchId));
+  await runDurableObjectAlarm(stub); // auto-mulligan (keep-all) for both seats
+  await nextMessage<EventsMsg>(wsP1);
+  await nextMessage<EventsMsg>(wsP2);
+
+  sendCommand(wsP1, {
+    v: 1,
+    clientSeq: 0,
+    matchId,
+    command: { type: "Concede", playerId: "p1" },
+  });
+  const eventsP1 = await nextMessage<EventsMsg>(wsP1);
+  if (!eventsP1.events.some((e) => e.type === "MatchEnded")) {
+    throw new Error(
+      "playToMulliganTimeoutThenConcede: MatchEnded event never arrived",
+    );
+  }
+
+  return { matchId };
 }

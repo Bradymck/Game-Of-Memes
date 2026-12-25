@@ -35,8 +35,12 @@ and `docs/TDD.md` for the target architecture.
   running in the browser — practice only, not server-authoritative (that's
   the match server, Phase 4).
 - **Wallet auth** — Privy, wallet-based, no passwords.
-- **Match history** — wins/losses/damage logged to Supabase, best-effort,
-  optional (a failed write doesn't block play).
+- **Leaderboard** — a public, read-only wins/losses/draws board
+  (`/leaderboard`, `/api/leaderboard`) backed by a dedicated Supabase
+  project. Results are written ONLY by the match server on a completed
+  online match's `MatchEnded` (see "Local PVP (dev)" below and `STATE.md`'s
+  "What Phase 6 changed") — there is no client-writable match-result
+  endpoint; the previous one (`/api/matches`) is deleted.
 
 ## What's explicitly not here
 
@@ -108,7 +112,7 @@ Everything else gates one specific runtime feature, not the app as a whole:
 | Var | Gates | Missing means |
 |---|---|---|
 | `NEXT_PUBLIC_PRIVY_APP_ID` | Wallet auth (Privy) — the whole app | Required to build or run at all; must be exactly 25 chars |
-| `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` | `/api/matches` (match history read/write) | Match history silently unavailable; solo play unaffected |
+| `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `/api/leaderboard` (read-only, anon key — RLS protects everything else). Phase 6: the dedicated Game of Memes Supabase project, not the old shared one; there is no `SUPABASE_SERVICE_ROLE_KEY` in apps/web anymore — the match server (`apps/match`) holds the only service-role key, and the old client-writable `/api/matches` this used to gate is deleted (see `STATE.md`'s "What Phase 6 changed") | Leaderboard page shows an error; gameplay unaffected |
 | `WIELD_API_KEY` | `/api/collection` (reading a wallet's NFT collection) | 500; "Play with my collection" fails, starter deck still works |
 | `ALCHEMY_API_KEY` (server-only) | `/api/collection`'s on-chain `ownerOf`/`getTokenRarity`/`tokenURI` multicalls | Falls back to Base's public RPC (`mainnet.base.org`) — slower, still works |
 | `PRIVY_SECRET_KEY` | Server-side Privy verification | Only needed once a server route verifies a Privy session token |
@@ -185,6 +189,13 @@ Next.js build on port 3111, and `wrangler dev --local` on a dedicated test
 port) with matching test-only secrets already wired up — no manual setup
 needed beyond `NEXT_PUBLIC_PRIVY_APP_ID`.
 
+Phase 6 live verification (real Supabase, optional): export
+`SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` from Keychain before running
+the command above and the match server started for you will actually
+persist to the dedicated project instead of no-op'ing — see
+`playwright.config.ts`'s `supabaseVars()` and `STATE.md`'s "Live
+verification" section under "What Phase 6 changed".
+
 ### Env var names (real values live in Keychain/deployment config, never
 this repo)
 
@@ -197,6 +208,8 @@ this repo)
 | `IDENTITY_HMAC_SECRET` | apps/match | Verifies identity tokens apps/web mints |
 | `TICKET_HMAC_SECRET` | apps/match | Signs/verifies single-use match tickets |
 | `ALLOWED_ORIGINS` | apps/match | Comma-separated Origins allowed to hit `/lobby*` or open the match WebSocket |
+| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | apps/match (optional, Phase 6) | The dedicated Supabase project; unset means match persistence no-ops gracefully |
+| `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` | apps/web (Phase 6) | `/api/leaderboard`'s read-only anon client |
 
 ## Scripts (workspace root)
 

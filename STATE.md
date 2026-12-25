@@ -1,5 +1,5 @@
 # Game of Memes - State & Revival Plan
-_Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial review findings fixed, then a second pass' 5 residuals fixed. Phase 4 stage 4a done — protocol + match server, local-only. Phase 4 stage 4b1 done — apps/web identity route, GameClient, useOnlineMatch; no UI yet. Phase 4 stage 4b2 done — dev-flagged online lobby + match screen; Milestone B reached LOCALLY, proven by a two-browser-context Playwright e2e including a mid-match reconnect. Phase 4 stage 4c done — the whole dev-flagged PVP flow verified live in a real browser pair (one real Chrome tab + one isolated headless Playwright context), 2 client bugs found and fixed, 1 reported. Phase 4 stage 4d done — an independent adversarial review of the `phase4b/pvp-client` branch, 14 findings fixed, including the stats-undercount-after-reconnect defect stage 4c reported but left open. Phase 2 stage 2a done, then independently reviewed and CORRECTED — the full content package on branch `phase2/content`: classifier, collection registry (7 collections), generic effect bank, curated lexicon, deck rules, ownership resolution, and the ingest/build/verify/diff/publish pipeline; content version 0.2.0 built from the REAL, COMPLETE Wield all-metadata catalog for all 7 collections (123 definitions total — see "What Phase 2 changed" for the corrected coverage table and the 15 review findings fixed). Phase 2 stage 2a THIRD pass (branch `phase2/content`) — a second independent review found 4 more findings (NEW-1 BLOCKER, NEW-2 HIGH, NEW-3 MEDIUM, NEW-4 LOW), all fixed, landing as content version 0.3.0; see "What Phase 2 changed (stage 2a — third pass..." below for the join-index design, the live-data finding that overrode part of the original fix recipe, and the permanent round-trip gate. Phase 2 stage 2b done — `packages/content`'s `loadPublishedContent()` is now the one content loader both `apps/web` and `apps/match` use; `apps/web`'s `/api/collection` (real Wield+viem wallet read path) and `/api/card-image` (allowlisted art proxy) replace every legacy card/pack-opening read path (all deleted); a real cross-registry bug the AI-deck-sampling change introduced was caught by the required full Playwright gate and fixed — see "What Phase 2 changed (stage 2b..." below, including what the owner still needs to verify against a real wallet. Phase 2c (branch `phase2/content`, content version 0.5.0) done — the previous stage's "vendor catalog lag" root cause was independently corrected to a catalog REPUBLISH (the creators retired and replaced designs; a re-ingest cadence could never have fixed this); rich-design identity is now the vendor's own `computedMetadataId` (full id — a truncated 8-hex-char prefix was tried and found to collide in practice at real scale) with no join/lookup table at all; `content:ingest` is unioned with a new `content:scan-tokens` (observes designs directly from real minted tokens, recovering retired-but-held designs the bulk catalog will never list again); a real production bug (`apps/web`'s owner-listing fetch missing `includeMetadata=true`, silently defeating the whole fix) was found and fixed; a registry exclusion mechanism (`registry/exclusions.ts`) permanently keeps one coincidentally-named vendor design out of every committed artifact; and `apps/match` gained server-side pending-card verification (`resolvePending.ts` — on-chain ownership + vendor-resolved metadata + the same pure classification the client uses). **CORRECTED by an independent review, see "Phase 2c — review-corrected" at the end of this file (11 findings, content version 0.6.0): the sentence above overstated this — a pending card is playable online ONLY for a wallet-linked (real Privy) login; the wallet-binding itself was BLOCKED (comparing a Privy user id to an on-chain owner could never match, for any real player) until this pass fixed it, and a rich definition id's cross-vendor-shape divergence (another BLOCKER) made the whole feature unreliable even for a wallet-linked player. A dev guest identity can never submit a pending card by design (no wallet to prove ownership with) — see that section for the honest, current state.** — see "What Phase 2 changed (stage 2d / 'Phase 2c'..." below for the pre-review implementation this corrects.) **2026-09-18: four residual findings from the final pre-PR review fixed (wallet-format guard at every layer, non-EVM linked-wallet eviction, vendor budget raised to 120/10min + cache-persistence proof, typed 503 on a Privy wallet-lookup failure) — see "Residual fixes (final review pass before PR)" at the end of this file.**_
+_Last updated: 2026-09-18 (Phase 6 done — persistence + leaderboard, Milestone D, built on branch `phase6/persistence` directly on top of `phase2/content` (Phase 5 not yet done): a dedicated Supabase project (ref `hvxgsrvuviawhhcoqwhz`), two new migrations (`gom_matches`/`gom_match_events`/`gom_match_commands`/`gom_player_stats`/`gom_content_versions`/`gom_balance_flags` + the `gom_leaderboard` view), `apps/match`'s `MatchRoom` now logs every applied Command (not just Events) and flushes a completed match's result to Supabase over raw-`fetch` PostgREST on `MatchEnded` (idempotent, retried with backoff via the DO's existing single-alarm mechanism, a graceful no-op when unconfigured), the client-writable `app/api/matches` POST is deleted along with the `game-over-screen.tsx` fetch call that used it, and `/api/leaderboard` + `/leaderboard` give the public a read-only wins/losses/draws board. Live-verified against the real project: 3 real online matches via Playwright produced 3 `gom_matches` rows, 114 event rows, 62 command rows, and a correct 6-guest-player leaderboard. See "What Phase 6 changed" below. Phase 3 done — Milestone A shipped; adversarial review findings fixed, then a second pass' 5 residuals fixed. Phase 4 stage 4a done — protocol + match server, local-only. Phase 4 stage 4b1 done — apps/web identity route, GameClient, useOnlineMatch; no UI yet. Phase 4 stage 4b2 done — dev-flagged online lobby + match screen; Milestone B reached LOCALLY, proven by a two-browser-context Playwright e2e including a mid-match reconnect. Phase 4 stage 4c done — the whole dev-flagged PVP flow verified live in a real browser pair (one real Chrome tab + one isolated headless Playwright context), 2 client bugs found and fixed, 1 reported. Phase 4 stage 4d done — an independent adversarial review of the `phase4b/pvp-client` branch, 14 findings fixed, including the stats-undercount-after-reconnect defect stage 4c reported but left open. Phase 2 stage 2a done, then independently reviewed and CORRECTED — the full content package on branch `phase2/content`: classifier, collection registry (7 collections), generic effect bank, curated lexicon, deck rules, ownership resolution, and the ingest/build/verify/diff/publish pipeline; content version 0.2.0 built from the REAL, COMPLETE Wield all-metadata catalog for all 7 collections (123 definitions total — see "What Phase 2 changed" for the corrected coverage table and the 15 review findings fixed). Phase 2 stage 2a THIRD pass (branch `phase2/content`) — a second independent review found 4 more findings (NEW-1 BLOCKER, NEW-2 HIGH, NEW-3 MEDIUM, NEW-4 LOW), all fixed, landing as content version 0.3.0; see "What Phase 2 changed (stage 2a — third pass..." below for the join-index design, the live-data finding that overrode part of the original fix recipe, and the permanent round-trip gate. Phase 2 stage 2b done — `packages/content`'s `loadPublishedContent()` is now the one content loader both `apps/web` and `apps/match` use; `apps/web`'s `/api/collection` (real Wield+viem wallet read path) and `/api/card-image` (allowlisted art proxy) replace every legacy card/pack-opening read path (all deleted); a real cross-registry bug the AI-deck-sampling change introduced was caught by the required full Playwright gate and fixed — see "What Phase 2 changed (stage 2b..." below, including what the owner still needs to verify against a real wallet. Phase 2c (branch `phase2/content`, content version 0.5.0) done — the previous stage's "vendor catalog lag" root cause was independently corrected to a catalog REPUBLISH (the creators retired and replaced designs; a re-ingest cadence could never have fixed this); rich-design identity is now the vendor's own `computedMetadataId` (full id — a truncated 8-hex-char prefix was tried and found to collide in practice at real scale) with no join/lookup table at all; `content:ingest` is unioned with a new `content:scan-tokens` (observes designs directly from real minted tokens, recovering retired-but-held designs the bulk catalog will never list again); a real production bug (`apps/web`'s owner-listing fetch missing `includeMetadata=true`, silently defeating the whole fix) was found and fixed; a registry exclusion mechanism (`registry/exclusions.ts`) permanently keeps one coincidentally-named vendor design out of every committed artifact; and `apps/match` gained server-side pending-card verification (`resolvePending.ts` — on-chain ownership + vendor-resolved metadata + the same pure classification the client uses). **CORRECTED by an independent review, see "Phase 2c — review-corrected" at the end of this file (11 findings, content version 0.6.0): the sentence above overstated this — a pending card is playable online ONLY for a wallet-linked (real Privy) login; the wallet-binding itself was BLOCKED (comparing a Privy user id to an on-chain owner could never match, for any real player) until this pass fixed it, and a rich definition id's cross-vendor-shape divergence (another BLOCKER) made the whole feature unreliable even for a wallet-linked player. A dev guest identity can never submit a pending card by design (no wallet to prove ownership with) — see that section for the honest, current state.** — see "What Phase 2 changed (stage 2d / 'Phase 2c'..." below for the pre-review implementation this corrects.) **2026-09-18: four residual findings from the final pre-PR review fixed (wallet-format guard at every layer, non-EVM linked-wallet eviction, vendor budget raised to 120/10min + cache-persistence proof, typed 503 on a Privy wallet-lookup failure) — see "Residual fixes (final review pass before PR)" at the end of this file.**_
 
 ## Phase status
 
@@ -11,7 +11,7 @@ _Last updated: 2026-09-17 (Phase 3 done — Milestone A shipped; adversarial rev
 | 3 | Single-player on the engine, in-browser (Milestone A) | **Done** (stage 3a: content minimal slice + local match runtime; stage 3b: UI rewire + `lib/game-context.tsx` deletion; stage 3c: verified in a real browser; stage 3d: 15 adversarial review findings fixed; stage 3e: 5 residual findings from a second pass fixed, see below) |
 | 4 | Protocol + match server + lobby + ticket auth (Milestone B) | **Done, locally, verified in a real browser** (stage 4a: `packages/protocol` + `apps/match` Durable Objects, fully tested, local-only; stage 4b1: `apps/web`'s identity route, `GameClient`, `useOnlineMatch`; stage 4b2: dev-flagged lobby UI + online match screen, proven end-to-end by a two-browser-context Playwright suite; stage 4c: the same flow driven by hand in a real Chrome tab + an isolated headless Playwright context, 2 client bugs found and fixed; stage 4d: an independent adversarial review of the pvp-client branch, 14 findings fixed — see "What Phase 4 changed (stage 4d..." below. Still no Cloudflare deployment/account) |
 | 5 | Public PVP client (Milestone C) | Pending |
-| 6 | Persistence + leaderboard (Milestone D) | Pending |
+| 6 | Persistence + leaderboard (Milestone D) | **Done** (built directly on `phase2/content` in a dedicated worktree/branch `phase6/persistence`, ahead of Phase 5 — see "What Phase 6 changed" below. New dedicated Supabase project, `apps/match` is now the sole writer via a raw-`fetch` PostgREST client, the client-writable `/api/matches` POST is deleted, and `/api/leaderboard` + `/leaderboard` read the public `gom_leaderboard` view) |
 | 7 | Docs honest pass, responsive pass, backlog filed | Pending |
 
 Execution order is resequenced from the table's numbering (see
@@ -3489,3 +3489,568 @@ Tests: `apps/web/lib/identity/__tests__/privyVerifier.test.ts` — `resolveVerif
 ### Gate results (residual-fix pass)
 
 `pnpm -r typecheck` — clean, all 6 packages. `pnpm -r lint` — 0 errors (same 7 pre-existing `<img>`/`next/image` warnings in `apps/web`, unrelated). `pnpm -r test` — **976 tests, all green** (`engine` 213, `content` 217, `ai` 20, `protocol` 150 [+8], `apps/web` 267 [+9], `apps/match` 109 [+12]). `content:build` run twice — byte-identical (`generated/` unchanged from the committed tree). `content:verify` — OK (round-trip: 61 samples/7 collections, `mythic-y2kgames`/`vibe-most-wanted` both 3/18 resolved (83.3% miss), within their measured ceilings; owner-listing round-trip: 6 tokens/2 collections, 0 issues). `env -i PATH="$PATH" HOME="$HOME" NEXT_PUBLIC_PRIVY_APP_ID=clxxxxxxxxxxxxxxxxxxxxxxx pnpm --filter @gom/web build` — succeeded. Full Playwright suite (`NEXT_PUBLIC_PVP_DEV=true PVP_DEV_GUESTS=true`) — **15/15 passed**, including both online-match specs (two-guest match completion, mid-match reconnect, and the forced-double-click race regression).
+## What Phase 6 changed (persistence + leaderboard, Milestone D)
+
+Built directly on `phase2/content` in an isolated git worktree (branch
+`phase6/persistence`) — Phase 5 (public PVP client) has **not** been done
+yet; this phase was pulled forward per the assignment, exactly as Phase 3
+and Phase 4 were pulled ahead of Phase 2 earlier in this project. Touched
+`supabase/`, `apps/match/src/durable/MatchRoom.ts` + a new `src/
+persistence/supabaseWriter.ts`, `apps/match/src/env.ts`/`wrangler.toml`/
+`.dev.vars.example`, `apps/web/app/api/matches` (deleted), `apps/web/app/
+api/leaderboard` (new), `apps/web/app/leaderboard` (new),
+`apps/web/components/game-over-screen.tsx` + `game-board.tsx` (client
+match-recording removed), `apps/web/lib/supabase.ts` (service-role client
+removed), `packages/content/pipeline/registerVersion.ts` (new), this file.
+`packages/engine`/`packages/ai` untouched, per the phase's own scope rule.
+
+### Supabase: a genuinely dedicated project
+
+A brand-new Supabase project was created for this game (NOT the old
+shared project this repo's legacy migrations targeted): ref
+`hvxgsrvuviawhhcoqwhz`, region `us-west-1`. Credentials live in a secret
+store, never a file — exported into `SUPABASE_URL` / `SUPABASE_ANON_KEY`
+/ `SUPABASE_SERVICE_ROLE_KEY` / a DB password env var at use time only,
+never printed, never written to a file, read into shell variables only
+(see `.claude/rules/credentials.md` for this project's own secret-store
+conventions, kept out of this file on purpose — finding 10). The worktree
+was linked to this project (`supabase link --project-ref
+hvxgsrvuviawhhcoqwhz`) and its own `supabase/.temp/` is separate from the
+main checkout's (which stays linked to a different project — verified
+untouched throughout; `supabase/.temp/` is gitignored as of this pass,
+see finding 12 below).
+
+The three pre-existing files under `supabase/migrations/` (`20260212_
+match_history.sql`, `20260306_voice_game_tables.sql`, `20260916_drop_
+voice_game_tables.sql`) were never applied anywhere (the first one's own
+header says so) and target the OLD shared project's schema — moved to
+`supabase/migrations_legacy/` with a README explaining why, so `supabase
+db push` only ever sees the new, self-contained migration set.
+
+### Schema (`supabase/migrations/20260918000001_gom_core.sql` +
+`20260918000002_gom_leaderboard_view.sql`, both applied — `supabase
+migration list` against the linked project shows exactly these two, and
+only these two)
+
+- **`gom_matches`** (`match_id` text PK) — `content_version`, `seed`,
+  `player_ids` (jsonb 2-array, `[seat0, seat1]`), `deck_snapshot` (jsonb,
+  playerId -> definition-id array), `winner_id` (nullable — null means a
+  no-fault draw/`Abort`), `end_reason` (`hero_death`|`concede`|
+  `timeout`|`aborted`, CHECK-constrained to exactly `@gom/engine`'s
+  `MatchEndReason` union), `turn_count`, `command_count`,
+  `final_state_hash` (`hashState(finalState)`), `started_at`/`ended_at`/
+  `created_at`. `CHECK` constraints enforce the 2-element shape and that
+  `winner_id` is one of the two seats or null.
+- **`gom_match_events`** (`match_id`, `server_seq` composite PK, FK to
+  `gom_matches`) — the DO's own local `events` SQLite table, copied
+  verbatim (raw `MatchEvent` JSON + `player_visibility`, not the
+  per-viewer-projected wire form). Kept as the human/debug-facing record;
+  NOT the replay input (see below).
+- **`gom_match_commands`** (`match_id`, `cmd_seq` composite PK, FK) — the
+  ACTUAL replay input (see "Replay guarantee" below): every `Command`
+  `MatchRoom.ts` ever passed to `applyCommand` for this match, in
+  application order, client-issued or server-synthesized alike.
+- **`gom_player_stats`** (`player_id` PK) — `wins`/`losses`/`draws`/
+  `last_match_at`, maintained ENTIRELY by `gom_apply_match_result()`, an
+  `AFTER INSERT` trigger on `gom_matches` (never written directly by the
+  app). This is the idempotency backbone: the trigger only fires on a row
+  that was ACTUALLY inserted, so a retried/duplicated match-row upsert
+  (`ON CONFLICT DO NOTHING`) can never double-count a win/loss the way a
+  raw `wins = wins + 1` sent twice by the app itself could.
+- **`gom_content_versions`** (`version` PK) — `checksum`, `published_at`,
+  `changelog`. Written by `packages/content`'s new `content:register-
+  version` script (service role), independent of match traffic.
+- **`gom_balance_flags`** — the plan's balance-loop sink (per-definition
+  win-rate signals); schema exists per the plan's Milestone-D scope, not
+  populated by anything in this phase.
+- **RLS: enabled on all six tables above, zero policies** — Postgres
+  denies `anon`/`authenticated` everything (reads AND writes) once RLS is
+  on with no matching policy, regardless of this project's normal
+  schema-wide default grants; `service_role` has `BYPASSRLS` and is
+  unaffected (verified live: an anon-key `GET /rest/v1/gom_matches`
+  returns `401 permission denied for table gom_matches`, with real rows
+  present). **`gom_leaderboard`** is a plain (non-security-invoker) VIEW
+  over `gom_player_stats` — `player_id, wins, losses, draws, rank` (window
+  `RANK() OVER (ORDER BY wins DESC, wins-losses DESC, player_id ASC)`) —
+  owned by the migration-running role, which has `BYPASSRLS`, so the view
+  itself can read the locked-down table even though `anon` querying the
+  base table directly cannot; `GRANT SELECT` on the view to `anon`/
+  `authenticated` is the one read path either role has into this whole
+  schema. Verified live: anon `GET /rest/v1/gom_leaderboard` returns
+  `200` with all 6 real guest players from the live-verification run.
+
+### `apps/match` persistence design
+
+**Command log, not just events (the actual replay design decision):**
+`@gom/engine`'s `replay()` is `commands.reduce(applyCommand,
+createMatch(...))` — it takes `Command[]`, not `MatchEvent[]`. Events
+alone therefore cannot reproduce a match. `MatchRoom.ts`'s local SQLite
+gained a second table, `commands` (`cmdSeq` PK, `playerId`, `json`),
+written in the SAME `transactionSync` as `events`/`matchState` at every
+one of the file's five `applyCommand` call sites (the client-message
+path, the two timeout-escalation paths, the disconnect-grace `Concede`,
+the mulligan-timeout auto-keep loop, and the room-expiry `Abort`) — so
+every command that ever mutated the match, human-issued or server-
+synthesized, is logged in application order. `gom_match_commands` is
+this table, flushed to Supabase alongside `gom_match_events`.
+**Replay guarantee:** `createMatch({matchId, seed, contentVersion,
+players: [{id, deck}, {id, deck}]}, ctx)` from `gom_matches`' own columns,
+then fold `gom_match_commands` (ordered by `cmd_seq`) through
+`applyCommand`, must reproduce `gom_matches.final_state_hash` exactly —
+proven by `apps/match/__tests__/persistence.test.ts`'s "replay guarantee"
+test (a real scripted match, persisted commands read back out of the
+DO's own SQLite, replayed via the real `@gom/engine` `replay()`, hash
+compared byte-for-byte) and re-derivable by anyone with read access to
+this project by hand.
+
+**`src/persistence/supabaseWriter.ts`:** raw `fetch` against PostgREST —
+no `@supabase/supabase-js` dependency in this Worker. Three sequential
+inserts per flush (`gom_matches` row, then `gom_match_events` rows
+chunked at 200/request, then `gom_match_commands` rows chunked the same
+way), every insert sent with `Prefer: resolution=ignore-duplicates`
+(`INSERT ... ON CONFLICT DO NOTHING` against each table's real primary
+key) — a retried flush re-sending rows that already landed is a no-op,
+never a duplicate or an error. `gom_player_stats` is deliberately NOT
+written here at all (see the trigger above). `SUPABASE_URL`/
+`SUPABASE_SERVICE_ROLE_KEY` unset (the default for every test in this
+repo and for local `wrangler dev` with no `.dev.vars`) makes
+`flushMatch` a graceful no-op — logs a warning exactly ONCE per Worker
+isolate (verified: the full Playwright suite's shared run produced
+exactly one such log line total, not once per match) and reports
+success so the match server never retries persistence that was never
+configured.
+
+**Flush trigger + retry/backoff + idempotency (`MatchRoom.attemptFlush`,
+called via `ctx.waitUntil` the moment `broadcastEvents` observes
+`matchState.phase === "gameOver"`, from ANY of the five call sites
+above):** reads the match's `meta` + full local `events`/`commands`
+tables, finds the terminal `MatchEnded` event for `end_reason`, computes
+`hashState(finalState)`, and calls the writer. On success, sets a
+`flushStatus: { flushedAt }` KV flag and clears any pending retry timer.
+On failure, schedules a retry through this file's EXISTING single-alarm
+mechanism (`timers.ts` gained a fifth category, `flushRetryAt`) with
+exponential backoff (1s, 2s, 4s, ... capped at 5 minutes) — no new timer
+infrastructure. **Double-write/double-flush guard:** `attemptFlush`'s
+very first line checks the `flushStatus` KV flag and returns immediately,
+before even constructing a writer, if a prior attempt already succeeded
+— a second `MatchEnded`-triggered call (there shouldn't be one — the
+engine's own invariants forbid a second `MatchEnded` — but also a racing
+alarm-driven retry landing after an in-flight `waitUntil` already
+succeeded) makes ZERO network calls, not just an idempotent one. Never
+blocks a player's own `MatchEnded` delivery: the flush is scheduled AFTER
+the events are already sent to both seats' sockets.
+
+**Only completed matches are persisted in v1** (per the assignment) — no
+periodic/partial flush of an in-progress match; a match abandoned before
+reaching `gameOver` (e.g. both seats disconnect and the 2-hour room-
+expiry `Abort` never fires because the whole Worker was torn down first)
+leaves nothing in Supabase. Documented as a known v1 limitation, not a
+bug — the plan's Milestone D only asks for completed-match results.
+
+### `apps/web` changes
+
+- **Deleted:** `app/api/matches/route.ts` (the client-writable POST —
+  any browser could report any outcome, unauthenticated, unvalidated —
+  exactly the "client-trusted outcome" pattern this whole rebuild exists
+  to remove) and the `game-over-screen.tsx` `useEffect` that POSTed to
+  it (along with the `usePrivy`/`hasRecordedRef` it only existed for, and
+  `game-board.tsx`'s now-dead `matchStartTime` state that only existed to
+  feed it). `lib/supabase.ts`'s `getSupabaseAdmin()` (service-role
+  client) is gone too — apps/web has no service-role Supabase access at
+  all anymore; the match server holds the only service-role key, and it
+  never touches this Next.js app.
+- **Added:** `GET /api/leaderboard` (`app/api/leaderboard/handler.ts` +
+  `route.ts`) — paginated (`?limit=`, default 50, max 100; `?offset=`),
+  reads `gom_leaderboard` with the ANON key via `lib/supabase.ts`'s
+  `getSupabase()`, 30s `Cache-Control`. `app/leaderboard/page.tsx` — a
+  plain table (rank/player id shortened/wins/losses/draws), no wallet
+  lookups, linked from the pre-match screen (`app/page.tsx`, next to
+  "Build a custom deck").
+- **Env names:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_
+  KEY` — the anon key is public by design (RLS is what actually protects
+  every table except the one view it's meant to expose). No
+  `SUPABASE_SERVICE_ROLE_KEY` anywhere in apps/web anymore.
+
+### `packages/content`: `content:register-version`
+
+New `pipeline/registerVersion.ts` (`pnpm --filter @gom/content
+content:register-version -- --changelog "..."`) — reads `generated/
+manifest.json`, derives a manifest-wide checksum (FNV-1a over every
+collection's own checksum, sorted by slug — no single manifest-wide
+checksum field existed before this), and upserts `{version, checksum,
+published_at, changelog}` into `gom_content_versions` over PostgREST with
+the service-role key (`Prefer: resolution=merge-duplicates` — a genuine
+upsert, since re-running this to fix a changelog string should update the
+row, unlike the match writer's insert-once tables). Requires
+`SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` in the shell (never a file);
+falls back to "now" (with a logged warning) for `published_at` if the
+manifest hasn't been through `content:publish` yet, rather than hard-
+erroring — this registry records "a version existed with this checksum
+at this time", it doesn't gate on `content:publish` having run first.
+**Run once for the current version** (0.4.0, which had never been
+through `content:publish` — no version bump was made as a side effect of
+this phase, since bumping content version is a content-team decision out
+of this phase's scope): confirmed live via a service-role read of
+`gom_content_versions`, one row, `version=0.4.0`, `checksum=3cfc88d2`.
+
+### Tests
+
+`apps/match/__tests__/supabaseWriter.test.ts` (8 tests) — pure unit tests
+of the writer with an injected `fetchImpl`: correct table order/headers/
+`ignore-duplicates`, chunking, stop-on-failure (matches row failing never
+attempts events/commands; events failing never attempts commands, having
+already idempotently inserted the match row), network-exception handling,
+the `config === null` no-op path.
+`apps/match/__tests__/persistence.test.ts` (5 tests) — real Miniflare DO
+integration via `runInDurableObject`/a real scripted Concede-to-
+completion match: exactly 3 PostgREST calls with the right row counts and
+ordering; a second `attemptFlush()` call makes ZERO network calls (the
+KV-flag guard, not just Postgres `ON CONFLICT`); a failed flush schedules
+`flushRetryAt` and a later successful attempt clears it; the
+unconfigured-Supabase no-op path; the replay-guarantee test described
+above. `apps/web/app/api/leaderboard/__tests__/handler.test.ts` (5
+tests) — a REAL `@supabase/supabase-js` client wired to an injected fake
+`fetch` (the SDK's own `{global:{fetch}}` hook), asserting the real
+query/pagination/ordering it builds, error mapping (502 on a query
+failure), and the cache header.
+`packages/content/__tests__/registerVersion.test.ts` (3 tests) — the pure
+checksum function (deterministic, order-independent, sensitive to any
+collection's checksum or membership changing).
+
+### Gates (this pass)
+
+`pnpm -r typecheck` — 6 packages/apps, clean. `pnpm -r lint` — 0 errors
+(only the same pre-existing `<img>`-vs-`next/image` warnings). `pnpm -r
+test` — **884 passed, 0 failed** (engine 213, protocol 127, content 205,
+ai 20, apps/match 87, apps/web 232). `NEXT_PUBLIC_PRIVY_APP_ID=<test id>
+pnpm --filter @gom/web build` — clean production build (`/api/leaderboard`
+and `/leaderboard` present in the route manifest, `/api/matches` gone;
+same pre-existing unrelated `viem/chains`/`ox` webpack warning as every
+prior stage). `pnpm --filter @gom/match exec wrangler deploy --dry-run` —
+clean bundle (736.61 KiB / gzip 115.20 KiB), same three Durable Object
+bindings. Full Playwright suite (`pnpm --filter @gom/web test:e2e`):
+**15/15 passed** (4.6m), including the finding-1 double-click-race test
+that has flaked before — no regression from this phase, and its own
+`webServer` log shows the "SUPABASE_URL not set" warning fire exactly
+once across the whole 15-test run.
+
+### Live verification (real Supabase project, real match server, no
+mocks)
+
+`apps/web/playwright.config.ts` gained an opt-in `supabaseVars()` helper:
+when the CALLER (never this file) has `SUPABASE_URL`/
+`SUPABASE_SERVICE_ROLE_KEY` exported (read from Keychain), the local
+`wrangler dev` match server is started with those forwarded as real
+`--var` flags; absent, every other run (CI included) behaves exactly as
+before. Ran `apps/web/e2e/online-match.spec.ts`'s three tests this way
+against the real dedicated project — real production Next.js build, real
+local Cloudflare Worker, real WebSocket matches, real PostgREST writes:
+
+- **3 completed online matches** -> **3 `gom_matches` rows** (all
+  `end_reason: "concede"`, `winner_id` a real guest id, `turn_count` 7/
+  19/10, `command_count` 12/32/18).
+- **114 `gom_match_events` rows**, **62 `gom_match_commands` rows**
+  total across those 3 matches.
+- **`gom_player_stats`**: 6 rows, one win + one loss per match, all
+  `guest:<uuid>` ids (Playwright's dev-guest identities — never a real
+  person; no wallet was touched).
+- **`gom_leaderboard` read with the ANON key**: all 6 guest players,
+  correctly ranked (3 at rank 1-3 with 1 win each, 3 at rank 4-6 with 1
+  loss each).
+- Re-confirmed with real rows present: anon `GET /rest/v1/gom_matches`
+  and `GET /rest/v1/gom_match_events` both return `401 permission
+  denied` — RLS holds under real data, not just an empty table.
+- No lingering `wrangler dev`/`next start` processes after the run
+  (Playwright's own webServer teardown; verified via `lsof`/`ps`).
+
+### What is NOT part of Phase 6
+
+- **No on-chain settlement of any kind** — match results are, and
+  remain, entirely off-chain in this Supabase project. No token/economy
+  column exists anywhere in this schema.
+- **No ranking beyond wins/losses/draws** — `gom_leaderboard`'s `rank` is
+  a simple `wins DESC, (wins-losses) DESC` ordering, not MMR/ELO/seasons/
+  placement — none of that is in the plan's Milestone D scope.
+- **No in-progress-match persistence** — only a `MatchEnded` transition
+  ever triggers a flush (see "Only completed matches are persisted"
+  above).
+- **No art/asset re-hosting** — unrelated to this phase; `packages/
+  content`'s existing same-origin image proxy is untouched.
+- **Phase 5 (public PVP client, Milestone C) has not been done** — the
+  dev-flag (`NEXT_PUBLIC_PVP_DEV`)-gated online flow from Phase 4 is
+  still what this phase's live verification exercised; removing the dev
+  flag and shipping real turn-timer/reconnect/forfeit UX is still Phase
+  5's job, not touched here.
+
+### Unresolved / left for the owner
+
+- Phase 5 is still pending — Phase 6 was pulled ahead of it per this
+  task's own scope, same pattern as Phases 3/4 being pulled ahead of
+  Phase 2 earlier.
+- `packages/content`'s content version 0.4.0 has still never been
+  through `content:publish` (no `publishedAt` in `generated/
+  manifest.json`) — `content:register-version` recorded it anyway with a
+  "now" fallback timestamp (see above); running `content:publish` for
+  real is a content-team decision, not made here.
+- The Supabase project's `gom_content_versions`/`gom_balance_flags`
+  tables exist per the plan's schema but have no ongoing writer besides
+  the one manual `content:register-version` run above — wiring
+  `content:publish` to call it automatically, and wiring a real balance-
+  sim job to populate `gom_balance_flags`, are both future work.
+
+## Phase 6 — independent review fixes (round 2)
+
+A second independent adversarial review of the Phase 6 code above found
+15 confirmed findings (1 blocker, 8 majors, 6 minors). All 15 are fixed
+on this branch, each with a regression test that failed on the pre-fix
+code (this section's own doc comments in the touched files spell out
+each fix in detail — this is the summary).
+
+**Terminal-vs-transient flush failures (blocker, findings 1, 2, 3, 8, 9
+— `apps/match/src/persistence/supabaseWriter.ts` +
+`apps/match/src/durable/MatchRoom.ts`):** `attemptFlush` used to treat
+every failure identically — no attempt cap, backoff capped at 5 minutes
+but never stopped, and a gameOver room's own room-expiry alarm was a
+pure no-op — so a permanently-rejected row (an HTTP 4xx, e.g. a Postgres
+`23514` check-constraint violation) retried forever. Fixed:
+`supabaseWriter.ts`'s `FlushResult` now carries a structured `{kind,
+status, table, error:{code,message}}` (PostgREST error bodies are parsed
+server-side and only `code`/`message` ever escape this module —
+`details`/`hint`/the raw row, which for these tables means player ids
+and full deck contents, are never read, logged, or returned — finding
+2); every request carries `AbortSignal.timeout` (default 10s, finding
+9). `MatchRoom.attemptFlush` classifies each failure via
+`isTerminalFailure` and caps attempts at 8 (`MAX_FLUSH_ATTEMPTS`) — a
+terminal failure or exhausted attempts marks `flushStatus {state:
+"failed", code, attempts, lastError}` and permanently stops scheduling
+retries, exposed via a new `debugGetFlushStatus()` DO-internal read
+(finding 1). The gameOver state transition's own `atomicWrite` now
+durably marks `flushStatus {state: "pending"}` + `timers.flushRetryAt =
+now` in the SAME transaction as the transition itself — a DO evicted
+between that transition and the `waitUntil`-scheduled `attemptFlush`
+call no longer silently loses the match, since the alarm that same
+synchronous write schedules survives independently; `handleRoomExpiry`'s
+gameOver branch (previously a pure no-op) now retries an outstanding
+pending flush as a last-resort safety net (finding 3). A real
+`runDurableObjectAlarm`-driven retry (fails, backs off, succeeds on a
+later alarm, leaves an unrelated timer untouched) is now covered
+end-to-end (finding 8).
+
+**Match completion integrity (major, finding 6 — same two files +
+`supabase/migrations/20260918000004_gom_matches_complete_flag.sql`):**
+`gom_matches` gains a `complete` boolean (default false). The writer now
+inserts the match row with `complete: false`, then events, then
+commands, and only once every row has landed does it `PATCH complete:
+true` as a final step. The stats trigger (`gom_apply_match_result`)
+moved from `AFTER INSERT` to `AFTER UPDATE OF complete WHEN new.complete
+AND NOT old.complete` — a match whose commands/events never fully landed
+(a crash or terminal failure mid-flush) can never apply stats or count
+toward the leaderboard's eligibility gate. Every pre-existing row was
+backfilled to `complete = true` in the same migration, before the new
+trigger was created, so the 3 real matches from the first live-
+verification run keep their already-applied stats without
+double-counting.
+
+**Leaderboard sybil-resistance (major, finding 4 —
+`apps/match/src/durable/Lobby.ts` +
+`supabase/migrations/20260918000005_gom_leaderboard_eligibility.sql` +
+`apps/web/app/leaderboard/page.tsx`):** every match used to count toward
+the leaderboard regardless of who played it. `Lobby.handleJoin` now
+explicitly rejects (`409 SELF_MATCH`) a join that would put the same
+identity in both seats — the ordinary re-join path already prevented
+this incidentally, so this is deliberate, tested defense-in-depth rather
+than an invariant resting on one early-return staying correct forever.
+`gom_leaderboard` now requires >=5 **complete** matches against >=3
+distinct opponents (derived from `gom_matches.player_ids`) before a
+player appears at all, ranked by wins with losses as the tiebreak
+(dropped the old wins-minus-losses differential); `apps/web`'s
+`/leaderboard` page is now honestly labeled "Wins and losses
+(unranked)". **Live-verified**: after this migration, an anon read of
+`gom_leaderboard` returned an empty list even with the 3 pre-existing
+1-match-each guest players still present in `gom_player_stats` — exactly
+the "a 1-match player must NOT appear" behavior this finding asked for.
+
+**Replay reproducible from the database alone (major, findings 5 & 7 —
+`packages/content/src/publishedContent.ts`, `packages/content/pipeline/
+registerVersion.ts`, `supabase/migrations/
+20260918000003_gom_content_versions_manifest.sql`):**
+`gom_content_versions` previously stored only a version string + a
+checksum — enough to prove "nothing changed", not enough to REBUILD the
+`ContentRegistry` a match was actually played against; the old replay
+test resolved its registry from whatever content this repo currently
+has deployed, not from the database. Fixed: a new nullable `manifest`
+jsonb column carries the full `{manifest, definitions}` snapshot,
+written by `content:register-version` (now built from
+`loadPublishedContent()`, the same loader `apps/web`/`apps/match` use)
+and read back via `@gom/content`'s new `contentFromStoredSnapshot`. Ran
+`content:register-version` for the current version (0.4.0, checksum
+`3cfc88d2`) — **live-verified**: the row now carries 164 definitions
+under `manifest.definitions`, matching `manifest.manifest.contentVersion
+= "0.4.0"`. The replay test now asserts against the CAPTURED PostgREST
+body's `final_state_hash` (not a value recomputed locally from the same
+`hashState` call `attemptFlush` itself uses) and covers all four
+`MatchEndReason`s — concede, timeout, aborted (room expiry), and
+mulligan-timeout-then-concede — not just concede (finding 7).
+
+**Minor findings, all fixed:** last_match_at now uses `greatest(...)` in
+the stats trigger so a late-arriving retry can never rewind it backwards
+(finding 13); `gom_apply_match_result` dropped its unnecessary `SECURITY
+DEFINER` (finding 14) — both folded into the same complete-flag
+migration since it was already replacing that function. `/api/
+leaderboard`'s `clampOffset` now caps at 10,000 (previously unbounded)
+and a query failure returns a generic `{error, code}` body instead of
+echoing the raw Postgres/PostgREST error message — the response also
+reports `hasMore` so `/leaderboard` can drive simple Prev/Next paging
+instead of one unbounded fetch (finding 15). Every Keychain account/
+service name in committed docs (`STATE.md`, `apps/match/README.md`,
+`apps/match/.dev.vars.example`, `apps/match/src/env.ts`,
+`packages/content/pipeline/registerVersion.ts`,
+`supabase/migrations_legacy/README.md`) was replaced with env var names
+only (finding 10); the one absolute machine path in `STATE.md` was
+removed (finding 11); `supabase/.temp/`'s 8 tracked files (CLI/component
+versions, the linked project ref, and a pooler connection string with no
+embedded password) were untracked and gitignored (finding 12).
+
+**Gates, this pass:** `supabase db push` applied all 3 new migrations to
+the linked `hvxgsrvuviawhhcoqwhz` project; `supabase migration list`
+remote == local (5 migrations). `pnpm -r typecheck` / `pnpm -r lint` — 0
+errors across all 6 packages/apps (same pre-existing `<img>` warnings
+only). `pnpm -r test` — **919 passed, 0 failed** (engine 213, protocol
+127, content 209, ai 20, apps/match 111, apps/web 239 — apps/match up
+from 87 by this pass's new/rewritten persistence, alarm, Lobby, and
+supabaseWriter tests; apps/web up from 232 by the leaderboard handler/
+page test additions). Isolated `pnpm --filter @gom/web build` (`env -i`)
+— clean, same pre-existing `ox`/`viem` webpack warning, `/api/
+leaderboard` and `/leaderboard` present. `wrangler deploy --dry-run` —
+clean bundle (742.38 KiB / gzip 116.74 KiB), same three DO bindings.
+Full Playwright suite: **15/15 passed** (3.4m, no retries), the
+"SUPABASE_URL not set" warning firing exactly once across the run.
+
+**Live verification (real Supabase project, real match server, real
+Keychain-sourced env, no mocks):** re-ran `e2e/online-match.spec.ts`'s 3
+tests against the real dedicated project with the real match server —
+confirmed live: every new `gom_matches` row lands `complete: true` after
+its flush (the `complete` flag's false->true PATCH round-trips
+correctly against the real project, not just the fake-fetch unit tests);
+`gom_player_stats` only reflects matches whose `complete` flag is true;
+`gom_leaderboard` (anon key) still returns an empty list — the 1-match
+players from both this run and the original live-verification run
+correctly stay below the 5-match/3-opponent eligibility bar. No
+lingering `wrangler dev`/`next start` processes after the run.
+
+**Unresolved:** none of the 15 findings are left open. Everything else
+this file already listed as unresolved before this pass (Phase 5 still
+pending, content version 0.4.0 still never through `content:publish`,
+`gom_balance_flags` still unpopulated) is unchanged by this pass and
+still applies.
+
+## Phase 6 — third-pass review fixes (5 residual findings)
+
+A third independent review of the Phase 6 code above found 5 residual
+findings (N1-N5: 1 high, 1 medium, 3 low/low-medium). All 5 are fixed on
+this branch, each with a regression test that failed on the pre-fix
+code.
+
+**Env hydration now targets the dedicated project, not the old shared
+one (high, findings N1 + N2 — `apps/web/scripts/hydrate-secrets.sh` +
+new `apps/web/scripts/__tests__/hydrate-secrets.test.ts`):**
+`hydrate-secrets.sh` used to hardcode `NEXT_PUBLIC_SUPABASE_URL`/
+`NEXT_PUBLIC_SUPABASE_ANON_KEY` as literals pointing at an OLD,
+no-longer-used Supabase project — a hydrated deploy would have queried
+the wrong database entirely, and the embedded anon JWT literal is
+exactly what a secret scanner flags. Both variables (plus
+`SUPABASE_SERVICE_ROLE_KEY`) are now read from the local secret store BY
+NAME, via the same `pull "<name>"` helper every other secret in this
+script already uses — no project ref or key is ever a literal in this
+file. A repo-wide grep for the old project ref and for `eyJ`-prefixed
+token literals found exactly those two lines and nothing else; both are
+gone. The script gained a `--dry-run` mode (documented in its own header
+comment) that never touches the Keychain and never writes the real
+`.env` — it writes to a `mktemp` throwaway instead and prints only
+variable NAMES — plus a `bash -n` syntax self-check; both are exercised
+by the new test file, which also asserts the script source itself
+contains neither the old project ref nor a raw `eyJ...` literal, and
+that both Supabase variables are produced by a `pull(...)` call rather
+than a hardcoded value.
+
+**PostgREST error `message` is no longer persisted or logged (low-med,
+finding N3 — `apps/match/src/durable/MatchRoom.ts`):** `flushStatus.
+lastError` used to store `supabaseWriter.ts`'s sanitized `{code,
+message}` verbatim, and `attemptFlush`'s own log lines interpolated
+`message` too. `supabaseWriter.ts` already strips `details`/`hint` (finding
+2, round 2), but the `message` field it keeps can still embed row values
+on its own (e.g. a foreign-key violation's default Postgres message
+routinely echoes the offending key). Fixed: a new
+`classifyFlushErrorCode`/`FLUSH_ERROR_REASONS` allowlist maps a
+`SanitizedError.code` to one of a small fixed set of short reason
+categories (`duplicate_key`, `foreign_key_violation`,
+`check_constraint_violation`, `network_error`, ..., collapsing anything
+unlisted to `"other"`); `flushStatus.lastError` and every flush-failure
+log line now carry only `{code, reason}` — `result.error.message` is
+read nowhere else in this file. Tests cover both an allowlisted code and
+one deliberately absent from the list, assert the dangerous message text
+never appears in any logged string or in the JSON actually persisted to
+`flushStatus`, and updated the two round-2 tests that previously
+asserted the old `{code, message}` shape to the new `{code, reason}`
+one.
+
+**`attemptFlush`'s early returns now always re-arm the alarm (low,
+finding N4 — same file):** the alarm-driven half of the flush retry loop
+(`alarm()`'s `flushRetry` branch, and `handleRoomExpiry`'s safety-net
+call) never re-schedules after calling `attemptFlush()` itself — that
+responsibility belonged entirely to `attemptFlush`. Its terminal-check,
+phase-check, and "no MatchEnded event" bails all returned without
+calling `scheduleNextAlarm()`, so any one of them consumed a real
+platform alarm and never replaced it — silently dropping every other
+timer for that match, the room-expiry backstop included, until
+something unrelated happened to re-arm it (nothing would, for an
+already-`gameOver` match). Every return path in `attemptFlush` (see
+below, finding N5, for the two new claim-related exits) now calls
+`scheduleNextAlarm()` before returning. Regression test: forces the
+"gameOver with no MatchEnded event" case with a real `flushRetry` alarm
+due and a distant `roomExpiryAt` also armed, runs a real
+`runDurableObjectAlarm`, and asserts `ctx.storage.getAlarm()` is still
+non-null afterward and the unrelated `roomExpiryAt` value is untouched —
+this fails on the pre-fix code (`getAlarm()` is `null` after the bail).
+
+**Flush claim semantics close a waitUntil-vs-alarm race (low, finding N5
+— same file):** a `waitUntil`-scheduled `attemptFlush()` (fired right
+after a `MatchEnded` broadcast) racing a `flushRetry` alarm's own
+`attemptFlush()` call for the same match could both observe
+`flushStatus.state === "pending"` before either had written anything
+back, both would then make their own concurrent PostgREST calls, and
+whichever call's result landed LAST won the final, unconditional write —
+including a stale, now-irrelevant failure overwriting an
+already-`succeeded` flush. Fixed: `FlushStatus` gained an `inflight`
+state carrying a fresh `attemptId`. `claimFlushAttempt()` atomically
+(inside one synchronous `transactionSync`, so no other call can observe
+the state in between) transitions `pending -> inflight` before any
+`await` happens — a second, later call sees `inflight` instead of
+`pending` and bails immediately without ever starting its own network
+call. The eventual completion write (`tryCompleteFlush`) only applies if
+the CURRENT stored status is still `inflight` with that SAME
+`attemptId`; a stale attempt's result is silently discarded instead of
+clobbering whatever the winning attempt already wrote. Two tests: two
+`attemptFlush()` calls fired together via `Promise.all` (only one makes
+any network calls; the other bails at the claim step) and a direct
+unit test of `tryCompleteFlush` itself (claim, supersede the stored
+status out from under it, then prove the stale completion is rejected
+and the superseding status survives untouched).
+
+**Gates, this pass:** `pnpm -r typecheck` / `pnpm -r lint` — 0 errors
+across all 6 packages/apps (same pre-existing `<img>` warnings only).
+`pnpm -r test` — **928 passed, 0 failed** (engine 213, protocol 127,
+content 209, ai 20, apps/match 116 [up from 111 by this pass's N3/N4/N5
+persistence tests], apps/web 243 [up from 239 by the new
+`hydrate-secrets.test.ts`]). Isolated `pnpm --filter @gom/web build`
+(`env -i`) — clean, same pre-existing `ox`/`viem` webpack warning.
+`wrangler deploy --dry-run` for `apps/match` — clean bundle (747.86 KiB
+/ gzip 118.37 KiB), same three DO bindings.
+
+**Unresolved:** none of N1-N5 are left open. This pass did not re-run
+the live Supabase / Playwright verification from the round-2 pass (no
+code path this pass touched affects the leaderboard query itself, the
+migrations, or the client-visible match flow) — everything the previous
+passes left unresolved (Phase 5 still pending, content version 0.4.0
+still never through `content:publish`, `gom_balance_flags` still
+unpopulated) is unchanged and still applies.

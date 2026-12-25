@@ -1,8 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
-import { usePrivy } from "@privy-io/react-auth";
 import type { MatchEndReason, PlayerId } from "@gom/engine";
 
 interface GameOverScreenProps {
@@ -15,8 +13,6 @@ interface GameOverScreenProps {
    * `animationQueue.ts`'s `MatchStats` doc comment for why minion trades
    * aren't included. */
   damageDealtToOpponentHero: number;
-  difficulty: string;
-  matchStartTime: number;
   /**
    * Stage 4b2: the end screen's one call-to-action button, parameterized
    * rather than a hardcoded "Play Again" — solo play's "Play Again with a
@@ -49,57 +45,20 @@ export function GameOverScreen({
   turnNumber,
   cardsPlayed,
   damageDealtToOpponentHero,
-  difficulty,
-  matchStartTime,
   primaryAction,
 }: GameOverScreenProps) {
-  const { user } = usePrivy();
-  const hasRecordedRef = useRef(false); // Prevent double-recording (React Strict Mode protection)
   const playerWon = winnerId === youId;
 
-  // Record match result to Supabase when screen appears (only once!).
-  // No on-chain settlement in v1 (SoulTokenV2 removed, see docs/adr/006-no-token-economics-v1.md).
-  // Best-effort and unauthenticated (see docs/TDD.md) — retired in Phase 6
-  // when the match server becomes the only writer.
-  useEffect(() => {
-    async function recordMatchResult() {
-      if (hasRecordedRef.current) return;
-      hasRecordedRef.current = true;
-
-      if (!user?.wallet?.address) return;
-
-      try {
-        const durationSeconds = Math.floor(
-          (Date.now() - matchStartTime) / 1000,
-        );
-
-        await fetch("/api/matches", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            playerAddress: user.wallet.address,
-            playerWon,
-            playerHealth: 0,
-            opponentHealth: 0,
-            cardsPlayed,
-            damageDealt: damageDealtToOpponentHero,
-            turnCount: turnNumber,
-            difficulty,
-            durationSeconds,
-          }),
-        });
-      } catch (error) {
-        // Gracefully fail - match history recording is optional
-        console.warn(
-          "Failed to record match to Supabase (non-critical):",
-          error,
-        );
-      }
-    }
-
-    recordMatchResult();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // Only run once when component mounts
+  // Phase 6: match results are no longer recorded from the client at all.
+  // The match server (apps/match's `MatchRoom`) is the only writer —
+  // `MatchEnded` inside the authoritative Durable Object is what persists
+  // a result (see apps/match/src/persistence/supabaseWriter.ts). This
+  // component used to `fetch("/api/matches", { method: "POST", ... })`
+  // with a client-supplied outcome and no server verification at all;
+  // that route is deleted (see STATE.md's Phase 6 section) rather than
+  // left dead, since a client-writable results endpoint is exactly the
+  // "client-trusted outcome" pattern the whole match-server rebuild
+  // exists to remove.
 
   return (
     <div

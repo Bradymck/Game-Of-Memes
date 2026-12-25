@@ -32,11 +32,26 @@ export const ROOM_EXPIRY_MS = 2 * 60 * 60 * 1000; // 2 hours
 export const MULLIGAN_TIMEOUT_MS = 45_000;
 export const MAX_CONSECUTIVE_TIMEOUTS = 3;
 
+/**
+ * Phase 6: retry backoff for the Supabase persistence flush (see
+ * `../persistence/supabaseWriter.ts` and `MatchRoom.attemptFlush`).
+ * Doubles each attempt (1s, 2s, 4s, ... ) capped at `FLUSH_MAX_BACKOFF_MS`
+ * — shares this file's single-alarm mechanism (`flushRetryAt` is just a
+ * fifth timer category) rather than inventing a second scheduling path.
+ */
+export const FLUSH_BASE_BACKOFF_MS = 1_000;
+export const FLUSH_MAX_BACKOFF_MS = 5 * 60 * 1000; // 5 minutes
+
 export interface MatchTimers {
   turnTimeoutAt: number | null;
   disconnectGraceAt: Record<PlayerId, number>;
   roomExpiryAt: number | null;
   mulliganDeadlineAt: number | null;
+  /** Phase 6: set when a Supabase flush attempt fails, cleared on
+   * success. `null` means "no flush pending or already flushed" — the
+   * durable `flushStatus` KV entry (not this timer) is the actual
+   * idempotency guard; this is only "when to try again". */
+  flushRetryAt: number | null;
 }
 
 export function emptyTimers(): MatchTimers {
@@ -45,6 +60,7 @@ export function emptyTimers(): MatchTimers {
     disconnectGraceAt: {},
     roomExpiryAt: null,
     mulliganDeadlineAt: null,
+    flushRetryAt: null,
   };
 }
 
@@ -52,7 +68,8 @@ export type EarliestTimer =
   | { kind: "turnTimeout" }
   | { kind: "disconnectGrace"; playerId: PlayerId }
   | { kind: "roomExpiry" }
-  | { kind: "mulliganTimeout" };
+  | { kind: "mulliganTimeout" }
+  | { kind: "flushRetry" };
 
 /** The soonest pending deadline across all four categories, or `null` if
  * nothing is scheduled. Ties break arbitrarily (stable sort) — no two
@@ -73,6 +90,7 @@ export function earliestTimer(timers: MatchTimers): EarliestTimer | null {
   }
   consider(timers.roomExpiryAt, { kind: "roomExpiry" });
   consider(timers.mulliganDeadlineAt, { kind: "mulliganTimeout" });
+  consider(timers.flushRetryAt, { kind: "flushRetry" });
 
   return best === null
     ? null
@@ -85,6 +103,7 @@ export function nextDeadline(timers: MatchTimers): number | null {
     ...Object.values(timers.disconnectGraceAt),
     timers.roomExpiryAt,
     timers.mulliganDeadlineAt,
+    timers.flushRetryAt,
   ].filter((v): v is number => v !== null);
   return values.length === 0 ? null : Math.min(...values);
 }

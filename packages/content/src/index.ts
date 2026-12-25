@@ -224,5 +224,11 @@ export type { BaseStats } from "./baseStats";
 
 // --- Stage 2b: published-content loader (one static-import read path for
 // both apps/web and apps/match) -----------------------------------------
-export { loadPublishedContent } from "./publishedContent";
-export type { PublishedContent } from "./publishedContent";
+export {
+  loadPublishedContent,
+  contentFromStoredSnapshot,
+} from "./publishedContent";
+export type {
+  PublishedContent,
+  StoredContentSnapshot,
+} from "./publishedContent";

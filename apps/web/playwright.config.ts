@@ -39,6 +39,23 @@ function definedEnv(env: NodeJS.ProcessEnv): Record<string, string> {
   return result;
 }
 
+/**
+ * Phase 6 live verification only: forwards `SUPABASE_URL`/
+ * `SUPABASE_SERVICE_ROLE_KEY` from THIS PROCESS's own env (never a
+ * literal value in this file) as extra `wrangler dev --var` flags, so a
+ * caller who exported real Keychain-sourced values before running `pnpm
+ * test:e2e` gets a match server that actually persists to the dedicated
+ * Supabase project. Returns an empty string (no flags at all) when
+ * either is unset, which is every normal test run — this suite's own
+ * gates never require a real Supabase project.
+ */
+function supabaseVars(): string {
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return "";
+  return ` --var SUPABASE_URL:${url} --var SUPABASE_SERVICE_ROLE_KEY:${key}`;
+}
+
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: false,
@@ -153,11 +170,23 @@ export default defineConfig({
       // file. `--var` injects the two secrets this Worker needs directly
       // (no `.dev.vars` file to create/clean up) — `IDENTITY_HMAC_SECRET`
       // MUST match the Next.js server's `LOBBY_IDENTITY_SECRET` above.
+      //
+      // Phase 6 live verification (STATE.md): `SUPABASE_URL`/
+      // `SUPABASE_SERVICE_ROLE_KEY` are NOT hardcoded here (never write a
+      // real secret into a committed file) — `supabaseVars()` below only
+      // forwards them as `--var` flags when the CALLER already exported
+      // them (e.g. from Keychain: `SUPABASE_URL=$(security ...) pnpm
+      // test:e2e`). Absent, as in every normal CI/local run, this suite
+      // behaves exactly as before: the Worker's persistence flush is a
+      // graceful no-op (see `src/persistence/supabaseWriter.ts`) — this
+      // e2e suite has never needed a real Supabase project and still
+      // doesn't for its own gates.
       command:
         `pnpm --filter @gom/match exec wrangler dev --port ${MATCH_SERVER_PORT} --local ` +
         `--var IDENTITY_HMAC_SECRET:${TEST_IDENTITY_HMAC_SECRET} ` +
         `--var TICKET_HMAC_SECRET:${TEST_TICKET_HMAC_SECRET} ` +
-        `--var ALLOWED_ORIGINS:http://localhost:${WEB_PORT}`,
+        `--var ALLOWED_ORIGINS:http://localhost:${WEB_PORT}` +
+        supabaseVars(),
       // `port` and `url` are mutually exclusive in Playwright's webServer
       // config — `url` (below) is both the readiness check AND how
       // Playwright derives this entry's "is it already running" probe.
