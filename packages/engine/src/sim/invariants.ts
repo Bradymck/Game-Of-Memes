@@ -238,14 +238,33 @@ export function checkStepInvariants(
         message: "phase transitioned to gameOver without a MatchEnded event",
       });
     } else {
-      const reason = matchEndedEvents[0]!.reason;
+      const { reason, winnerId } = matchEndedEvents[0]!;
       const aHeroIsDead = Object.values(after.players).some(
         (p) => p.heroHealth <= 0,
       );
-      if (reason !== "concede" && !aHeroIsDead) {
+      // Each reason has its own structural signature — checked instead of
+      // the old blanket "concede is always fine, everything else needs a
+      // dead hero" rule, which would have silently accepted a "timeout" or
+      // "aborted" reason with no dead hero and no basis for its winnerId
+      // either. `Timeout`/`Abort` are server-only commands (see
+      // `types/commands.ts`); this can't inspect which command actually
+      // ran (this function only sees state + events), so it checks the
+      // one thing every reason's OWN engine branch guarantees about
+      // `winnerId` — the closest a state-only invariant can get to "the
+      // matching command was applied" without threading the command
+      // itself through this API.
+      const validByReason =
+        reason === "hero_death"
+          ? aHeroIsDead
+          : reason === "concede" || reason === "timeout"
+            ? winnerId !== null
+            : reason === "aborted"
+              ? winnerId === null
+              : false;
+      if (!validByReason) {
         violations.push({
           code: "MATCH_ENDED_WITHOUT_VALID_REASON",
-          message: `MatchEnded reason "${reason}" but no hero is dead and it wasn't a concede`,
+          message: `MatchEnded reason "${reason}" (winnerId ${JSON.stringify(winnerId)}) is not a valid combination`,
         });
       }
     }

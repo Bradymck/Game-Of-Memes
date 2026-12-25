@@ -20,10 +20,15 @@ interface GameOverScreenProps {
   onPlayAgain: () => void;
 }
 
-const REASON_LABEL: Record<MatchEndReason, string> = {
+export const REASON_LABEL: Record<MatchEndReason, string> = {
   hero_death: "Hero defeated",
   concede: "Conceded",
   timeout: "Timed out",
+  // Server-only `Abort` (see `@gom/engine`'s `AbortCommand`) — no single
+  // player is at fault (e.g. `apps/match`'s room-expiry safety net), so
+  // this never attributes the ending to either seat like the other three
+  // reasons implicitly do.
+  aborted: "Match aborted",
 };
 
 export function GameOverScreen({

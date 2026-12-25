@@ -309,10 +309,39 @@ function checkPlayCardFromView(
   return true;
 }
 
+/** Message shared by both server-only commands' rejection below — a view
+ * has no basis for ever construct either, and the one real client here
+ * (a browser/AI) has no legitimate reason to ask "can I do this" about a
+ * command it can never legally send in the first place. */
+const SERVER_ONLY_MESSAGE =
+  "is a server-only command; no client may ever issue it directly";
+
 export function isLegalFromView(
   view: PlayerView,
   command: Command,
 ): ViewLegalityResult {
+  // `Timeout`/`Abort` are handled before the `command.playerId !== view.you`
+  // check below because `AbortCommand` has no `playerId` field at all — see
+  // `types/commands.ts`. Both are unconditionally illegal from any view:
+  // `legalCommands` never generates them and `MatchRoom` rejects a
+  // client-sent one outright before it ever reaches `applyCommand` (see
+  // that file's `webSocketMessage`), so a view-level check that ever said
+  // "legal" here would be lying about a command no client path can use.
+  if (command.type === "Abort") {
+    return {
+      legal: false,
+      code: "UNKNOWN_COMMAND",
+      message: `"Abort" ${SERVER_ONLY_MESSAGE}`,
+    };
+  }
+  if (command.type === "Timeout") {
+    return {
+      legal: false,
+      code: "UNKNOWN_COMMAND",
+      message: `"Timeout" ${SERVER_ONLY_MESSAGE}`,
+    };
+  }
+
   if (command.playerId !== view.you) {
     if (command.playerId !== view.opponent.id) {
       return {

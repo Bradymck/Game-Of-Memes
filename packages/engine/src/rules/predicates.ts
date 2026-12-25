@@ -116,6 +116,32 @@ export function checkConcede(
   return OK;
 }
 
+/**
+ * Same shape as `checkConcede` (a `Timeout` is a concede-by-timeout — see
+ * `types/commands.ts::TimeoutCommand`), kept as its own named predicate
+ * rather than a shared call so a reader of `applyCommand`'s `Timeout`
+ * branch doesn't have to cross-reference "Concede's rules" to know what
+ * governs it, and so the two can diverge later without an implicit
+ * coupling.
+ */
+export function checkTimeout(
+  state: MatchState,
+  playerId: PlayerId,
+): PredicateResult {
+  if (!playerExists(state, playerId)) {
+    return fail("UNKNOWN_PLAYER", `Unknown player "${playerId}"`);
+  }
+  if (isMatchOver(state)) return fail("MATCH_OVER", "Match already over");
+  return OK;
+}
+
+/** `Abort` has no `playerId` (it blames no one) — the only precondition is
+ * that the match isn't already over. */
+export function checkAbort(state: MatchState): PredicateResult {
+  if (isMatchOver(state)) return fail("MATCH_OVER", "Match already over");
+  return OK;
+}
+
 /** True if any of `bindings` needs a command-supplied ("chosen") target —
  * used to require/validate `PlayCardCommand.target` before a battlecry with
  * such a selector is ever allowed to resolve (Creature or Spell alike; a

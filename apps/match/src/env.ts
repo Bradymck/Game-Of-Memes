@@ -1,0 +1,36 @@
+import type { Lobby } from "./durable/Lobby";
+import type { MatchRoom } from "./durable/MatchRoom";
+import type { RateLimiter } from "./durable/RateLimiter";
+
+/**
+ * Worker bindings, per `wrangler.toml`. `TICKET_HMAC_SECRET`/
+ * `IDENTITY_HMAC_SECRET`/`ALLOWED_ORIGINS`/`ALLOW_NO_ORIGIN` come from
+ * `.dev.vars` locally (see `.dev.vars.example`) and would be real Worker
+ * secrets/vars in any deployed environment — stage 4a never deploys, so
+ * this repo has no such environment.
+ */
+export interface Env {
+  MATCH_ROOM: DurableObjectNamespace<MatchRoom>;
+  LOBBY: DurableObjectNamespace<Lobby>;
+  /** Finding 9: the authoritative per-key rate limiter, replacing the
+   * per-isolate in-memory buckets for every lobby HTTP route and the
+   * match WebSocket upgrade. */
+  RATE_LIMITER: DurableObjectNamespace<RateLimiter>;
+  TICKET_HMAC_SECRET: string;
+  /** Finding 1: HMAC signing key for identity tokens
+   * (`src/auth/identity.ts`) — deliberately a SEPARATE secret from
+   * `TICKET_HMAC_SECRET`. Domain separation (the `aud` claim) already
+   * stops one token kind from being accepted as the other even if both
+   * were signed with the same key, but using distinct keys means a leak
+   * of one secret doesn't also let an attacker forge the other kind of
+   * token from scratch. */
+  IDENTITY_HMAC_SECRET: string;
+  ALLOWED_ORIGINS: string;
+  /** Finding 11: when `ALLOWED_ORIGINS` is configured, an Origin header
+   * is normally REQUIRED (not just checked-if-present) on the WS upgrade
+   * and lobby routes. Setting this to `"true"` opts back into the old
+   * "missing Origin is allowed" behavior — for local dev tooling (e.g.
+   * `curl`, a native app WebView) that legitimately sends no Origin at
+   * all. Never set in anything resembling a production environment. */
+  ALLOW_NO_ORIGIN?: string;
+}

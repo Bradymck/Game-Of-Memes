@@ -2,10 +2,25 @@
   "name": "@gom/match",
   "version": "0.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
-    "typecheck": "echo \"apps/match: no code yet, scaffolded in Phase 4\"",
-    "lint": "echo \"apps/match: no code yet, scaffolded in Phase 4\"",
-    "test": "echo \"apps/match: no code yet, scaffolded in Phase 4\"",
-    "build": "echo \"apps/match: no code yet, scaffolded in Phase 4\""
+    "dev": "wrangler dev",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "build": "wrangler deploy --dry-run --outdir dist"
+  },
+  "dependencies": {
+    "@gom/content": "workspace:*",
+    "@gom/engine": "workspace:*",
+    "@gom/protocol": "workspace:*",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-pool-workers": "0.22.0",
+    "@cloudflare/workers-types": "5.20260917.1",
+    "eslint": "^9",
+    "typescript-eslint": "^8.70.0",
+    "wrangler": "4.133.0"
   }
 }

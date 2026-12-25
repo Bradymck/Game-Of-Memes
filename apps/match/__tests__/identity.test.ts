@@ -1,0 +1,203 @@
+import { describe, expect, it } from "vitest";
+import {
+  IDENTITY_MAX_TTL_SECONDS,
+  extractBearerToken,
+  mintIdentity,
+  verifyIdentity,
+  verifyIdentityFromRequest,
+  type IdentityPayload,
+} from "../src/auth/identity";
+
+const SECRET = "test-secret-do-not-use-in-prod";
+const AUD = "gom-lobby" as const;
+
+// Residual 3: `exp - iat` must fit under `IDENTITY_MAX_TTL_SECONDS`
+// (600s) — the default fixture below (`iat: 500, exp: 1100`, a 600s TTL)
+// sits exactly at that ceiling, checked at `nowSeconds: 1000` (between
+// `iat` and `exp`) throughout this file's existing tests.
+function identityPayload(
+  overrides: Partial<IdentityPayload> = {},
+): IdentityPayload {
+  return { sub: "0xabc", iat: 500, exp: 1_100, aud: AUD, ...overrides };
+}
+
+describe("mintIdentity / verifyIdentity", () => {
+  it("mints an identity token that verifies successfully before expiry", async () => {
+    const payload = identityPayload();
+    const token = await mintIdentity(payload, SECRET);
+    expect(await verifyIdentity(token, SECRET, 1_000)).toEqual({
+      ok: true,
+      payload,
+    });
+  });
+
+  it("rejects at/after exp", async () => {
+    const payload = identityPayload({ exp: 1_000 });
+    const token = await mintIdentity(payload, SECRET);
+    expect(await verifyIdentity(token, SECRET, 1_000)).toEqual({
+      ok: false,
+      reason: "EXPIRED",
+    });
+    expect(await verifyIdentity(token, SECRET, 1_001)).toEqual({
+      ok: false,
+      reason: "EXPIRED",
+    });
+  });
+
+  it("rejects a token signed with a different secret", async () => {
+    const token = await mintIdentity(identityPayload(), SECRET);
+    expect(
+      await verifyIdentity(token, "a-completely-different-secret", 1_000),
+    ).toEqual({ ok: false, reason: "BAD_SIGNATURE" });
+  });
+
+  it("rejects a malformed token", async () => {
+    expect(await verifyIdentity("not-a-real-token", SECRET, 1_000)).toEqual({
+      ok: false,
+      reason: "MALFORMED",
+    });
+  });
+
+  // Domain separation, the ticket-shaped direction: a match ticket's
+  // payload (different claim names AND a different `aud`) must never
+  // verify as identity.
+  it("rejects a well-signed match-ticket-shaped payload", async () => {
+    const ticketShaped = {
+      matchId: "m1",
+      playerId: "p1",
+      jti: "jti-1",
+      exp: 2_000,
+      aud: "gom-match",
+    };
+    const token = await mintIdentity(
+      ticketShaped as unknown as IdentityPayload,
+      SECRET,
+    );
+    expect(await verifyIdentity(token, SECRET, 1_000)).toEqual({
+      ok: false,
+      reason: "MALFORMED",
+    });
+  });
+
+  it("rejects an empty sub", async () => {
+    const token = await mintIdentity(identityPayload({ sub: "" }), SECRET);
+    expect(await verifyIdentity(token, SECRET, 1_000)).toEqual({
+      ok: false,
+      reason: "MALFORMED",
+    });
+  });
+
+  // Residual 3: `exp` alone was never a real ceiling — `verifyIdentity`
+  // now also rejects an `iat` claimed too far in the future and a token
+  // whose lifetime exceeds `IDENTITY_MAX_TTL_SECONDS`, EVEN THOUGH `exp`
+  // itself hasn't arrived yet (these all currently pass on unpatched
+  // `verifyIdentity`, which only ever checked `exp <= nowSeconds`).
+  describe("residual 3: iat/TTL discipline", () => {
+    it("rejects an iat claimed far in the future", async () => {
+      // now=1000; iat=10000 is nowhere near "clock skew", it's a bogus claim.
+      const payload = identityPayload({ iat: 10_000, exp: 10_100 });
+      const token = await mintIdentity(payload, SECRET);
+      expect(await verifyIdentity(token, SECRET, 1_000)).toEqual({
+        ok: false,
+        reason: "IAT_INVALID",
+      });
+    });
+
+    it("rejects a token whose exp - iat exceeds the max TTL", async () => {
+      const payload = identityPayload({
+        iat: 500,
+        exp: 500 + IDENTITY_MAX_TTL_SECONDS + 1,
+      });
+      const token = await mintIdentity(payload, SECRET);
+      expect(await verifyIdentity(token, SECRET, 500)).toEqual({
+        ok: false,
+        reason: "TTL_EXCEEDED",
+      });
+    });
+
+    it("accepts a token exactly at the max TTL boundary", async () => {
+      const payload = identityPayload({
+        iat: 500,
+        exp: 500 + IDENTITY_MAX_TTL_SECONDS,
+      });
+      const token = await mintIdentity(payload, SECRET);
+      expect(await verifyIdentity(token, SECRET, 500)).toEqual({
+        ok: true,
+        payload,
+      });
+    });
+
+    it("respects a caller-supplied maxTtlSeconds override", async () => {
+      const payload = identityPayload({ iat: 500, exp: 500 + 120 });
+      const token = await mintIdentity(payload, SECRET);
+      // 120s TTL is well under the default 600s ceiling, but exceeds a
+      // caller-supplied 60s override.
+      expect(await verifyIdentity(token, SECRET, 500, 60)).toEqual({
+        ok: false,
+        reason: "TTL_EXCEEDED",
+      });
+    });
+  });
+});
+
+describe("extractBearerToken", () => {
+  it("extracts the token from a well-formed Authorization header", () => {
+    const req = new Request("http://test/x", {
+      headers: { Authorization: "Bearer abc.def" },
+    });
+    expect(extractBearerToken(req)).toBe("abc.def");
+  });
+
+  it("returns null when the header is missing", () => {
+    expect(extractBearerToken(new Request("http://test/x"))).toBeNull();
+  });
+
+  it("returns null for a header with no Bearer prefix", () => {
+    const req = new Request("http://test/x", {
+      headers: { Authorization: "abc.def" },
+    });
+    expect(extractBearerToken(req)).toBeNull();
+  });
+});
+
+describe("verifyIdentityFromRequest", () => {
+  it("returns the verified playerId for a valid bearer token", async () => {
+    // `verifyIdentityFromRequest` checks expiry against the REAL wall
+    // clock (`Date.now()`), unlike the other tests in this file which
+    // pass an explicit `nowSeconds` to `verifyIdentity` directly — so this
+    // one needs a genuinely-in-the-future `exp`, not `identityPayload()`'s
+    // fixed 1970-era default.
+    const now = Math.floor(Date.now() / 1000);
+    const token = await mintIdentity(
+      identityPayload({ sub: "p1", iat: now, exp: now + 300 }),
+      SECRET,
+    );
+    const req = new Request("http://test/x", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(await verifyIdentityFromRequest(req, SECRET)).toEqual({
+      ok: true,
+      playerId: "p1",
+    });
+  });
+
+  it("returns 401 when the Authorization header is missing", async () => {
+    const result = await verifyIdentityFromRequest(
+      new Request("http://test/x"),
+      SECRET,
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.status).toBe(401);
+  });
+
+  it("returns 401 for an invalid token", async () => {
+    const req = new Request("http://test/x", {
+      headers: { Authorization: "Bearer garbage" },
+    });
+    const result = await verifyIdentityFromRequest(req, SECRET);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.status).toBe(401);
+  });
+});

@@ -16,11 +16,13 @@ import type { MatchEvent } from "./types/events";
 import { DEFAULT_RULESET } from "./constants";
 import { createRng, fisherYates } from "./rng";
 import {
+  checkAbort,
   checkAttack,
   checkConcede,
   checkEndTurn,
   checkMulligan,
   checkPlayCard,
+  checkTimeout,
   getLegalAttackTargets,
   getOpponentId,
   type EngineErrorCode,
@@ -537,6 +539,44 @@ export function applyCommand(
         events: [
           { type: "MatchEnded", reason: "concede", winnerId: opponentId },
         ],
+      };
+    }
+    case "Timeout": {
+      // Server-only (see `types/commands.ts::TimeoutCommand`) — identical
+      // state transition to `Concede`, distinguished only by the wire
+      // event's `reason`, which is now first-class engine output instead
+      // of a post-hoc relabel of a `Concede` event (see `MatchRoom.ts`'s
+      // removed `relabelMatchEndedReason`).
+      const check = checkTimeout(state, command.playerId);
+      if (!check.legal) return toError(check, command.type);
+      const opponentId = getOpponentId(state, command.playerId);
+      const nextState: MatchState = {
+        ...state,
+        phase: "gameOver",
+        winnerId: opponentId,
+      };
+      return {
+        ok: true,
+        state: nextState,
+        events: [
+          { type: "MatchEnded", reason: "timeout", winnerId: opponentId },
+        ],
+      };
+    }
+    case "Abort": {
+      // Server-only (see `types/commands.ts::AbortCommand`) — no winner,
+      // no player at fault (e.g. `MatchRoom`'s room-expiry safety net).
+      const check = checkAbort(state);
+      if (!check.legal) return toError(check, command.type);
+      const nextState: MatchState = {
+        ...state,
+        phase: "gameOver",
+        winnerId: null,
+      };
+      return {
+        ok: true,
+        state: nextState,
+        events: [{ type: "MatchEnded", reason: "aborted", winnerId: null }],
       };
     }
     default: {
