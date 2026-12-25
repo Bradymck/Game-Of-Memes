@@ -15,7 +15,8 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@gom/engine": "workspace:*"
+    "@gom/engine": "workspace:*",
+    "@gom/content": "workspace:*"
   },
   "devDependencies": {
     "eslint": "^9",

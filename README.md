@@ -14,13 +14,20 @@ yet — see `STATE.md` for exactly what runs today versus what's planned, and
 ## What's here today
 
 - **NFT-backed cards** — your VibeMarket NFT packs (Base mainnet) load as
-  playable cards via an on-chain-verified read path (`/api/cards`).
-- **Single-player only** — the opponent is a local AI using your own card
-  pool. No multiplayer, no matchmaking, no realtime sync.
-- **Turn-based combat** — mana, minion attacks, hero damage — implemented in
-  `apps/web/lib/game-context.tsx`. This is a React Context today, not a
-  server-callable engine; see `docs/adr/001-pure-engine.md` for why that's
-  changing and `docs/TDD.md` for the plan.
+  playable cards via an on-chain-verified read path (`/api/cards`); a wallet
+  with fewer than 30 legal cards is topped up from a free starter set so
+  everyone can build a legal deck. No wallet at all still works — a
+  "play with starter deck" option needs no collection.
+- **Single-player only** — the opponent is a local AI (easy/normal/hard)
+  running the same engine in the browser. No multiplayer, no matchmaking,
+  no realtime sync.
+- **Turn-based combat** — mana, minion attacks, hero damage, mulligan,
+  keywords (Taunt/Charge/Divine Shield/Windfury) — runs on the pure
+  `@gom/engine`/`@gom/ai` packages via `apps/web/lib/localMatch.ts`
+  (`createLocalMatch`), not a React Context; see `docs/adr/001-pure-engine.md`
+  and `docs/TDD.md` for the architecture. Single-player is the same engine
+  running in the browser — practice only, not server-authoritative (that's
+  the match server, Phase 4).
 - **Wallet auth** — Privy, wallet-based, no passwords.
 - **Match history** — wins/losses/damage logged to Supabase, best-effort,
   optional (a failed write doesn't block play).
@@ -38,21 +45,25 @@ be describing a feature that doesn't exist; don't.
 
 ```text
 apps/
-  web/      the Next.js game — everything that runs today lives here
+  web/      the Next.js game — plays a full solo match on the real engine
   match/    Cloudflare Worker + Durable Objects match server — scaffolded,
             no code yet (Phase 4 of docs/TDD.md)
 packages/
-  engine/   pure rules engine — scaffolded, empty (Phase 1)
+  engine/   pure rules engine — real (Phase 1)
   protocol/ zod wire schemas — scaffolded, empty (Phase 4)
-  content/  card definitions/classifier/registry — scaffolded, empty (Phase 2)
-  ai/       AI opponent policy — scaffolded, empty (Phase 1)
+  content/  card schemas/registry/starter set/legacy-card adapter — a
+            minimal slice (Phase 3); the full classifier/ingest pipeline is
+            Phase 2
+  ai/       AI opponent policy (easy/normal/hard) — real (Phase 1)
 supabase/   database migrations
 docs/       docs/TDD.md (architecture), docs/adr/ (decisions), STATE.md
 ```
 
-`packages/*` and `apps/match` are intentionally empty right now — they exist
-so the workspace and CI are shaped correctly ahead of the builds described in
-`docs/TDD.md`. Only `apps/web` has real code today.
+`apps/match` and `packages/protocol` are intentionally empty right now —
+they exist so the workspace and CI are shaped correctly ahead of the builds
+described in `docs/TDD.md`. `apps/web`, `packages/engine`, and
+`packages/ai` have real code; `packages/content` has the minimal slice
+Phase 3 needs, not yet the full classifier pipeline (Phase 2).
 
 ## Quick start
 
@@ -72,9 +83,26 @@ Visit `http://localhost:3000` to play.
 
 ### Environment
 
-Copy `apps/web/.env.example` to `apps/web/.env` and fill in the required
-values (Supabase, Privy, Wield/VibeMarket, Alchemy). See the file itself for
-the full list — do not commit a filled-in `.env`.
+Copy `apps/web/.env.example` to `apps/web/.env` and fill in whichever
+values the features you're touching actually need — see the file itself for
+the full list, and do not commit a filled-in `.env`.
+
+**Only `NEXT_PUBLIC_PRIVY_APP_ID` is required to build** (`pnpm --filter
+@gom/web build`/`typecheck`/`test` all pass with nothing else set — every
+Supabase/Wield/Alchemy client is constructed lazily, at the moment a route
+handler that needs one is actually called, never at build/import time).
+Everything else gates one specific runtime feature, not the app as a whole:
+
+| Var | Gates | Missing means |
+|---|---|---|
+| `NEXT_PUBLIC_PRIVY_APP_ID` | Wallet auth (Privy) — the whole app | Required to build or run at all; must be exactly 25 chars |
+| `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` | `/api/matches` (match history read/write) | Match history silently unavailable; solo play unaffected |
+| `WIELD_API_KEY` | `/api/cards` (reading a wallet's NFT collection) | "Play with my collection" fails; starter deck still works |
+| `PRIVY_SECRET_KEY` | Server-side Privy verification | Only needed once a server route verifies a Privy session token |
+| `NEXT_PUBLIC_ALCHEMY_API_KEY` | Any Alchemy-backed RPC read | Falls back to whatever public RPC the code path uses instead |
+
+The starter-deck solo match — the one thing this repo's CI and e2e suite
+actually exercise — needs only `NEXT_PUBLIC_PRIVY_APP_ID`.
 
 ## Scripts (workspace root)
 

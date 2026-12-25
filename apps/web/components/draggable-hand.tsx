@@ -1,234 +1,140 @@
-"use client"
+"use client";
 
-import { useState, useRef, useEffect } from "react"
-import { cn } from "@/lib/utils"
-import type { MemeCardData } from "@/lib/game-context"
+import { useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
+import { HandCard } from "@/components/hand-card";
+import type { HandCardViewModel } from "@/lib/viewModels";
 
-interface DraggableCardProps {
-  card: MemeCardData;
-  isPlayable: boolean;
-  onPlay: () => void;
+interface DraggableHandProps {
+  cards: HandCardViewModel[];
+  /** The instanceId currently awaiting a target choice (see game-board's
+   * targeting-mode state), if any. */
+  awaitingTargetInstanceId?: string | null;
+  /** The instanceId a just-rejected submit referenced (see game-board's
+   * `submitCommand`), if any — that one card shakes briefly. */
+  shakingInstanceId?: string | null;
+  /** Called when the player wants to play `instanceId` — either
+   * immediately (untargeted card) or to enter targeting mode (targeted
+   * card); game-board decides which based on `card.requiresTarget`. */
+  onActivateCard: (instanceId: string) => void;
 }
 
-function DraggableCard({ card, isPlayable, onPlay }: DraggableCardProps) {
-  const [position, setPosition] = useState({ x: 0, y: 0 });
-  const [isDragging, setIsDragging] = useState(false);
-  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
-  const startPosRef = useRef({ x: 0, y: 0 });
-  const cardPosRef = useRef({ x: 0, y: 0 });
-  const originalPosRef = useRef({ x: 0, y: 0 }); // Store original position for snap-back
+/** Matches `hand-card.tsx`'s own hardcoded card width. */
+export const HAND_CARD_WIDTH = 100;
+/** The fan pitch (horizontal spacing between consecutive cards) used
+ * whenever the hand is small enough that spacing this generously still
+ * fits — matches this component's original fixed spacing. */
+const MAX_CARD_PITCH = 32;
+const HAND_SIDE_PADDING = 10;
+/** Falls back to this before the container's real width is measured (or
+ * in an environment with no layout, e.g. jsdom) — matches the fixed
+ * `w-96` (384px) hand container `game-board.tsx` renders this inside. */
+const DEFAULT_CONTAINER_WIDTH = 384;
 
+/**
+ * The horizontal spacing between consecutive fanned cards for a hand of
+ * `cardCount`, inside a container `containerWidth` wide. Previously a
+ * fixed 32px regardless of hand size, which overflowed the (also fixed)
+ * hand container once the hand grew past ~7-8 cards (e.g. a 10-card hand:
+ * last card's left edge alone would land at `10 + 9*32 = 298`, plus its
+ * own 100px width, well past a 384px container). Shrinks the pitch (never
+ * below what's needed, never above `MAX_CARD_PITCH`) so the whole fan
+ * always fits, at the cost of more overlap for a bigger hand — exactly the
+ * Hearthstone-style "hand gets tighter as it grows" behavior, not a
+ * cosmetic nicety. Exported as a pure function specifically so this is
+ * unit-testable without a real layout engine (jsdom has none).
+ */
+export function computeHandPitch(
+  containerWidth: number,
+  cardCount: number,
+): number {
+  if (cardCount <= 1) return MAX_CARD_PITCH;
+  const available = Math.max(
+    containerWidth - HAND_CARD_WIDTH - HAND_SIDE_PADDING * 2,
+    0,
+  );
+  return Math.min(MAX_CARD_PITCH, available / (cardCount - 1));
+}
+
+export function DraggableHand({
+  cards,
+  awaitingTargetInstanceId,
+  shakingInstanceId,
+  onActivateCard,
+}: DraggableHandProps) {
+  const [newCardId, setNewCardId] = useState<string | null>(null);
+  const prevIdsRef = useRef<Set<string>>(
+    new Set(cards.map((c) => c.instanceId)),
+  );
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [containerWidth, setContainerWidth] = useState(DEFAULT_CONTAINER_WIDTH);
+
+  // Re-measure whenever the container's actual size is available/changes
+  // (e.g. a future non-fixed-width embed) — falls back to
+  // DEFAULT_CONTAINER_WIDTH when ResizeObserver doesn't exist (jsdom) or
+  // hasn't reported yet, rather than computing against a bogus 0px.
   useEffect(() => {
-    if (!isDragging) return;
-
-    const handleMouseMove = (e: MouseEvent) => {
-      const deltaX = e.clientX - startPosRef.current.x;
-      const deltaY = e.clientY - startPosRef.current.y;
-      setDragOffset({ x: deltaX, y: deltaY });
-
-      // Highlight play field when dragging up
-      const playField = document.querySelector('[data-play-field]');
-      if (deltaY < -120 && isPlayable) {
-        playField?.classList.add('ring-4', 'ring-green-400', 'ring-opacity-60', 'bg-green-500/10');
-      } else {
-        playField?.classList.remove('ring-4', 'ring-green-400', 'ring-opacity-60', 'bg-green-500/10');
-      }
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const update = () => {
+      if (el.clientWidth > 0) setContainerWidth(el.clientWidth);
     };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
-    const handleMouseUp = (e: MouseEvent) => {
-      const playField = document.querySelector('[data-play-field]');
-      playField?.classList.remove('ring-4', 'ring-green-400', 'ring-opacity-60', 'bg-green-500/10');
+  // Detect a newly-drawn card (an id present now that wasn't a moment ago)
+  // to play a brief draw animation — purely cosmetic, does not affect the
+  // fan layout below.
+  useEffect(() => {
+    const prevIds = prevIdsRef.current;
+    const added = cards.find((c) => !prevIds.has(c.instanceId));
+    if (added) {
+      setNewCardId(added.instanceId);
+      const timer = setTimeout(() => setNewCardId(null), 600);
+      prevIdsRef.current = new Set(cards.map((c) => c.instanceId));
+      return () => clearTimeout(timer);
+    }
+    prevIdsRef.current = new Set(cards.map((c) => c.instanceId));
+  }, [cards]);
 
-      const finalDeltaY = e.clientY - startPosRef.current.y;
-      const finalDeltaX = e.clientX - startPosRef.current.x;
-
-      // If dragged up to play field, play the card!
-      if (finalDeltaY < -120 && isPlayable) {
-        onPlay();
-        setDragOffset({ x: 0, y: 0 });
-        setIsDragging(false);
-        return;
-      }
-
-      // Update position - check if covering important UI
-      const newX = cardPosRef.current.x + finalDeltaX;
-      const newY = cardPosRef.current.y + finalDeltaY;
-
-      // Check if card would overlap important UI elements
-      const fieldElement = document.querySelector('[data-play-field]');
-      const heroElement = document.querySelector('[data-player-hero]');
-
-      // Get approximate card position
-      const cardScreenX = e.clientX;
-      const cardScreenY = e.clientY;
-
-      // Check overlaps
-      let coversImportantUI = false;
-
-      if (fieldElement) {
-        const fieldRect = fieldElement.getBoundingClientRect();
-        if (
-          cardScreenX > fieldRect.left &&
-          cardScreenX < fieldRect.right &&
-          cardScreenY > fieldRect.top &&
-          cardScreenY < fieldRect.bottom
-        ) {
-          coversImportantUI = true;
-        }
-      }
-
-      if (heroElement && !coversImportantUI) {
-        const heroRect = heroElement.getBoundingClientRect();
-        if (
-          cardScreenX > heroRect.left &&
-          cardScreenX < heroRect.right &&
-          cardScreenY > heroRect.top &&
-          cardScreenY < heroRect.bottom
-        ) {
-          coversImportantUI = true;
-        }
-      }
-
-      // Snap back if covering UI or way off screen
-      if (coversImportantUI || newY > 200 || newY < -200 || newX < -300 || newX > 600) {
-        setPosition(originalPosRef.current);
-        cardPosRef.current = originalPosRef.current;
-      } else {
-        // Move freely!
-        setPosition({ x: newX, y: newY });
-        cardPosRef.current = { x: newX, y: newY };
-      }
-
-      setDragOffset({ x: 0, y: 0 });
-      setIsDragging(false);
-    };
-
-    document.addEventListener('mousemove', handleMouseMove);
-    document.addEventListener('mouseup', handleMouseUp);
-    return () => {
-      document.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseup', handleMouseUp);
-    };
-  }, [isDragging, dragOffset, isPlayable, onPlay]);
-
-  const handleMouseDown = (e: React.MouseEvent) => {
-    // Can always drag to rearrange, even if not playable!
-    e.preventDefault();
-    startPosRef.current = { x: e.clientX, y: e.clientY };
-    setIsDragging(true);
-  };
+  const mid = (cards.length - 1) / 2;
+  const pitch = computeHandPitch(containerWidth, cards.length);
 
   return (
     <div
-      className={cn(
-        "absolute w-28 h-40 rounded-lg border-2 shadow-xl cursor-grab transition-all",
-        !isPlayable && "grayscale brightness-75 saturate-50",
-        isDragging && "cursor-grabbing scale-110",
-        card.rarity === "common" && "border-stone-500",
-        card.rarity === "rare" && "border-blue-400",
-        card.rarity === "epic" && "border-purple-400",
-        card.rarity === "legendary" && "border-amber-400",
-      )}
-      style={{
-        left: position.x + dragOffset.x,
-        top: position.y + dragOffset.y,
-        transition: isDragging ? 'none' : 'all 0.3s ease-out',
-        zIndex: isDragging ? 9999 : 10, // Always on top!
-      }}
-      onMouseDown={handleMouseDown}
+      ref={containerRef}
+      className="relative w-full h-full"
+      data-testid="player-hand-cards"
     >
-      {/* Card image */}
-      {card.image && card.image !== '/placeholder.jpg' ? (
-        <img src={card.image} alt={card.name} className="w-full h-full object-cover rounded-lg" />
-      ) : (
-        <div className="w-full h-full bg-gradient-to-br from-purple-900/40 via-indigo-900/30 to-violet-950/40 rounded-lg flex items-center justify-center">
-          <div className="text-5xl opacity-20">👻</div>
-        </div>
-      )}
-
-      {/* Mana cost */}
-      <div className="absolute top-1 left-1 w-6 h-6 rounded-full bg-gradient-to-b from-blue-400 to-blue-600 border-2 border-blue-300 flex items-center justify-center">
-        <span className="text-white font-bold text-xs">{card.mana}</span>
-      </div>
-
-      {/* Stats */}
-      <div className="absolute bottom-1 left-1 w-6 h-6 rounded-full bg-gradient-to-b from-yellow-400 to-yellow-600 border border-yellow-300 flex items-center justify-center">
-        <span className="text-black font-bold text-[10px]">{card.attack}</span>
-      </div>
-      <div className="absolute bottom-1 right-1 w-6 h-6 rounded-full bg-gradient-to-b from-red-500 to-red-700 border border-red-400 flex items-center justify-center">
-        <span className="text-white font-bold text-[10px]">{card.health}</span>
-      </div>
-
-      {/* Name - Hidden to keep cards clean */}
-
-      {/* Drag hint */}
-      {isDragging && (
-        <div className="absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap text-xs font-bold bg-black/90 px-2 py-1 rounded">
-          <span className={dragOffset.y < -100 ? "text-green-400" : "text-amber-400"}>
-            {dragOffset.y < -100 ? "Release to play!" : "Drag to play or arrange"}
-          </span>
-        </div>
-      )}
-    </div>
-  );
-}
-
-interface DraggableHandProps {
-  cards: MemeCardData[];
-  playerMana: number;
-  isPlayerTurn: boolean;
-  onPlayCard: (cardId: string) => void;
-}
-
-export function DraggableHand({ cards, playerMana, isPlayerTurn, onPlayCard }: DraggableHandProps) {
-  const [newCardId, setNewCardId] = useState<string | null>(null);
-  const prevCardCountRef = useRef(cards.length);
-
-  // Detect when a new card is drawn
-  useEffect(() => {
-    if (cards.length > prevCardCountRef.current) {
-      // New card was drawn - it's the last one in the array
-      const lastCard = cards[cards.length - 1];
-      setNewCardId(lastCard.id);
-
-      // Clear animation after it completes
-      setTimeout(() => {
-        setNewCardId(null);
-      }, 600); // Match animation duration
-    }
-    prevCardCountRef.current = cards.length;
-  }, [cards.length, cards]);
-
-  return (
-    <div className="relative w-full h-full">
-      {/* Horizontal Hand Zone - Compact bottom strip */}
+      {/* Hand Zone backdrop */}
       <div className="absolute inset-0 bg-slate-900/80 rounded-lg border-2 border-amber-800/50 backdrop-blur-sm shadow-2xl">
         <div className="absolute -top-4 left-2 text-amber-200/40 text-[9px] italic">
-          Drag to rearrange • Drag up to play
+          Drag up or click to play
         </div>
       </div>
 
-      {/* Cards (freely draggable within zone!) */}
       {cards.map((card, index) => {
-        // Initialize cards in horizontal row with slight offset
-        const initialX = 10 + index * 32;
-        const initialY = 8;
-        const isNewCard = card.id === newCardId;
+        const fanAngle = (index - mid) * 6;
+        const fanOffsetY = Math.abs(index - mid) * 4;
+        const initialX = HAND_SIDE_PADDING + index * pitch;
+        const isNewCard = card.instanceId === newCardId;
 
         return (
           <div
-            key={card.id}
+            key={card.instanceId}
             className={cn(isNewCard && "animate-card-draw")}
-            style={{
-              position: 'absolute',
-              left: initialX,
-              top: initialY,
-            }}
+            style={{ position: "absolute", left: initialX, top: 8 }}
           >
-            <DraggableCard
+            <HandCard
               card={card}
-              isPlayable={card.mana <= playerMana && isPlayerTurn}
-              onPlay={() => onPlayCard(card.id)}
+              fanAngle={fanAngle}
+              fanOffsetY={fanOffsetY}
+              isAwaitingTarget={card.instanceId === awaitingTargetInstanceId}
+              isShaking={card.instanceId === shakingInstanceId}
+              onActivate={() => onActivateCard(card.instanceId)}
             />
           </div>
         );

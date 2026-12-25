@@ -1,94 +1,119 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { usePrivy } from "@privy-io/react-auth";
-import type { MemeCardData } from "@/lib/game-context";
+import type { LegacyCard } from "@gom/content";
 
-export function useVibeMarketCards() {
+interface ApiCard {
+  id: string;
+  name: string;
+  image: string;
+  rarity: string;
+  attack: number;
+  health: number;
+  mana: number;
+  ticker?: string;
+  contractAddress: string;
+  tokenId: string;
+}
+
+interface ApiCardsResponse {
+  cards?: ApiCard[];
+  packImage?: string;
+  error?: string;
+}
+
+export interface UseVibeMarketCardsResult {
+  /** Raw `LegacyCard`s — the exact shape `@gom/content`'s
+   * `adaptLegacyCards`/`decks.ts`'s `buildLegacyDeck` consume. This hook no
+   * longer maps cards into any UI-only shape; that mapping now lives in
+   * `lib/viewModels.ts`, applied once a `ContentRegistry` exists. */
+  cards: LegacyCard[];
+  loading: boolean;
+  error: string | null;
+  packImage: string;
+  contractAddresses: string[];
+}
+
+export function useVibeMarketCards(): UseVibeMarketCardsResult {
   const { authenticated, user } = usePrivy();
-  const [cards, setCards] = useState<MemeCardData[]>([]);
+  const [cards, setCards] = useState<LegacyCard[]>([]);
   const [contractAddresses, setContractAddresses] = useState<string[]>([]);
   const [packImage, setPackImage] = useState<string>("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  // Load cached pack image after hydration (avoids SSR mismatch)
+  // Load cached pack image after hydration (avoids SSR mismatch).
   useEffect(() => {
-    const cached = localStorage.getItem("gom:playerPackImage");
-    if (cached) setPackImage(cached);
+    try {
+      const cached = window.localStorage.getItem("gom:playerPackImage");
+      if (cached) setPackImage(cached);
+    } catch {
+      // localStorage may be unavailable (private mode) — non-critical.
+    }
   }, []);
 
   useEffect(() => {
-    if (!authenticated || !user?.wallet?.address) {
+    const address = user?.wallet?.address;
+    if (!authenticated || !address) {
       setCards([]);
+      setError(null);
       return;
     }
 
+    let cancelled = false;
     setLoading(true);
-    console.log("Fetching VibeMarket cards for:", user.wallet.address);
+    setError(null);
 
-    fetch(`/api/cards?owner=${user.wallet.address}`)
+    fetch(`/api/cards?owner=${address}`)
       .then((res) => res.json())
-      .then((data) => {
-        if (data.error) {
-          throw new Error(data.error);
-        }
+      .then((data: ApiCardsResponse) => {
+        if (cancelled) return;
+        if (data.error) throw new Error(data.error);
 
-        const apiCards = data.cards || [];
-        console.log("Fetched cards from API:", apiCards.length);
+        const apiCards = data.cards ?? [];
+        const legacyCards: LegacyCard[] = apiCards.map((card) => ({
+          id: card.id,
+          name: card.name,
+          image: card.image,
+          rarity: card.rarity,
+          attack: card.attack,
+          health: card.health,
+          mana: card.mana,
+          ticker: card.ticker ?? "",
+          contractAddress: card.contractAddress,
+          tokenId: card.tokenId,
+        }));
+        setCards(legacyCards);
 
-        const rarityStats = {
-          common: { attack: 1, health: 1, mana: 1 },
-          rare: { attack: 2, health: 3, mana: 2 },
-          epic: { attack: 4, health: 5, mana: 4 },
-          legendary: { attack: 6, health: 6, mana: 5 },
-        };
-
-        const gameCards: MemeCardData[] = apiCards.map((card: any) => {
-          const rarity = card.rarity || "common";
-
-          // If API already returned stats, use them (market-derived)
-          // Otherwise fall back to rarity-based stats
-          const hasMarketStats = card.attack !== undefined;
-          const stats = hasMarketStats
-            ? { attack: card.attack, health: card.health, mana: card.mana }
-            : rarityStats[rarity as keyof typeof rarityStats] ||
-              rarityStats.common;
-
-          return {
-            id: card.id,
-            name: card.name,
-            image: card.image,
-            ticker: card.ticker || `#${card.tokenId}`,
-            rarity: rarity as "common" | "rare" | "epic" | "legendary",
-            ...stats,
-            canAttack: false,
-            marketData: card.marketData, // Pass through if present
-          };
-        });
-
-        setCards(gameCards);
-
-        // Extract unique contract addresses from API response
         const contracts = [
-          ...new Set(
-            apiCards
-              .map((c: any) => c.contractAddress)
-              .filter(Boolean) as string[],
-          ),
+          ...new Set(apiCards.map((c) => c.contractAddress).filter(Boolean)),
         ];
         setContractAddresses(contracts);
 
         if (data.packImage) {
           setPackImage(data.packImage);
-          localStorage.setItem("gom:playerPackImage", data.packImage);
+          try {
+            window.localStorage.setItem("gom:playerPackImage", data.packImage);
+          } catch {
+            // non-critical
+          }
         }
       })
-      .catch((error) => {
-        console.error("Failed to load cards:", error);
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        console.error("Failed to load cards:", err);
         setCards([]);
+        setError(err instanceof Error ? err.message : "Failed to load cards");
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [authenticated, user?.wallet?.address]);
 
-  return { cards, loading, packImage, contractAddresses };
+  return { cards, loading, error, packImage, contractAddresses };
 }

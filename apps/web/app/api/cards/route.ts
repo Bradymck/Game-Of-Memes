@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createPublicClient, http } from "viem";
 import { base } from "viem/chains";
-import { getPackTokenAddress, getPackInfo } from "@/lib/vibemarket";
-import { fetchTokenMarketData } from "@/lib/tokenPriceAPI";
-import { calculateCardStats } from "@/lib/marketStats";
+import { getPackInfo } from "@/lib/vibemarket";
+import { baseStatsForRarity, rarityFromOnChainValue } from "@gom/content";
 
 export const dynamic = "force-dynamic";
 
@@ -47,8 +46,11 @@ function ipfsToHttp(uri: string): string {
 /**
  * GET /api/cards?owner={address}
  *
- * Returns ONLY truly opened cards verified on-chain.
- * Filters out unopened packs and cards without proper images.
+ * Returns ONLY truly opened cards verified on-chain. Filters out unopened
+ * packs and cards without proper images. Attack/health/mana AND rarity
+ * come from the on-chain `getTokenRarity()` value alone, via
+ * `@gom/content`'s `baseStatsForRarity` table — no token market data is
+ * read anywhere in this route.
  */
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -182,15 +184,6 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ cards: [], revealed: 0, total: 0 });
     }
 
-    // Step 3: Build card data with metadata
-    const rarityMap: Record<number, string> = {
-      1: "common",
-      2: "rare",
-      3: "epic",
-      4: "legendary",
-      5: "mythic",
-    };
-
     // Step 3b: Fetch on-chain tokenURI for ALL verified cards.
     // Wield API returns the pack cover image for all cards — NOT the unique
     // revealed card art. On-chain tokenURI is the only reliable source.
@@ -245,11 +238,22 @@ export async function GET(request: NextRequest) {
       `🎨 Got on-chain metadata for ${metadataMap.size} of ${verifiedItems.length} cards`,
     );
 
-    // Build card objects using on-chain metadata as primary source
-    const cards = verifiedItems
+    // Build card objects using on-chain metadata as primary source. Stats
+    // and rarity are BOTH derived from the on-chain rarity (1-5) via
+    // `@gom/content`'s `baseStatsForRarity` table — NOT from token market
+    // data. Market-derived stats (`lib/marketStats.ts`'s `calculateCardStats`)
+    // used to overwrite attack/health/mana/rarity here; that table had no
+    // "mythic" key, so every mythic card silently fell back to the common
+    // 1/1/1 stat block. Per the plan's "Rarity source of truth" rule this
+    // route now stays purely on-chain: no `fetchTokenMarketData` call, no
+    // token-address lookup, and card power no longer drifts with token
+    // price between two players in the same match.
+    const enrichedCards = verifiedItems
       .map((item: any, idx: number) => {
         const onChainMeta = metadataMap.get(idx);
         const chainRarity = onChainRarities.get(String(item.tokenId)) || 1;
+        const rarity = rarityFromOnChainValue(chainRarity);
+        const stats = baseStatsForRarity("Creature", rarity);
 
         // On-chain metadata is the source of truth for revealed card art
         const name = onChainMeta?.name || item.name || `Card #${item.tokenId}`;
@@ -262,64 +266,18 @@ export async function GET(request: NextRequest) {
           contractAddress: item.contractAddress,
           name,
           image: image || "/placeholder.jpg",
-          rarity: rarityMap[chainRarity] || "common",
+          rarity: rarity.toLowerCase(),
           ticker,
+          attack: stats.attack,
+          health: stats.health,
+          mana: stats.manaCost,
         };
       })
       // FINAL FILTER: No ghost cards. Must have on-chain image.
       .filter((card) => card.image && card.image !== "/placeholder.jpg");
 
     console.log(
-      `✅ ${cards.length} cards with images (filtered ${verifiedItems.length - cards.length} without)`,
-    );
-
-    // Step 4: Enrich with market data
-    const packTokenCache = new Map<string, string | null>();
-
-    const enrichedCards = await Promise.all(
-      cards.map(async (card: any) => {
-        let tokenAddress = packTokenCache.get(card.contractAddress);
-        if (tokenAddress === undefined) {
-          tokenAddress = await getPackTokenAddress(card.contractAddress);
-          packTokenCache.set(card.contractAddress, tokenAddress);
-        }
-
-        const rarityStats = {
-          common: { attack: 1, health: 1, mana: 1 },
-          rare: { attack: 2, health: 3, mana: 2 },
-          epic: { attack: 4, health: 5, mana: 4 },
-          legendary: { attack: 6, health: 6, mana: 5 },
-        };
-
-        if (!tokenAddress) {
-          const stats =
-            rarityStats[card.rarity as keyof typeof rarityStats] ||
-            rarityStats.common;
-          return { ...card, ...stats };
-        }
-
-        const marketData = await fetchTokenMarketData(tokenAddress);
-        if (!marketData) {
-          const stats =
-            rarityStats[card.rarity as keyof typeof rarityStats] ||
-            rarityStats.common;
-          return { ...card, ...stats };
-        }
-
-        const marketStats = calculateCardStats(marketData);
-        return {
-          ...card,
-          attack: marketStats.attack,
-          health: marketStats.health,
-          mana: marketStats.mana,
-          rarity: marketStats.rarity,
-          marketData: {
-            price: marketData.price,
-            priceChange24h: marketData.priceChange24h,
-            marketCap: marketData.marketCap,
-          },
-        };
-      }),
+      `✅ ${enrichedCards.length} cards with images (filtered ${verifiedItems.length - enrichedCards.length} without)`,
     );
 
     // Fetch pack cover image: on-chain first (find unopened token), Wield fallback

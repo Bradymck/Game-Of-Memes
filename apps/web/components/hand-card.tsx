@@ -1,52 +1,58 @@
 "use client";
-import { useState, useRef, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import type React from "react";
 
 import { cn } from "@/lib/utils";
-import type { MemeCardData } from "@/lib/game-context";
+import type { HandCardViewModel } from "@/lib/viewModels";
 
 interface HandCardProps {
-  card: MemeCardData;
-  index: number;
-  totalCards: number;
-  isSelected?: boolean;
-  isPlayable?: boolean;
+  card: HandCardViewModel;
+  /** True while this card is the pending target-select card (its
+   * `requiresTarget` play has been started but no target chosen yet). */
+  isAwaitingTarget?: boolean;
   fanAngle: number;
   fanOffsetY: number;
-  onSelect?: () => void;
-  onPlay?: () => void;
+  /** Click/tap: plays immediately if `!card.requiresTarget`, otherwise
+   * enters targeting mode for this card. Dragging up past the play
+   * threshold calls this too, for a non-targeted card only. */
+  onActivate?: () => void;
+  /** True briefly after a submit playing this exact card was rejected —
+   * see `game-board.tsx`'s `submitCommand`. */
+  isShaking?: boolean;
 }
 
-const rarityColors = {
+const rarityGradient: Record<string, string> = {
   common: "from-stone-600 to-stone-800",
   rare: "from-blue-600 to-blue-800",
   epic: "from-purple-600 to-purple-800",
   legendary: "from-amber-500 to-amber-700",
+  mythic: "from-rose-600 to-fuchsia-800",
 };
 
-const rarityBorder = {
+const rarityBorder: Record<string, string> = {
   common: "border-stone-400",
   rare: "border-blue-400",
   epic: "border-purple-400",
   legendary: "border-amber-300",
+  mythic: "border-rose-300",
 };
+
+const DRAG_PLAY_THRESHOLD_Y = -60;
 
 export function HandCard({
   card,
-  index,
-  totalCards,
-  isSelected = false,
-  isPlayable = true,
+  isAwaitingTarget = false,
   fanAngle,
   fanOffsetY,
-  onSelect,
-  onPlay,
+  onActivate,
+  isShaking = false,
 }: HandCardProps) {
   const [isHovered, setIsHovered] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const startPosRef = useRef({ x: 0, y: 0 });
   const cardRef = useRef<HTMLDivElement>(null);
+  const isPlayable = card.canPlay;
 
   useEffect(() => {
     if (!isDragging) return;
@@ -55,61 +61,20 @@ export function HandCard({
       const deltaX = e.clientX - startPosRef.current.x;
       const deltaY = e.clientY - startPosRef.current.y;
       setDragOffset({ x: deltaX, y: deltaY });
-
-      // Check if CARD (not cursor) is over play field
-      const playField = document.querySelector("[data-play-field]");
-      if (playField && cardRef.current) {
-        const cardRect = cardRef.current.getBoundingClientRect();
-        const fieldRect = playField.getBoundingClientRect();
-
-        // Check if card center overlaps with play field
-        const cardCenterY = cardRect.top + cardRect.height / 2;
-        const isOverField =
-          cardCenterY < fieldRect.bottom && cardCenterY > fieldRect.top;
-
-        if (isOverField && isPlayable) {
-          playField.classList.add(
-            "ring-4",
-            "ring-green-400",
-            "ring-opacity-60",
-            "bg-green-500/10",
-          );
-        } else {
-          playField.classList.remove(
-            "ring-4",
-            "ring-green-400",
-            "ring-opacity-60",
-            "bg-green-500/10",
-          );
-        }
-      }
     };
 
-    const handleMouseUp = () => {
-      // Clear highlight
-      const playField = document.querySelector("[data-play-field]");
-      playField?.classList.remove(
-        "ring-4",
-        "ring-green-400",
-        "ring-opacity-60",
-        "bg-green-500/10",
-      );
-
-      // Check if card is over play field (not just cursor)
-      if (playField && cardRef.current && isPlayable) {
-        const cardRect = cardRef.current.getBoundingClientRect();
-        const fieldRect = playField.getBoundingClientRect();
-        const cardCenterY = cardRect.top + cardRect.height / 2;
-        const isOverField =
-          cardCenterY < fieldRect.bottom && cardCenterY > fieldRect.top;
-
-        if (isOverField) {
-          onPlay?.();
-        }
-      }
-
+    const handleMouseUp = (e: MouseEvent) => {
+      const deltaY = e.clientY - startPosRef.current.y;
       setIsDragging(false);
       setDragOffset({ x: 0, y: 0 });
+
+      // Dragging up past the threshold acts like a click/activate — for a
+      // targeted card this ENTERS targeting mode (matches the click path)
+      // rather than playing blind, since there is no target under the
+      // cursor at drop time.
+      if (deltaY < DRAG_PLAY_THRESHOLD_Y && isPlayable) {
+        onActivate?.();
+      }
     };
 
     document.addEventListener("mousemove", handleMouseMove);
@@ -118,49 +83,54 @@ export function HandCard({
       document.removeEventListener("mousemove", handleMouseMove);
       document.removeEventListener("mouseup", handleMouseUp);
     };
-  }, [isDragging, dragOffset.y, isPlayable, onPlay]);
+  }, [isDragging, isPlayable, onActivate]);
 
   const handleMouseDown = (e: React.MouseEvent) => {
     if (!isPlayable) return;
-
-    // Check if board is full (7 card limit like Hearthstone)
-    const playField = document.querySelector("[data-play-field]");
-    const minions = playField?.querySelectorAll("[data-minion-id]");
-    if (minions && minions.length >= 7) {
-      // Flash red to show board is full
-      playField?.classList.add("ring-4", "ring-red-500", "ring-opacity-70");
-      setTimeout(() => {
-        playField?.classList.remove(
-          "ring-4",
-          "ring-red-500",
-          "ring-opacity-70",
-        );
-      }, 500);
-      return; // Don't allow drag if board full
-    }
-
     e.preventDefault();
     startPosRef.current = { x: e.clientX, y: e.clientY };
     setIsDragging(true);
-    onSelect?.();
+  };
+
+  const handleClick = () => {
+    if (isDragging || !isPlayable) return;
+    onActivate?.();
   };
 
   const getTransform = () => {
     if (isDragging) {
-      return `translate(${dragOffset.x}px, ${dragOffset.y}px) rotate(0deg) scale(1.3)`; // Bigger zoom while dragging
+      return `translate(${dragOffset.x}px, ${dragOffset.y}px) rotate(0deg) scale(1.3)`;
     }
-    if (isHovered) {
-      // On hover: 1.5x angle spread, lift way higher, push out horizontally, scale up
+    if (isHovered || isAwaitingTarget) {
       const hoverAngle = fanAngle * 1.5;
-      const hoverX = fanAngle * 3; // Push cards apart horizontally based on their angle
-      return `rotate(${hoverAngle}deg) translateY(${fanOffsetY - 50}px) translateX(${hoverX}px) scale(1.15)`; // Scale with purple shadow glow
+      const hoverX = fanAngle * 3;
+      return `rotate(${hoverAngle}deg) translateY(${fanOffsetY - 50}px) translateX(${hoverX}px) scale(1.15)`;
     }
     return `rotate(${fanAngle}deg) translateY(${fanOffsetY}px)`;
   };
 
+  const ariaLabelParts = [
+    card.name,
+    `${card.manaCost} mana`,
+    card.type === "Creature"
+      ? `${card.attack} attack, ${card.health} health`
+      : card.type,
+    card.rarity,
+  ];
+  ariaLabelParts.push(isPlayable ? "playable" : "not playable");
+  if (isAwaitingTarget) ariaLabelParts.push("choosing a target");
+
   return (
     <div
       ref={cardRef}
+      role="button"
+      tabIndex={isPlayable ? 0 : -1}
+      aria-label={ariaLabelParts.join(", ")}
+      aria-disabled={!isPlayable}
+      data-testid="hand-card"
+      data-instance-id={card.instanceId}
+      data-playable={isPlayable}
+      data-requires-target={card.requiresTarget}
       className={cn(
         "absolute rounded-lg overflow-hidden select-none",
         "border-2 shadow-xl",
@@ -168,36 +138,57 @@ export function HandCard({
         !isPlayable && "grayscale cursor-not-allowed brightness-75 saturate-50",
         isPlayable && !isDragging && "cursor-grab",
         isDragging && "cursor-grabbing",
-        isHovered && "shadow-lg shadow-purple-500/30",
+        (isHovered || isAwaitingTarget) && "shadow-lg shadow-purple-500/30",
+        isAwaitingTarget && "ring-4 ring-amber-400 ring-opacity-90",
+        isShaking && "animate-shake",
       )}
       style={{
-        width: 100, // Fits layout
-        height: 150, // Fits layout
+        width: 100,
+        height: 150,
         transition: isDragging
           ? "none"
           : "transform 0.2s ease-out, z-index 0s, box-shadow 0.2s ease-out",
         transform: getTransform(),
         transformOrigin: "center 200px",
-        zIndex: isDragging ? 200 : isHovered ? 100 : index,
+        zIndex: isDragging
+          ? 200
+          : isHovered || isAwaitingTarget
+            ? 100
+            : undefined,
       }}
       onMouseDown={handleMouseDown}
+      onClick={handleClick}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          handleClick();
+        }
+      }}
       onMouseEnter={() => !isDragging && setIsHovered(true)}
       onMouseLeave={() => !isDragging && setIsHovered(false)}
     >
+      {/* Non-color "playable" cue — the grayscale/opacity treatment on an
+          unplayable card is color/filter-only otherwise. */}
+      {isPlayable && (
+        <div
+          aria-hidden="true"
+          className="absolute -top-1 -right-1 z-30 w-4 h-4 rounded-full bg-emerald-500 border border-white shadow"
+        />
+      )}
       {/* Card Background */}
       <div
         className={cn(
           "absolute inset-0 bg-gradient-to-b",
-          rarityColors[card.rarity],
+          rarityGradient[card.rarity],
         )}
       />
 
       {/* Mana Cost */}
       <div className="absolute top-1 left-1 w-6 h-6 rounded-full bg-gradient-to-b from-blue-400 to-blue-600 border-2 border-blue-300 flex items-center justify-center shadow-md">
-        <span className="text-white font-bold text-sm">{card.mana}</span>
+        <span className="text-white font-bold text-sm">{card.manaCost}</span>
       </div>
 
-      {/* Card Art - Full card like on board */}
+      {/* Card Art */}
       <div className="absolute inset-0 rounded-lg overflow-hidden">
         {card.image && card.image !== "/placeholder.jpg" ? (
           <img
@@ -229,22 +220,33 @@ export function HandCard({
         </p>
       </div>
 
-      {/* Stats */}
-      <div className="absolute inset-x-1 bottom-0.5 flex justify-between">
-        <div className="w-5 h-5 rounded-full bg-gradient-to-b from-yellow-400 to-yellow-600 border border-yellow-300 flex items-center justify-center">
-          <span className="text-black font-bold text-[10px]">
-            {card.attack}
-          </span>
+      {/* Stats (Spells/Artifacts without attack/health show nothing) */}
+      {card.type === "Creature" && (
+        <div className="absolute inset-x-1 bottom-0.5 flex justify-between">
+          <div className="w-5 h-5 rounded-full bg-gradient-to-b from-yellow-400 to-yellow-600 border border-yellow-300 flex items-center justify-center">
+            <span className="text-black font-bold text-[10px]">
+              {card.attack}
+            </span>
+          </div>
+          <div className="w-5 h-5 rounded-full bg-gradient-to-b from-red-500 to-red-700 border border-red-400 flex items-center justify-center">
+            <span className="text-white font-bold text-[10px]">
+              {card.health}
+            </span>
+          </div>
         </div>
-        <div className="w-5 h-5 rounded-full bg-gradient-to-b from-red-500 to-red-700 border border-red-400 flex items-center justify-center">
-          <span className="text-white font-bold text-[10px]">
-            {card.health}
-          </span>
+      )}
+      {card.type === "Artifact" && (
+        <div className="absolute inset-x-1 bottom-0.5 flex justify-center">
+          <div className="w-5 h-5 rounded-full bg-gradient-to-b from-slate-400 to-slate-600 border border-slate-300 flex items-center justify-center">
+            <span className="text-white font-bold text-[10px]">
+              {card.health ?? ""}
+            </span>
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* Legendary shine */}
-      {card.rarity === "legendary" && (
+      {/* Legendary/Mythic shine */}
+      {(card.rarity === "legendary" || card.rarity === "mythic") && (
         <div className="absolute inset-0 legendary-shine pointer-events-none" />
       )}
 
@@ -253,22 +255,35 @@ export function HandCard({
         <div className="absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] font-bold bg-black/80 px-2 py-0.5 rounded">
           <span
             className={cn(
-              dragOffset.y < -60 ? "text-green-400" : "text-amber-400",
+              dragOffset.y < DRAG_PLAY_THRESHOLD_Y
+                ? "text-green-400"
+                : "text-amber-400",
             )}
           >
-            {dragOffset.y < -60 ? "Release to play!" : "Drag up to play"}
+            {dragOffset.y < DRAG_PLAY_THRESHOLD_Y
+              ? card.requiresTarget
+                ? "Release to choose target!"
+                : "Release to play!"
+              : "Drag up to play"}
           </span>
         </div>
       )}
 
-      {/* Simpler glow */}
       {isDragging && isPlayable && (
         <div
           className={cn(
             "absolute -inset-1 rounded-lg -z-10 blur-sm",
-            dragOffset.y < -30 ? "bg-green-400/40" : "bg-amber-400/30",
+            dragOffset.y < DRAG_PLAY_THRESHOLD_Y
+              ? "bg-green-400/40"
+              : "bg-amber-400/30",
           )}
         />
+      )}
+
+      {isAwaitingTarget && (
+        <div className="absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] font-bold bg-black/80 px-2 py-0.5 rounded text-amber-300">
+          Choose a target...
+        </div>
       )}
     </div>
   );
