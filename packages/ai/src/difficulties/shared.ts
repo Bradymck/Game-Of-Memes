@@ -1,0 +1,319 @@
+import type {
+  AttackCommand,
+  Command,
+  MinionView,
+  PlayCardCommand,
+  PlayerView,
+  Rng,
+} from "@gom/engine";
+
+/**
+ * Shared helpers every difficulty in this directory builds on. None of this
+ * decides face-vs-trade ratios, skip chances, or play order — that's each
+ * difficulty file's own job (`easy.ts`/`normal.ts`/`hard.ts`) — this module
+ * only groups `buildCandidates`' flat `Command[]` into the shapes those
+ * decisions need, and implements the ONE spell/artifact targeting policy
+ * the plan specifies as shared across all three difficulties ("damage
+ * spells at the biggest enemy minion or face when lethal-relevant, buffs on
+ * own strongest minion, heals on the hero when below half, artifacts
+ * whenever affordable").
+ */
+
+export interface GroupedCandidates {
+  mulligan: Command[];
+  concede: Command[];
+  endTurn: Command[];
+  /** PlayCard variants, still flat (one entry per instanceId+target combo —
+   * see `playCardVariantsByInstance`). */
+  playCard: PlayCardCommand[];
+  attack: AttackCommand[];
+}
+
+export function groupCandidates(candidates: Command[]): GroupedCandidates {
+  const grouped: GroupedCandidates = {
+    mulligan: [],
+    concede: [],
+    endTurn: [],
+    playCard: [],
+    attack: [],
+  };
+  for (const command of candidates) {
+    switch (command.type) {
+      case "Mulligan":
+        grouped.mulligan.push(command);
+        break;
+      case "Concede":
+        grouped.concede.push(command);
+        break;
+      case "EndTurn":
+        grouped.endTurn.push(command);
+        break;
+      case "PlayCard":
+        grouped.playCard.push(command);
+        break;
+      case "Attack":
+        grouped.attack.push(command);
+        break;
+      default: {
+        const exhaustive: never = command;
+        return exhaustive;
+      }
+    }
+  }
+  return grouped;
+}
+
+/** `playCard`, grouped by `instanceId` — one card can appear as several
+ * variants (one per legal `chosen` target) when `requiresTarget` is true. */
+export function playCardVariantsByInstance(
+  playCard: PlayCardCommand[],
+): Map<string, PlayCardCommand[]> {
+  const map = new Map<string, PlayCardCommand[]>();
+  for (const command of playCard) {
+    const list = map.get(command.instanceId);
+    if (list) list.push(command);
+    else map.set(command.instanceId, [command]);
+  }
+  return map;
+}
+
+/** `attack`, grouped by `attackerInstanceId` — one minion can appear as
+ * several variants (one per legal target, Taunt-filtered already by
+ * `buildCandidates`' `isLegalFromView` gate). */
+export function attackVariantsByAttacker(
+  attack: AttackCommand[],
+): Map<string, AttackCommand[]> {
+  const map = new Map<string, AttackCommand[]>();
+  for (const command of attack) {
+    const list = map.get(command.attackerInstanceId);
+    if (list) list.push(command);
+    else map.set(command.attackerInstanceId, [command]);
+  }
+  return map;
+}
+
+export function handCard(view: PlayerView, instanceId: string) {
+  return view.self.hand.find((c) => c.instanceId === instanceId);
+}
+
+export function minionView(
+  board: MinionView[],
+  instanceId: string,
+): MinionView | undefined {
+  return board.find((m) => m.instanceId === instanceId);
+}
+
+/** No `PlayerView` field carries a hero's maximum health (only its current
+ * `heroHealth`/`heroArmor` — see `view.ts`), and the ruleset that defines it
+ * (`DEFAULT_RULESET.startingHealth`) is deliberately not part of a view
+ * either (a client/AI reasons over public match state, not ruleset
+ * internals). Every ruleset this AI is expected to play under in stage 4
+ * (the engine's own `DEFAULT_RULESET` and `sim/aiVsAi.ts`'s sampled decks)
+ * uses 30, so "below half" is evaluated against that literal, documented
+ * assumption rather than plumbing the ruleset through `AIPolicy`'s
+ * intentionally minimal signature. */
+export const ASSUMED_MAX_HERO_HEALTH = 30;
+
+export function isHeroBelowHalfHealth(heroHealth: number): boolean {
+  return heroHealth < ASSUMED_MAX_HERO_HEALTH / 2;
+}
+
+/** A hero health this low makes "just go face" the right call for a damage
+ * spell regardless of board state — the "lethal-relevant" half of "damage
+ * spells at the biggest enemy minion or face when lethal-relevant". Chosen
+ * as a fixed, documented threshold (not the spell's actual damage amount,
+ * which `PlayerView` deliberately doesn't expose — see
+ * `CardInstanceView.battlecryEffectKind`'s doc comment in `view.ts`): a
+ * face-lethal read only ever needs to be "close enough to finish", not
+ * exact, for a heuristic opponent. */
+const LETHAL_RELEVANT_HERO_HEALTH = 10;
+
+function pickHighestAttack(
+  variants: PlayCardCommand[],
+  board: MinionView[],
+): PlayCardCommand | undefined {
+  let best: { command: PlayCardCommand; attack: number } | undefined;
+  for (const command of variants) {
+    if (command.target?.kind !== "minion") continue;
+    const minion = minionView(board, command.target.instanceId);
+    if (!minion) continue;
+    if (!best || minion.attack > best.attack) {
+      best = { command, attack: minion.attack };
+    }
+  }
+  return best?.command;
+}
+
+function pickLowestHealth(
+  variants: PlayCardCommand[],
+  board: MinionView[],
+): PlayCardCommand | undefined {
+  let best: { command: PlayCardCommand; health: number } | undefined;
+  for (const command of variants) {
+    if (command.target?.kind !== "minion") continue;
+    const minion = minionView(board, command.target.instanceId);
+    if (!minion) continue;
+    if (!best || minion.health < best.health) {
+      best = { command, health: minion.health };
+    }
+  }
+  return best?.command;
+}
+
+function findFaceTarget(
+  variants: PlayCardCommand[],
+  heroId: string,
+): PlayCardCommand | undefined {
+  return variants.find(
+    (c) => c.target?.kind === "hero" && c.target.playerId === heroId,
+  );
+}
+
+/**
+ * Picks the target variant for a targeted spell/creature-battlecry/artifact
+ * play, per the plan's shared rule: damage -> biggest enemy minion, or face
+ * when the opponent is at lethal-relevant health or has no board; buff ->
+ * own strongest minion (falls back to face if no own minion exists — still
+ * a legal, if wasted, play rather than refusing to act); heal -> own hero
+ * when below half health, otherwise the weakest-health own minion (falls
+ * back to own hero if no own minion exists). Any other/unknown
+ * `battlecryEffectKind` (or none at all — a card that requires a target for
+ * a reason other than a classifiable battlecry) falls back to the first
+ * legal variant rather than refusing to play a legal candidate.
+ */
+export function pickSpellOrBattlecryTarget(
+  view: PlayerView,
+  card: { battlecryEffectKind?: string },
+  variants: PlayCardCommand[],
+): PlayCardCommand | undefined {
+  if (variants.length === 0) return undefined;
+  if (variants.length === 1) return variants[0];
+
+  switch (card.battlecryEffectKind) {
+    case "dealDamage": {
+      const lethalRelevant =
+        view.opponent.board.length === 0 ||
+        view.opponent.heroHealth <= LETHAL_RELEVANT_HERO_HEALTH;
+      if (lethalRelevant) {
+        const face = findFaceTarget(variants, view.opponent.id);
+        if (face) return face;
+      }
+      return (
+        pickHighestAttack(variants, view.opponent.board) ??
+        findFaceTarget(variants, view.opponent.id) ??
+        variants[0]
+      );
+    }
+    case "buff": {
+      return (
+        pickHighestAttack(variants, view.self.board) ??
+        findFaceTarget(variants, view.you) ??
+        variants[0]
+      );
+    }
+    case "heal": {
+      if (isHeroBelowHalfHealth(view.self.heroHealth)) {
+        const ownHero = findFaceTarget(variants, view.you);
+        if (ownHero) return ownHero;
+      }
+      return (
+        pickLowestHealth(variants, view.self.board) ??
+        findFaceTarget(variants, view.you) ??
+        variants[0]
+      );
+    }
+    default:
+      return variants[0];
+  }
+}
+
+/**
+ * Shared "expensive-first" play choice for normal and hard difficulty:
+ * among currently-playable hand cards, picks the single highest-`manaCost`
+ * one (ties keep hand order, mirroring the reference AI's stable
+ * `.sort((a,b) => b.mana - a.mana)`), then resolves its target via
+ * `pickSpellOrBattlecryTarget` if it needs one. Returns `undefined` when
+ * there's nothing playable, so callers can fall through to attacking.
+ */
+export function chooseMostExpensivePlayCard(
+  view: PlayerView,
+  playCard: PlayCardCommand[],
+): PlayCardCommand | undefined {
+  const byInstance = playCardVariantsByInstance(playCard);
+  let bestInstanceId: string | undefined;
+  let bestCost = -1;
+  for (const instanceId of byInstance.keys()) {
+    const card = handCard(view, instanceId);
+    if (!card) continue;
+    if (card.manaCost > bestCost) {
+      bestCost = card.manaCost;
+      bestInstanceId = instanceId;
+    }
+  }
+  if (!bestInstanceId) return undefined;
+  const variants = byInstance.get(bestInstanceId)!;
+  const card = handCard(view, bestInstanceId)!;
+  return pickSpellOrBattlecryTarget(view, card, variants) ?? variants[0];
+}
+
+/** `Attack`'s face-vs-trade coin flip, shared plumbing for every
+ * difficulty's own ratio: `faceChance` is the probability of returning the
+ * face variant when both a face and at least one trade variant exist. When
+ * the opponent has no board minions there is no trade variant to choose
+ * from in the first place — `buildCandidates` never produced one — so this
+ * always returns the (only) face variant regardless of `faceChance`. */
+export function pickFaceOrRandomTrade(
+  variants: AttackCommand[],
+  opponentHeroId: string,
+  faceChance: number,
+  rng: Rng,
+): AttackCommand {
+  const face = variants.find(
+    (c) => c.target.kind === "hero" && c.target.playerId === opponentHeroId,
+  );
+  const trades = variants.filter((c) => c.target.kind === "minion");
+
+  if (!face) return trades[rng.nextInt(trades.length)]!;
+  if (trades.length === 0) return face;
+  return rng.next() < faceChance ? face : trades[rng.nextInt(trades.length)]!;
+}
+
+/** For hard difficulty: among `trades`, the highest-`attack` target this
+ * `attackerAttack` can kill outright (`minion.health <= attackerAttack`),
+ * if any. */
+export function pickBestKillableTrade(
+  variants: AttackCommand[],
+  board: MinionView[],
+  attackerAttack: number,
+): AttackCommand | undefined {
+  let best: { command: AttackCommand; attack: number } | undefined;
+  for (const command of variants) {
+    if (command.target.kind !== "minion") continue;
+    const minion = minionView(board, command.target.instanceId);
+    if (!minion) continue;
+    if (minion.health > attackerAttack) continue;
+    if (!best || minion.attack > best.attack) {
+      best = { command, attack: minion.attack };
+    }
+  }
+  return best?.command;
+}
+
+/** For hard difficulty's non-lethal fallback: trades into the single
+ * highest-attack enemy minion (mirrors the reference AI's
+ * `playerField.sort((a,b) => b.attack - a.attack)[0]`). */
+export function pickHighestAttackTrade(
+  variants: AttackCommand[],
+  board: MinionView[],
+): AttackCommand | undefined {
+  let best: { command: AttackCommand; attack: number } | undefined;
+  for (const command of variants) {
+    if (command.target.kind !== "minion") continue;
+    const minion = minionView(board, command.target.instanceId);
+    if (!minion) continue;
+    if (!best || minion.attack > best.attack) {
+      best = { command, attack: minion.attack };
+    }
+  }
+  return best?.command;
+}
