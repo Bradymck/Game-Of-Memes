@@ -140,4 +140,46 @@ describe("useCollection", () => {
     expect(result.current.contentVersion).toBeNull();
     expect(result.current.instances).toEqual([]);
   });
+
+  it("resets loading to false when the wallet disconnects mid-fetch", async () => {
+    mockUsePrivy.mockReturnValue({
+      authenticated: true,
+      user: { wallet: { address: "0xabc123" } },
+    });
+
+    let resolveFetch!: (res: Response) => void;
+    const pendingFetch = new Promise<Response>((resolve) => {
+      resolveFetch = resolve;
+    });
+    global.fetch = vi.fn().mockReturnValue(pendingFetch) as unknown as typeof fetch;
+
+    const { result, rerender } = renderHook(() => useCollection());
+    await waitFor(() => expect(result.current.loading).toBe(true));
+
+    act(() => {
+      mockUsePrivy.mockReturnValue({ authenticated: false, user: null });
+    });
+    rerender();
+
+    expect(result.current.loading).toBe(false);
+    expect(result.current.error).toBeNull();
+    expect(result.current.instances).toEqual([]);
+
+    // Settling the stale in-flight request afterward must keep loading false
+    // and must not repopulate the disconnected wallet's state.
+    await act(async () => {
+      resolveFetch(
+        jsonResponse({
+          instances: [],
+          definitions: [],
+          contentVersion: "0.3.0",
+          dropped: [],
+          pending: 0,
+        }),
+      );
+      await pendingFetch;
+    });
+    expect(result.current.loading).toBe(false);
+    expect(result.current.contentVersion).toBeNull();
+  });
 });

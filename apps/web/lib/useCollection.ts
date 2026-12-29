@@ -57,6 +57,7 @@ export function useCollection(): UseCollectionResult {
     if (!authenticated || !address) {
       setData(EMPTY);
       setError(null);
+      setLoading(false);
       return;
     }
 
