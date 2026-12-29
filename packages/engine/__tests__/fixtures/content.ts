@@ -141,6 +141,69 @@ export const TEST_DEFINITIONS: CardDefinition[] = [
       effect: { kind: "heal", selector: { kind: "chosen" }, amount: 4 },
     },
   ]),
+  spell("spell-freeze-chosen", 3, [
+    {
+      trigger: { kind: "battlecry" },
+      effect: { kind: "freeze", selector: { kind: "chosen" } },
+    },
+  ]),
+  spell("spell-buff-chosen", 3, [
+    {
+      trigger: { kind: "battlecry" },
+      effect: {
+        kind: "buff",
+        selector: { kind: "chosen" },
+        attack: 2,
+        health: 2,
+      },
+    },
+  ]),
+  spell("spell-destroy-chosen", 3, [
+    {
+      trigger: { kind: "battlecry" },
+      effect: { kind: "destroy", selector: { kind: "chosen" } },
+    },
+  ]),
+  spell("spell-silence-chosen", 2, [
+    {
+      trigger: { kind: "battlecry" },
+      effect: { kind: "silence", selector: { kind: "chosen" } },
+    },
+  ]),
+  spell("spell-grant-taunt-chosen", 2, [
+    {
+      trigger: { kind: "battlecry" },
+      effect: {
+        kind: "grantKeyword",
+        selector: { kind: "chosen" },
+        keyword: "Taunt",
+      },
+    },
+  ]),
+  spell("spell-damage-and-freeze-chosen", 3, [
+    {
+      trigger: { kind: "battlecry" },
+      effect: {
+        kind: "sequence",
+        effects: [
+          { kind: "dealDamage", selector: { kind: "chosen" }, amount: 2 },
+          { kind: "freeze", selector: { kind: "chosen" } },
+        ],
+      },
+    },
+  ]),
+  spell("spell-freeze-and-draw-chosen", 3, [
+    {
+      trigger: { kind: "battlecry" },
+      effect: {
+        kind: "sequence",
+        effects: [
+          { kind: "freeze", selector: { kind: "chosen" } },
+          { kind: "draw", side: "self", amount: 1 },
+        ],
+      },
+    },
+  ]),
   spell("spell-aoe-1-enemy-board", 2, [
     {
       trigger: { kind: "battlecry" },
@@ -219,6 +282,37 @@ export const TEST_DEFINITIONS: CardDefinition[] = [
       {
         trigger: { kind: "battlecry" },
         effect: { kind: "dealDamage", selector: { kind: "chosen" }, amount: 2 },
+      },
+    ],
+  ),
+  creature(
+    "battlecry-buff-chosen",
+    3,
+    2,
+    2,
+    [],
+    [
+      {
+        trigger: { kind: "battlecry" },
+        effect: {
+          kind: "buff",
+          selector: { kind: "chosen" },
+          attack: 2,
+          health: 2,
+        },
+      },
+    ],
+  ),
+  creature(
+    "battlecry-freeze-chosen",
+    3,
+    2,
+    2,
+    [],
+    [
+      {
+        trigger: { kind: "battlecry" },
+        effect: { kind: "freeze", selector: { kind: "chosen" } },
       },
     ],
   ),

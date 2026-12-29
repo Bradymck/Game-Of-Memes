@@ -1,7 +1,21 @@
 import type { Rng } from "../rng";
 import type { TargetRef } from "../types/commands";
-import type { EffectPrimitive, TargetSelector } from "../types/effects";
+import type {
+  CardEffectBinding,
+  EffectPrimitive,
+  TargetSelector,
+} from "../types/effects";
 import type { MatchState, PlayerId } from "../types/state";
+
+/**
+ * Which `TargetRef["kind"]` values a card's `chosen` battlecry target may
+ * legally pick — `"any"` (heroes and minions, e.g. `dealDamage`/`heal`),
+ * `"minion"` (minions only, e.g. `buff`/`freeze`/`destroy`/`silence`/
+ * `grantKeyword`), or `"hero"`. Single source of truth shared by
+ * `rules/predicates.ts`, `engine.ts`, `view.ts`, `isLegalFromView.ts`,
+ * `@gom/protocol`, and `@gom/ai`.
+ */
+export type ChosenTargetScope = "any" | "minion" | "hero";
 
 /**
  * A `TargetSelector` resolved against a live `MatchState` into concrete
@@ -123,6 +137,74 @@ export function resolveSelector(
   }
 }
 
+/** Collects every `TargetRef["kind"]` that `effect` can actually act on when
+ * its selector is `{ kind: "chosen" }` — mirrors `resolveQueue.ts::applyPrimitive`
+ * exhaustively so a new primitive cannot be added without declaring what
+ * target kinds it affects. */
+function chosenTargetKindsForEffect(
+  effect: EffectPrimitive,
+  acc: Set<TargetRef["kind"]>,
+): void {
+  switch (effect.kind) {
+    case "dealDamage":
+    case "heal":
+      if (effect.selector.kind === "chosen") {
+        acc.add("hero");
+        acc.add("minion");
+      }
+      return;
+    case "buff":
+    case "destroy":
+    case "silence":
+    case "freeze":
+    case "grantKeyword":
+      if (effect.selector.kind === "chosen") {
+        acc.add("minion");
+      }
+      return;
+    case "draw":
+    case "summon":
+      return;
+    case "sequence":
+      for (const child of effect.effects) {
+        chosenTargetKindsForEffect(child, acc);
+      }
+      return;
+    default: {
+      const exhaustive: never = effect;
+      return exhaustive;
+    }
+  }
+}
+
+/** The `ChosenTargetScope` accepted by `bindings`'s `battlecry` effects, or
+ * `null` when no battlecry binding uses a `{ kind: "chosen" }` selector. A
+ * target kind is legal iff at least one chosen-target effect on the card can
+ * act on it — e.g. `freeze` or `buff` alone yields `"minion"`, while a
+ * sequence containing both `dealDamage(chosen)` and `freeze(chosen)` yields
+ * `"any"` because `dealDamage` still acts on heroes. */
+export function battlecryChosenTargetScope(
+  bindings: readonly CardEffectBinding[],
+): ChosenTargetScope | null {
+  const kinds = new Set<TargetRef["kind"]>();
+  for (const b of bindings) {
+    if (b.trigger.kind === "battlecry") {
+      chosenTargetKindsForEffect(b.effect, kinds);
+    }
+  }
+  if (kinds.size === 0) return null;
+  if (kinds.has("hero") && kinds.has("minion")) return "any";
+  return kinds.has("hero") ? "hero" : "minion";
+}
+
+/** True iff `target.kind` is allowed by `scope`. */
+export function targetMatchesScope(
+  target: TargetRef,
+  scope: ChosenTargetScope,
+): boolean {
+  return scope === "any" || target.kind === scope;
+}
+
 /** True if any selector reachable in `effect`'s tree (through `sequence`) is
  * `{ kind: "chosen" }` — used by `rules/predicates.ts` to require and
  * validate a command's target before a battlecry with such a selector is
@@ -134,30 +216,38 @@ export function requiresChosenTarget(effect: EffectPrimitive): boolean {
   return "selector" in effect && effect.selector.kind === "chosen";
 }
 
-/** Existence check for a command-supplied `TargetRef`: a hero target is
- * valid iff that player exists; a minion target is valid iff it's currently
- * on some player's board (dead minions are swept immediately, so board
- * membership already implies "alive"). */
+/** Existence and scope check for a command-supplied `TargetRef`: `target.kind`
+ * must match `scope`, a hero target is valid iff that player exists, and a
+ * minion target is valid iff it's currently on some player's board (dead
+ * minions are swept immediately, so board membership already implies "alive"). */
 export function isValidEffectTarget(
   state: MatchState,
   target: TargetRef,
+  scope: ChosenTargetScope = "any",
 ): boolean {
+  if (!targetMatchesScope(target, scope)) return false;
   if (target.kind === "hero") return Boolean(state.players[target.playerId]);
   return Boolean(findBoardMinion(state, target.instanceId));
 }
 
 /** Every legal `TargetRef` a player could currently choose for a `chosen`
- * selector: both heroes plus every minion on both boards. Used by
- * `engine.ts::legalCommands` to enumerate PlayCard variants for cards whose
- * battlecry requires a target. */
-export function allPossibleTargets(state: MatchState): TargetRef[] {
+ * selector with the given `scope`. Used by `engine.ts::legalCommands` to
+ * enumerate PlayCard variants for cards whose battlecry requires a target. */
+export function allPossibleTargets(
+  state: MatchState,
+  scope: ChosenTargetScope = "any",
+): TargetRef[] {
   const refs: TargetRef[] = [];
-  for (const playerId of Object.keys(state.players)) {
-    refs.push({ kind: "hero", playerId });
+  if (scope === "any" || scope === "hero") {
+    for (const playerId of Object.keys(state.players)) {
+      refs.push({ kind: "hero", playerId });
+    }
   }
-  for (const playerId of Object.keys(state.players)) {
-    for (const card of state.players[playerId]!.zones.board) {
-      refs.push({ kind: "minion", instanceId: card.instanceId });
+  if (scope === "any" || scope === "minion") {
+    for (const playerId of Object.keys(state.players)) {
+      for (const card of state.players[playerId]!.zones.board) {
+        refs.push({ kind: "minion", instanceId: card.instanceId });
+      }
     }
   }
   return refs;

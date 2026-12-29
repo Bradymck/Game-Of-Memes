@@ -1,4 +1,8 @@
 import { DEFAULT_RULESET } from "./constants";
+import {
+  targetMatchesScope,
+  type ChosenTargetScope,
+} from "./effects/selectors";
 import type { PlayerView } from "./view";
 import {
   checkAttack,
@@ -212,12 +216,18 @@ function minionViewToShimCard(
   };
 }
 
-/** Existence check over the view's PUBLIC zones only — the exact same rule
- * `effects/selectors.ts::isValidEffectTarget` applies to a real
- * `MatchState` (a hero target is valid iff that player exists; a minion
- * target is valid iff it's on some player's board), re-expressed over a
- * `PlayerView`'s board arrays instead of `state.players[..].zones.board`. */
-function isValidTargetInView(view: PlayerView, target: TargetRef): boolean {
+/** Existence and scope check over the view's PUBLIC zones only — the exact
+ * same rule `effects/selectors.ts::isValidEffectTarget` applies to a real
+ * `MatchState` (target kind must match `scope`, a hero target is valid iff
+ * that player exists, and a minion target is valid iff it's on some player's
+ * board), re-expressed over a `PlayerView`'s board arrays instead of
+ * `state.players[..].zones.board`. */
+function isValidTargetInView(
+  view: PlayerView,
+  target: TargetRef,
+  scope: ChosenTargetScope = "any",
+): boolean {
+  if (!targetMatchesScope(target, scope)) return false;
   if (target.kind === "hero") {
     return target.playerId === view.you || target.playerId === view.opponent.id;
   }
@@ -282,6 +292,7 @@ function checkPlayCardFromView(
   }
 
   if (handCard.requiresTarget) {
+    const scope = handCard.targetScope ?? "any";
     if (!command.target) {
       return {
         legal: false,
@@ -289,11 +300,14 @@ function checkPlayCardFromView(
         message: `"${command.instanceId}" requires a target but none was given`,
       };
     }
-    if (!isValidTargetInView(view, command.target)) {
+    if (!isValidTargetInView(view, command.target, scope)) {
       return {
         legal: false,
         code: "INVALID_TARGET",
-        message: `"${command.instanceId}"'s target is not a legal target`,
+        message:
+          scope === "minion" && command.target.kind === "hero"
+            ? `"${command.instanceId}" can only target a minion`
+            : `"${command.instanceId}"'s target is not a legal target`,
       };
     }
   }

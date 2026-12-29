@@ -1,5 +1,8 @@
 import { getEffectiveStats } from "./effects/auras";
-import { requiresChosenTarget } from "./effects/selectors";
+import {
+  battlecryChosenTargetScope,
+  type ChosenTargetScope,
+} from "./effects/selectors";
 import { legalCommands } from "./engine";
 import { checkAttack, getLegalAttackTargets } from "./rules/predicates";
 import type { CardType, EngineContext, Keyword } from "./types/cards";
@@ -49,6 +52,12 @@ export interface CardInstanceView {
    * "playable, but you must pick a target first" without needing its own
    * copy of the content registry's effect bindings. */
   requiresTarget: boolean;
+  /** Which target kinds (`"any"`, `"minion"`, or `"hero"`) this card's
+   * chosen battlecry target accepts, derived from
+   * `battlecryChosenTargetScope(def.effects)`. Present iff `requiresTarget`
+   * is `true`; lets `isLegalFromView`, `@gom/ai`, and clients agree with
+   * `checkPlayCard` without needing `ContentRegistry` access. */
+  targetScope?: ChosenTargetScope;
   /** NOT in the plan's abbreviated field list, added in stage 4 for
    * `packages/ai`. Neither field is hidden information: a card's mana cost
    * and type are printed on the card itself, exactly as visible to a real
@@ -221,20 +230,13 @@ function buildGraveyardView(cards: CardInstance[]): GraveyardCardView[] {
   }));
 }
 
-/** Mirrors `rules/predicates.ts`'s private `anyBindingRequiresChosenTarget`
- * (and `engine.ts`'s private `playCardVariants`' identical inline check) —
- * both already duplicate this exact one-line filter rather than exporting
- * it; this is a third, equally-thin instance of the same established
- * pattern, built only from the exported `requiresChosenTarget` primitive. */
-function cardRequiresChosenTarget(
+function cardChosenTargetScope(
   ctx: EngineContext,
   definitionId: string,
-): boolean {
+): ChosenTargetScope | null {
   const def = ctx.content.get(definitionId);
-  if (!def) return false;
-  return def.effects.some(
-    (b) => b.trigger.kind === "battlecry" && requiresChosenTarget(b.effect),
-  );
+  if (!def) return null;
+  return battlecryChosenTargetScope(def.effects);
 }
 
 /** The primitive `kind` of `definitionId`'s first `battlecry` binding, if
@@ -266,11 +268,13 @@ function buildHandView(
 ): CardInstanceView[] {
   return hand.map((c) => {
     const def = ctx.content.get(c.definitionId);
+    const targetScope = cardChosenTargetScope(ctx, c.definitionId);
     return {
       instanceId: c.instanceId,
       definitionId: c.definitionId,
       canPlay: playableInstanceIds.has(c.instanceId),
-      requiresTarget: cardRequiresChosenTarget(ctx, c.definitionId),
+      requiresTarget: targetScope !== null,
+      ...(targetScope !== null ? { targetScope } : {}),
       manaCost: def?.manaCost ?? 0,
       type: def?.type ?? "Creature",
       battlecryEffectKind: firstBattlecryEffectKind(ctx, c.definitionId),

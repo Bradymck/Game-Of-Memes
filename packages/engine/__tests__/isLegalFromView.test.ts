@@ -160,6 +160,53 @@ describe("isLegalFromView: basic per-command-type agreement", () => {
     expect(clientResult).toBe(true);
   });
 
+  it("PlayCard: rejects hero targets for minion-only spells and battlecries even when a minion is on board", () => {
+    for (const defId of [
+      "spell-freeze-chosen",
+      "spell-buff-chosen",
+      "battlecry-buff-chosen",
+    ]) {
+      const { ctx, state } = freshMainPhaseMatch({
+        ruleset: BIG_MANA_RULESET,
+        deckP1: cycledDeck([defId, "vanilla-2-2"]),
+      });
+      const minionId = handInstanceIdFor(state, P1, "vanilla-2-2");
+      const playedMinion = applyCommand(
+        state,
+        { type: "PlayCard", playerId: P1, instanceId: minionId },
+        ctx,
+      );
+      if (!playedMinion.ok) throw new Error("setup failed");
+
+      const spellId = handInstanceIdFor(playedMinion.state, P1, defId);
+      const p1View = view(playedMinion.state, P1, ctx);
+
+      const heroCmd = {
+        type: "PlayCard" as const,
+        playerId: P1,
+        instanceId: spellId,
+        target: { kind: "hero" as const, playerId: P2 },
+      };
+      const serverHero = applyCommand(playedMinion.state, heroCmd, ctx);
+      const clientHero = isLegalFromView(p1View, heroCmd);
+      expect(serverHero).toMatchObject({
+        ok: false,
+        error: { code: "INVALID_TARGET" },
+      });
+      expect(clientHero).not.toBe(true);
+      if (clientHero !== true) expect(clientHero.code).toBe("INVALID_TARGET");
+
+      const minionCmd = {
+        type: "PlayCard" as const,
+        playerId: P1,
+        instanceId: spellId,
+        target: { kind: "minion" as const, instanceId: minionId },
+      };
+      expect(applyCommand(playedMinion.state, minionCmd, ctx).ok).toBe(true);
+      expect(isLegalFromView(p1View, minionCmd)).toBe(true);
+    }
+  });
+
   it("Attack: agrees on attacker-cannot-act and Taunt restriction", () => {
     const { ctx, state } = freshMainPhaseMatch({
       ruleset: BIG_MANA_RULESET,

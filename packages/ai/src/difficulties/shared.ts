@@ -183,14 +183,13 @@ function findFaceTarget(
 /**
  * Picks the target variant for a targeted spell/creature-battlecry/artifact
  * play, per the plan's shared rule: damage -> biggest enemy minion, or face
- * when the opponent is at lethal-relevant health or has no board; buff ->
- * own strongest minion (falls back to face if no own minion exists — still
- * a legal, if wasted, play rather than refusing to act); heal -> own hero
- * when below half health, otherwise the weakest-health own minion (falls
- * back to own hero if no own minion exists). Any other/unknown
- * `battlecryEffectKind` (or none at all — a card that requires a target for
- * a reason other than a classifiable battlecry) falls back to the first
- * legal variant rather than refusing to play a legal candidate.
+ * when the opponent is at lethal-relevant health or has no board; buff /
+ * grantKeyword -> own strongest minion; freeze / destroy / silence ->
+ * strongest (unfrozen, for freeze) enemy minion; heal -> own hero when below
+ * half health, otherwise the weakest-health own minion (falls back to own
+ * hero if no own minion exists). Any other/unknown `battlecryEffectKind`
+ * falls back to the first legal variant rather than refusing to play a legal
+ * candidate.
  */
 export function pickSpellOrBattlecryTarget(
   view: PlayerView,
@@ -215,12 +214,21 @@ export function pickSpellOrBattlecryTarget(
         variants[0]
       );
     }
-    case "buff": {
+    case "buff":
+    case "grantKeyword": {
+      return pickHighestAttack(variants, view.self.board) ?? variants[0];
+    }
+    case "freeze": {
+      const unfrozenEnemies = view.opponent.board.filter((m) => !m.frozen);
       return (
-        pickHighestAttack(variants, view.self.board) ??
-        findFaceTarget(variants, view.you) ??
+        pickHighestAttack(variants, unfrozenEnemies) ??
+        pickHighestAttack(variants, view.opponent.board) ??
         variants[0]
       );
+    }
+    case "destroy":
+    case "silence": {
+      return pickHighestAttack(variants, view.opponent.board) ?? variants[0];
     }
     case "heal": {
       if (isHeroBelowHalfHealth(view.self.heroHealth)) {

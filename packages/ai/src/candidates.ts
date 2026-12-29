@@ -1,5 +1,10 @@
 import { isLegalFromView } from "@gom/engine";
-import type { Command, PlayerView, TargetRef } from "@gom/engine";
+import type {
+  ChosenTargetScope,
+  Command,
+  PlayerView,
+  TargetRef,
+} from "@gom/engine";
 
 /**
  * Builds every currently-legal `Command` for `view.you`, from `PlayerView`
@@ -51,7 +56,7 @@ export function buildCandidates(view: PlayerView): Command[] {
       });
       continue;
     }
-    for (const target of allTargetsInView(view)) {
+    for (const target of allTargetsInView(view, card.targetScope ?? "any")) {
       pushIfLegal(commands, view, {
         type: "PlayCard",
         playerId: view.you,
@@ -87,19 +92,27 @@ export function buildCandidates(view: PlayerView): Command[] {
   return commands;
 }
 
-/** Every `TargetRef` a `chosen` selector could resolve to, from a view:
- * both heroes plus every minion on both boards — mirrors the engine's own
- * `effects/selectors.ts::allPossibleTargets`, re-expressed over view data. */
-function allTargetsInView(view: PlayerView): TargetRef[] {
-  const targets: TargetRef[] = [
-    { kind: "hero", playerId: view.you },
-    { kind: "hero", playerId: view.opponent.id },
-  ];
-  for (const m of view.self.board) {
-    targets.push({ kind: "minion", instanceId: m.instanceId });
+/** Every `TargetRef` a `chosen` selector with `scope` could resolve to, from
+ * a view — mirrors the engine's `effects/selectors.ts::allPossibleTargets`,
+ * re-expressed over view data. */
+function allTargetsInView(
+  view: PlayerView,
+  scope: ChosenTargetScope = "any",
+): TargetRef[] {
+  const targets: TargetRef[] = [];
+  if (scope === "any" || scope === "hero") {
+    targets.push(
+      { kind: "hero", playerId: view.you },
+      { kind: "hero", playerId: view.opponent.id },
+    );
   }
-  for (const m of view.opponent.board) {
-    targets.push({ kind: "minion", instanceId: m.instanceId });
+  if (scope === "any" || scope === "minion") {
+    for (const m of view.self.board) {
+      targets.push({ kind: "minion", instanceId: m.instanceId });
+    }
+    for (const m of view.opponent.board) {
+      targets.push({ kind: "minion", instanceId: m.instanceId });
+    }
   }
   return targets;
 }

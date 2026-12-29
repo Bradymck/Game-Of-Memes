@@ -215,6 +215,33 @@ describe("view: legality affordances", () => {
     expect(handCard.canPlay).toBe(true);
   });
 
+  it("canPlay is false on an empty board for a minion-only spell or battlecry, and flips true once a minion is on board", () => {
+    for (const defId of [
+      "spell-freeze-chosen",
+      "spell-buff-chosen",
+      "battlecry-buff-chosen",
+    ]) {
+      const { ctx, state } = freshMainPhaseMatch({
+        ruleset: BIG_MANA_RULESET,
+        deckP1: cycledDeck([defId, "vanilla-2-2"]),
+      });
+      const instanceId = handInstanceIdFor(state, P1, defId);
+      const emptyView = view(state, P1, ctx);
+      const cardOnEmpty = emptyView.self.hand.find(
+        (c) => c.instanceId === instanceId,
+      )!;
+      expect(cardOnEmpty.requiresTarget).toBe(true);
+      expect(cardOnEmpty.canPlay).toBe(false);
+
+      const summoned = playCardByDefinition(ctx, state, P1, "vanilla-2-2");
+      const withMinionView = view(summoned.state, P1, ctx);
+      const cardWithMinion = withMinionView.self.hand.find(
+        (c) => c.instanceId === instanceId,
+      )!;
+      expect(cardWithMinion.canPlay).toBe(true);
+    }
+  });
+
   it("canAttack is true for a ready attacker on your turn and false when it isn't your turn", () => {
     const { ctx, state } = freshMainPhaseMatch({
       ruleset: BIG_MANA_RULESET,

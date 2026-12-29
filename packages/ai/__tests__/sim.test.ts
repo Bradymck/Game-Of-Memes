@@ -43,7 +43,9 @@ const DETERMINISM_MATCHES = 50;
  *   '
  * ...and only after confirming the behavior change was intentional.
  */
-const EXPECTED_STATS_HASH = "573128c155f973a4";
+// Updated after minion-only target scoping stopped Frostbolt and Blessing of
+// Gains from targeting heroes (and made AI aim Frostbolt at enemy minions).
+const EXPECTED_STATS_HASH = "ceb7f457676a27fb";
 
 function runDeterminismBatch() {
   return runMatches({

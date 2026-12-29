@@ -3,6 +3,7 @@ import type {
   ArtifactView,
   CardInstanceView,
   CardType,
+  ChosenTargetScope,
   EffectPrimitiveKind,
   GraveyardCardView,
   MinionView,
@@ -60,11 +61,18 @@ const KeywordViewSchema = z.enum([
   "Windfury",
 ]);
 
+export const ChosenTargetScopeSchema: z.ZodType<ChosenTargetScope> = z.enum([
+  "any",
+  "minion",
+  "hero",
+]);
+
 export const CardInstanceViewSchema: z.ZodType<CardInstanceView> = z.object({
   instanceId: z.string(),
   definitionId: z.string(),
   canPlay: z.boolean(),
   requiresTarget: z.boolean(),
+  targetScope: ChosenTargetScopeSchema.optional(),
   manaCost: z.number().int().nonnegative(),
   type: CardTypeSchema,
   battlecryEffectKind: EffectPrimitiveKindSchema.optional(),

@@ -2,7 +2,10 @@ import { resolveEffects } from "./effects/resolveQueue";
 import { collectBattlecryTriggeredEffects } from "./effects/triggers";
 import { summonEntryAttackState } from "./effects/keywords";
 import { getEffectiveAttack } from "./effects/auras";
-import { allPossibleTargets, requiresChosenTarget } from "./effects/selectors";
+import {
+  allPossibleTargets,
+  battlecryChosenTargetScope,
+} from "./effects/selectors";
 import type { EngineContext } from "./types/cards";
 import type {
   CardInstance,
@@ -605,11 +608,9 @@ function playCardVariants(
 ): Command[] {
   const def = ctx.content.get(card.definitionId);
   if (!def) return [];
-  const needsTarget = def.effects.some(
-    (b) => b.trigger.kind === "battlecry" && requiresChosenTarget(b.effect),
-  );
+  const targetScope = battlecryChosenTargetScope(def.effects);
 
-  if (!needsTarget) {
+  if (targetScope === null) {
     const check = checkPlayCard(
       state,
       ctx,
@@ -624,7 +625,7 @@ function playCardVariants(
   }
 
   const commands: Command[] = [];
-  for (const target of allPossibleTargets(state)) {
+  for (const target of allPossibleTargets(state, targetScope)) {
     const check = checkPlayCard(state, ctx, playerId, card.instanceId, target);
     if (check.legal) {
       commands.push({

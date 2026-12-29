@@ -126,6 +126,12 @@ export const DEFS: CardDefinition[] = [
       },
     },
   ]),
+  spell("spell-freeze-chosen", 3, [
+    {
+      trigger: { kind: "battlecry" },
+      effect: { kind: "freeze", selector: { kind: "chosen" } },
+    },
+  ]),
   artifact("artifact-plain-2dur", 2, 2),
 ];
 

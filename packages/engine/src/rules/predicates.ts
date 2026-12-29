@@ -1,13 +1,12 @@
 import { hasKeyword } from "../effects/keywords";
 import {
+  battlecryChosenTargetScope,
   isValidEffectTarget,
-  requiresChosenTarget,
 } from "../effects/selectors";
 import { getEffectiveAttack, isEffectivelyDead } from "../effects/auras";
 import type { EngineContext } from "../types/cards";
 import type { MatchState, PlayerId } from "../types/state";
 import type { TargetRef } from "../types/commands";
-import type { CardEffectBinding } from "../types/effects";
 
 export type EngineErrorCode =
   | "UNKNOWN_PLAYER"
@@ -142,20 +141,6 @@ export function checkAbort(state: MatchState): PredicateResult {
   return OK;
 }
 
-/** True if any of `bindings` needs a command-supplied ("chosen") target —
- * used to require/validate `PlayCardCommand.target` before a battlecry with
- * such a selector is ever allowed to resolve (Creature or Spell alike; a
- * Spell whose battlecry needs a target and doesn't get one is the case the
- * plan calls out explicitly, but the same crash-prevention applies to any
- * card type). */
-function anyBindingRequiresChosenTarget(
-  bindings: CardEffectBinding[],
-): boolean {
-  return bindings.some(
-    (b) => b.trigger.kind === "battlecry" && requiresChosenTarget(b.effect),
-  );
-}
-
 /**
  * Covers all three `CardType`s. Shared checks (player/match/phase/turn,
  * card-in-hand, known definition, mana) run first; then a per-type branch
@@ -222,17 +207,20 @@ export function checkPlayCard(
     }
   }
 
-  if (anyBindingRequiresChosenTarget(def.effects)) {
+  const targetScope = battlecryChosenTargetScope(def.effects);
+  if (targetScope !== null) {
     if (!target) {
       return fail(
         "MISSING_TARGET",
         `"${instanceId}" requires a target but none was given`,
       );
     }
-    if (!isValidEffectTarget(state, target)) {
+    if (!isValidEffectTarget(state, target, targetScope)) {
       return fail(
         "INVALID_TARGET",
-        `"${instanceId}"'s target is not a legal target`,
+        targetScope === "minion" && target.kind === "hero"
+          ? `"${instanceId}" can only target a minion`
+          : `"${instanceId}"'s target is not a legal target`,
       );
     }
   }

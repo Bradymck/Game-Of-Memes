@@ -94,4 +94,42 @@ describe("replay", () => {
       expect(result.hash).toMatch(/^[0-9a-f]{16}$/);
     }
   });
+
+  it("reports INVALID_TARGET without crashing when replaying a legacy log with a hero-targeted freeze/buff spell", () => {
+    const ctx = makeContext();
+    const input = {
+      matchId: "replay-legacy-hero-freeze",
+      seed: "replay-seed-legacy",
+      ruleset: BIG_MANA_RULESET,
+      players: [
+        { id: P1, deck: repeatedDeck("spell-freeze-chosen") },
+        { id: P2, deck: repeatedDeck("spell-buff-chosen") },
+      ] as [{ id: string; deck: string[] }, { id: string; deck: string[] }],
+    };
+    const { state: created } = createMatch(input, ctx);
+    const firstPlayer = created.activePlayerId;
+    const secondPlayer = firstPlayer === P1 ? P2 : P1;
+    const keepP1 = created.players[P1]!.zones.hand.map((c) => c.instanceId);
+    const keepP2 = created.players[P2]!.zones.hand.map((c) => c.instanceId);
+    const freezeCardId = created.players[firstPlayer]!.zones.hand[0]!.instanceId;
+
+    const commands: Command[] = [
+      { type: "Mulligan", playerId: P1, keepInstanceIds: keepP1 },
+      { type: "Mulligan", playerId: P2, keepInstanceIds: keepP2 },
+      {
+        type: "PlayCard",
+        playerId: firstPlayer,
+        instanceId: freezeCardId,
+        target: { kind: "hero", playerId: secondPlayer },
+      },
+    ];
+
+    const result = replay(input, commands, ctx);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.failedIndex).toBe(2);
+      expect(result.error.code).toBe("INVALID_TARGET");
+      expect(result.failedCommand).toEqual(commands[2]);
+    }
+  });
 });

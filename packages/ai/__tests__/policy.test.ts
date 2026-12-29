@@ -6,12 +6,17 @@ import { createEasyPolicy } from "../src/difficulties/easy";
 import { createNormalPolicy } from "../src/difficulties/normal";
 import { createHardPolicy } from "../src/difficulties/hard";
 import {
+  BIG_MANA_RULESET,
+  cycledDeck,
   driveMatchWithPolicies,
   driveRandomLegalStates,
+  freshMainPhaseMatch,
+  handInstanceIdFor,
   makeHandCard,
   makeMinion,
   makeView,
   makeContext,
+  must,
   P1,
   P2,
   viewOf,
@@ -94,6 +99,75 @@ describe("buildCandidates", () => {
         }
       }
     }
+  });
+
+  it("never offers hero targets for freeze or buff spells, and aims freeze at an enemy minion instead of a hero", () => {
+    // 1. Empty board: neither freeze nor buff has any PlayCard candidate, and
+    // no difficulty ever plays Frostbolt/buff at a hero.
+    const { ctx, state: emptyBoard } = freshMainPhaseMatch({
+      ruleset: BIG_MANA_RULESET,
+      deckP1: cycledDeck(["spell-freeze-chosen", "spell-buff-chosen"]),
+      deckP2: cycledDeck(["vanilla-2-2"]),
+    });
+    const emptyView = viewOf(emptyBoard, P1, ctx);
+    expect(
+      buildCandidates(emptyView).filter((c) => c.type === "PlayCard"),
+    ).toHaveLength(0);
+
+    for (const difficulty of ["easy", "normal", "hard"] as const) {
+      const policy = getPolicy(difficulty);
+      const rng = createRng(`no-hero-freeze-${difficulty}`, 0);
+      const cmd = policy(emptyView, buildCandidates(emptyView), rng);
+      expect(cmd.type).not.toBe("PlayCard");
+    }
+
+    // 2. One own minion + one enemy minion: candidates include ONLY minions
+    // (no heroes), and normal/hard aim freeze at the enemy minion and buff at
+    // own minion.
+    let s = freshMainPhaseMatch({
+      ruleset: { ...BIG_MANA_RULESET, deckSize: 6, startingHandSize: 5 },
+      deckP1: cycledDeck(
+        ["spell-freeze-chosen", "spell-buff-chosen", "vanilla-2-2"],
+        6,
+      ),
+      deckP2: cycledDeck(["vanilla-3-3"], 6),
+    }).state;
+    const p1MinionId = handInstanceIdFor(s, P1, "vanilla-2-2");
+    s = must(s, ctx, { type: "PlayCard", playerId: P1, instanceId: p1MinionId });
+    s = must(s, ctx, { type: "EndTurn", playerId: P1 });
+    const p2MinionId = handInstanceIdFor(s, P2, "vanilla-3-3");
+    s = must(s, ctx, { type: "PlayCard", playerId: P2, instanceId: p2MinionId });
+    s = must(s, ctx, { type: "EndTurn", playerId: P2 });
+
+    const withMinionsView = viewOf(s, P1, ctx);
+    const candidates = buildCandidates(withMinionsView);
+    const freezeId = handInstanceIdFor(s, P1, "spell-freeze-chosen");
+    const buffId = handInstanceIdFor(s, P1, "spell-buff-chosen");
+    const freezePlays = candidates.filter(
+      (c) => c.type === "PlayCard" && c.instanceId === freezeId,
+    );
+    const buffPlays = candidates.filter(
+      (c) => c.type === "PlayCard" && c.instanceId === buffId,
+    );
+    expect(freezePlays).toHaveLength(2);
+    expect(buffPlays).toHaveLength(2);
+    for (const cmd of [...freezePlays, ...buffPlays]) {
+      expect(cmd.type === "PlayCard" && cmd.target?.kind).toBe("minion");
+    }
+
+    // Normal picks the highest-cost card first (freeze = 3 > buff = 2,
+    // vanilla-2-2 = 2) and must aim freeze at the ENEMY minion, never own
+    // hero or own minion.
+    const normalCmd = createNormalPolicy()(
+      withMinionsView,
+      candidates,
+      createRng("freeze-enemy-minion", 0),
+    );
+    expect(normalCmd).toMatchObject({
+      type: "PlayCard",
+      instanceId: freezeId,
+      target: { kind: "minion", instanceId: p2MinionId },
+    });
   });
 });
 

@@ -10,6 +10,7 @@ export { MatchEventSchema, KeywordSchema, MatchEndReasonSchema } from "./event";
 export {
   PhaseSchema,
   CardTypeSchema,
+  ChosenTargetScopeSchema,
   EffectPrimitiveKindSchema,
   CardInstanceViewSchema,
   MinionViewSchema,
