@@ -76,6 +76,7 @@ describe("AI own-goal simulation (starter vs full-catalog decks)", () => {
             cmd.type === "PlayCard" &&
             cmd.target !== undefined
           ) {
+            const target = cmd.target;
             const card = currentView.self.hand.find(
               (c) => c.instanceId === cmd.instanceId,
             );
@@ -83,25 +84,25 @@ describe("AI own-goal simulation (starter vs full-catalog decks)", () => {
             if (kind) {
               targetedPlays++;
               const targetsSelf =
-                cmd.target.kind === "hero"
-                  ? cmd.target.playerId === "ai"
+                target.kind === "hero"
+                  ? target.playerId === "ai"
                   : currentView.self.board.some(
-                      (m) => m.instanceId === cmd.target!.instanceId,
+                      (m) => m.instanceId === target.instanceId,
                     );
               const isHarmful = HARMFUL_EFFECTS.has(kind);
               const isOwnGoal = isHarmful ? targetsSelf : !targetsSelf;
               const isRefreeze =
                 kind === "freeze" &&
-                cmd.target.kind === "minion" &&
+                target.kind === "minion" &&
                 currentView.opponent.board.some(
-                  (m) => m.instanceId === cmd.target!.instanceId && m.frozen,
+                  (m) => m.instanceId === target.instanceId && m.frozen,
                 );
               if (isOwnGoal || isRefreeze) {
                 totalOwnGoals++;
                 matchesWithOwnGoal.add(seed);
                 const label = isRefreeze
                   ? "freeze on already-frozen enemy creature"
-                  : `${kind} on ${targetsSelf ? "own" : "player"} ${cmd.target.kind}`;
+                  : `${kind} on ${targetsSelf ? "own" : "player"} ${target.kind}`;
                 breakdown[label] = (breakdown[label] ?? 0) + 1;
               }
             }
