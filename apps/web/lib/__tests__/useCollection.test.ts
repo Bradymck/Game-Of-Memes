@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { STARTER_SET } from "@gom/content";
 
 const mockUsePrivy = vi.fn();
 vi.mock("@privy-io/react-auth", () => ({
@@ -181,5 +182,85 @@ describe("useCollection", () => {
     });
     expect(result.current.loading).toBe(false);
     expect(result.current.contentVersion).toBeNull();
+  });
+
+  it("includes STARTER_SET in registry for guests, after a failed fetch, and after disconnect", async () => {
+    // 1. Guest (no wallet connected)
+    const { result, rerender } = renderHook(() => useCollection());
+    for (const starter of STARTER_SET) {
+      expect(result.current.registry.has(starter.id)).toBe(true);
+    }
+
+    // 2. Failed /api/collection request
+    mockUsePrivy.mockReturnValue({
+      authenticated: true,
+      user: { wallet: { address: "0xdead" } },
+    });
+    global.fetch = vi
+      .fn()
+      .mockResolvedValue(
+        jsonResponse({ error: "WIELD_API_KEY not configured" }, { status: 500 }),
+      ) as unknown as typeof fetch;
+    rerender();
+    await waitFor(() => expect(result.current.error).not.toBeNull());
+    for (const starter of STARTER_SET) {
+      expect(result.current.registry.has(starter.id)).toBe(true);
+    }
+
+    // 3. Connected with owned card, then disconnected
+    mockUsePrivy.mockReturnValue({
+      authenticated: true,
+      user: { wallet: { address: "0xabc123" } },
+    });
+    global.fetch = vi.fn().mockResolvedValue(
+      jsonResponse({
+        owner: "0xabc123",
+        contentVersion: "0.3.0",
+        instances: [
+          {
+            contractAddress: "0xContract",
+            chainId: 8453,
+            tokenId: "1",
+            definitionId: "based-kids/common-generic",
+            contentVersion: "0.3.0",
+          },
+        ],
+        definitions: [
+          {
+            id: "based-kids/common-generic",
+            name: "Based Kids (Common)",
+            type: "Spell",
+            manaCost: 1,
+            keywords: [],
+            effects: [],
+            rarity: "Common",
+            metadata: {
+              image: "/api/card-image?id=based-kids%2Fcommon-generic",
+              ticker: "$BASEDKIDS",
+            },
+          },
+        ],
+        dropped: [],
+        pending: 0,
+      }),
+    ) as unknown as typeof fetch;
+    rerender();
+    await waitFor(() =>
+      expect(result.current.registry.has("based-kids/common-generic")).toBe(
+        true,
+      ),
+    );
+
+    act(() => {
+      mockUsePrivy.mockReturnValue({ authenticated: false, user: null });
+    });
+    rerender();
+
+    expect(result.current.registry.has("based-kids/common-generic")).toBe(
+      false,
+    );
+    for (const starter of STARTER_SET) {
+      expect(result.current.registry.has(starter.id)).toBe(true);
+    }
   });
 });

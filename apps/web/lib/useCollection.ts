@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { usePrivy } from "@privy-io/react-auth";
-import { createRegistry } from "@gom/content";
+import { STARTER_SET, createRegistry } from "@gom/content";
 import type { CardInstance, DroppedOwnedItem } from "@gom/content";
 import type { CardDefinition, ContentRegistry } from "@gom/engine";
 
@@ -17,6 +17,10 @@ export interface UseCollectionResult {
    * set — exactly what `/api/collection` returns, ready to build a
    * `ContentRegistry` from directly (see `registry` below). */
   definitions: CardDefinition[];
+  /** Every definition an owned instance references, plus the starter
+   * set — when `/api/collection` hasn't resolved (guest, failed request,
+   * or wallet disconnected), `STARTER_SET` is still included so
+   * starter-only deck building and playback keep working. */
   registry: ContentRegistry;
   /** `null` until the first successful fetch resolves (no wallet
    * connected yet, or still loading). */
@@ -101,7 +105,7 @@ export function useCollection(): UseCollectionResult {
   }, [authenticated, user?.wallet?.address]);
 
   const registry = useMemo(
-    () => createRegistry(data.definitions),
+    () => createRegistry([...data.definitions, ...STARTER_SET]),
     [data.definitions],
   );
 
