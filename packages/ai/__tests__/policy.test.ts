@@ -169,6 +169,314 @@ describe("buildCandidates", () => {
       target: { kind: "minion", instanceId: p2MinionId },
     });
   });
+
+  describe("no own goals across easy, normal, and hard", () => {
+    const ALL_DIFFICULTIES = ["easy", "normal", "hard"] as const;
+
+    it.each(["destroy", "freeze", "silence"] as const)(
+      "own creature only: never casts %s on its own minion, skips to next playable card or ends turn",
+      (kind) => {
+        const harmfulSpell = makeHandCard({
+          instanceId: "harmful-spell",
+          definitionId: `spell-${kind}`,
+          manaCost: 5,
+          type: "Spell",
+          canPlay: true,
+          requiresTarget: true,
+          targetScope: "minion",
+          battlecryEffectKind: kind,
+        });
+        const fallbackCreature = makeHandCard({
+          instanceId: "fallback-creature",
+          definitionId: "vanilla-1-1",
+          manaCost: 1,
+          type: "Creature",
+          canPlay: true,
+          requiresTarget: false,
+        });
+        const ownMinion = makeMinion({
+          instanceId: "own-m1",
+          ownerId: P1,
+          canAttack: false,
+        });
+
+        for (const difficulty of ALL_DIFFICULTIES) {
+          // Case A: harmful spell + fallback creature -> never casts harmful
+          // spell on own minion; normal/hard play fallback creature.
+          const viewWithFallback = makeView({
+            self: {
+              hand: [harmfulSpell, fallbackCreature],
+              board: [ownMinion],
+            },
+            opponent: { board: [] },
+          });
+          const candidatesWithFallback = buildCandidates(viewWithFallback);
+          for (let seed = 0; seed < 10; seed++) {
+            const policy = getPolicy(difficulty);
+            const cmd = policy(
+              viewWithFallback,
+              candidatesWithFallback,
+              createRng(`own-only-${kind}-${difficulty}-${seed}`, 0),
+            );
+            expect(
+              cmd.type === "PlayCard" && cmd.instanceId === "harmful-spell",
+            ).toBe(false);
+            if (difficulty !== "easy") {
+              expect(cmd).toMatchObject({
+                type: "PlayCard",
+                instanceId: "fallback-creature",
+              });
+            }
+          }
+
+          // Case B: harmful spell alone -> ends turn immediately without looping.
+          const viewAlone = makeView({
+            self: { hand: [harmfulSpell], board: [ownMinion] },
+            opponent: { board: [] },
+          });
+          const policy = getPolicy(difficulty);
+          const cmd = policy(
+            viewAlone,
+            buildCandidates(viewAlone),
+            createRng(`own-only-alone-${kind}-${difficulty}`, 0),
+          );
+          expect(cmd.type).toBe("EndTurn");
+        }
+      },
+    );
+
+    it.each(["buff", "grantKeyword"] as const)(
+      "player's creature only: never casts %s on an enemy minion, skips to next playable card or ends turn",
+      (kind) => {
+        const helpfulSpell = makeHandCard({
+          instanceId: "helpful-spell",
+          definitionId: `spell-${kind}`,
+          manaCost: 5,
+          type: "Spell",
+          canPlay: true,
+          requiresTarget: true,
+          targetScope: "minion",
+          battlecryEffectKind: kind,
+        });
+        const fallbackCreature = makeHandCard({
+          instanceId: "fallback-creature",
+          definitionId: "vanilla-1-1",
+          manaCost: 1,
+          type: "Creature",
+          canPlay: true,
+          requiresTarget: false,
+        });
+        const enemyMinion = makeMinion({
+          instanceId: "enemy-m1",
+          ownerId: P2,
+          canAttack: false,
+        });
+
+        for (const difficulty of ALL_DIFFICULTIES) {
+          const viewWithFallback = makeView({
+            self: { hand: [helpfulSpell, fallbackCreature], board: [] },
+            opponent: { board: [enemyMinion] },
+          });
+          const candidatesWithFallback = buildCandidates(viewWithFallback);
+          for (let seed = 0; seed < 10; seed++) {
+            const policy = getPolicy(difficulty);
+            const cmd = policy(
+              viewWithFallback,
+              candidatesWithFallback,
+              createRng(`enemy-only-${kind}-${difficulty}-${seed}`, 0),
+            );
+            expect(
+              cmd.type === "PlayCard" && cmd.instanceId === "helpful-spell",
+            ).toBe(false);
+            if (difficulty !== "easy") {
+              expect(cmd).toMatchObject({
+                type: "PlayCard",
+                instanceId: "fallback-creature",
+              });
+            }
+          }
+
+          const viewAlone = makeView({
+            self: { hand: [helpfulSpell], board: [] },
+            opponent: { board: [enemyMinion] },
+          });
+          const policy = getPolicy(difficulty);
+          const cmd = policy(
+            viewAlone,
+            buildCandidates(viewAlone),
+            createRng(`enemy-only-alone-${kind}-${difficulty}`, 0),
+          );
+          expect(cmd.type).toBe("EndTurn");
+        }
+      },
+    );
+
+    it("frozen enemy creatures only: never wastes freeze on an already-frozen minion across all difficulties", () => {
+      const freezeSpell = makeHandCard({
+        instanceId: "freeze-spell",
+        definitionId: "spell-freeze-chosen",
+        manaCost: 3,
+        type: "Spell",
+        canPlay: true,
+        requiresTarget: true,
+        targetScope: "minion",
+        battlecryEffectKind: "freeze",
+      });
+      const fallbackCreature = makeHandCard({
+        instanceId: "fallback-creature",
+        definitionId: "vanilla-1-1",
+        manaCost: 1,
+        type: "Creature",
+        canPlay: true,
+        requiresTarget: false,
+      });
+      const frozenEnemy = makeMinion({
+        instanceId: "frozen-enemy",
+        ownerId: P2,
+        frozen: true,
+        canAttack: false,
+      });
+
+      for (const difficulty of ALL_DIFFICULTIES) {
+        const viewWithFallback = makeView({
+          self: { hand: [freezeSpell, fallbackCreature], board: [] },
+          opponent: { board: [frozenEnemy] },
+        });
+        const candidatesWithFallback = buildCandidates(viewWithFallback);
+        for (let seed = 0; seed < 10; seed++) {
+          const policy = getPolicy(difficulty);
+          const cmd = policy(
+            viewWithFallback,
+            candidatesWithFallback,
+            createRng(`frozen-only-${difficulty}-${seed}`, 0),
+          );
+          expect(
+            cmd.type === "PlayCard" && cmd.instanceId === "freeze-spell",
+          ).toBe(false);
+          if (difficulty !== "easy") {
+            expect(cmd).toMatchObject({
+              type: "PlayCard",
+              instanceId: "fallback-creature",
+            });
+          }
+        }
+
+        const viewAlone = makeView({
+          self: { hand: [freezeSpell], board: [] },
+          opponent: { board: [frozenEnemy] },
+        });
+        const cmd = getPolicy(difficulty)(
+          viewAlone,
+          buildCandidates(viewAlone),
+          createRng(`frozen-only-alone-${difficulty}`, 0),
+        );
+        expect(cmd.type).toBe("EndTurn");
+      }
+    });
+
+    it("no target at all: skips unplayable targeted spells and ends turn cleanly across all difficulties", () => {
+      const noTargetCards = [
+        makeHandCard({
+          instanceId: "empty-freeze",
+          manaCost: 3,
+          type: "Spell",
+          canPlay: false,
+          requiresTarget: true,
+          targetScope: "minion",
+          battlecryEffectKind: "freeze",
+        }),
+        makeHandCard({
+          instanceId: "empty-buff",
+          manaCost: 3,
+          type: "Spell",
+          canPlay: false,
+          requiresTarget: true,
+          targetScope: "minion",
+          battlecryEffectKind: "buff",
+        }),
+        makeHandCard({
+          instanceId: "empty-destroy",
+          manaCost: 5,
+          type: "Spell",
+          canPlay: false,
+          requiresTarget: true,
+          targetScope: "minion",
+          battlecryEffectKind: "destroy",
+        }),
+      ];
+      const emptyView = makeView({
+        self: { hand: noTargetCards, board: [] },
+        opponent: { board: [] },
+      });
+      const candidates = buildCandidates(emptyView);
+
+      for (const difficulty of ALL_DIFFICULTIES) {
+        const cmd = getPolicy(difficulty)(
+          emptyView,
+          candidates,
+          createRng(`no-target-${difficulty}`, 0),
+        );
+        expect(cmd.type).toBe("EndTurn");
+      }
+    });
+
+    it("dealDamage and heal never target the wrong side even when only wrong-side targets exist in candidates", () => {
+      const damageSpell = makeHandCard({
+        instanceId: "dmg-spell",
+        manaCost: 2,
+        type: "Spell",
+        canPlay: true,
+        requiresTarget: true,
+        targetScope: "minion",
+        battlecryEffectKind: "dealDamage",
+      });
+      const healSpell = makeHandCard({
+        instanceId: "heal-spell",
+        manaCost: 2,
+        type: "Spell",
+        canPlay: true,
+        requiresTarget: true,
+        targetScope: "minion",
+        battlecryEffectKind: "heal",
+      });
+      const ownMinion = makeMinion({
+        instanceId: "own-m1",
+        ownerId: P1,
+        canAttack: false,
+      });
+      const enemyMinion = makeMinion({
+        instanceId: "enemy-m1",
+        ownerId: P2,
+        canAttack: false,
+      });
+
+      for (const difficulty of ALL_DIFFICULTIES) {
+        const dmgView = makeView({
+          self: { hand: [damageSpell], board: [ownMinion] },
+          opponent: { board: [] },
+        });
+        expect(
+          getPolicy(difficulty)(
+            dmgView,
+            buildCandidates(dmgView),
+            createRng(`dmg-own-only-${difficulty}`, 0),
+          ).type,
+        ).toBe("EndTurn");
+
+        const healView = makeView({
+          self: { hand: [healSpell], board: [] },
+          opponent: { board: [enemyMinion] },
+        });
+        expect(
+          getPolicy(difficulty)(
+            healView,
+            buildCandidates(healView),
+            createRng(`heal-enemy-only-${difficulty}`, 0),
+          ).type,
+        ).toBe("EndTurn");
+      }
+    });
+  });
 });
 
 describe("getPolicy / AIPolicy invariants", () => {

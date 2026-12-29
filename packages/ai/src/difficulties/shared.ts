@@ -182,14 +182,18 @@ function findFaceTarget(
 
 /**
  * Picks the target variant for a targeted spell/creature-battlecry/artifact
- * play, per the plan's shared rule: damage -> biggest enemy minion, or face
- * when the opponent is at lethal-relevant health or has no board; buff /
- * grantKeyword -> own strongest minion; freeze / destroy / silence ->
- * strongest (unfrozen, for freeze) enemy minion; heal -> own hero when below
- * half health, otherwise the weakest-health own minion (falls back to own
- * hero if no own minion exists). Any other/unknown `battlecryEffectKind`
- * falls back to the first legal variant rather than refusing to play a legal
- * candidate.
+ * play, or returns `undefined` when no sensible target exists (so callers
+ * leave the card in hand and move on to the next card instead of harming
+ * their own board or helping the opponent):
+ *   - untargeted plays (no `target` on the command) always pass through;
+ *   - `dealDamage` -> biggest enemy minion, or enemy hero when the opponent
+ *     is at lethal-relevant health or has no board; never own side;
+ *   - `destroy` / `silence` -> biggest enemy minion; never own side;
+ *   - `freeze` -> biggest unfrozen enemy minion (already-frozen creatures
+ *     are not sensible targets); never own side;
+ *   - `buff` / `grantKeyword` -> own strongest minion; never opponent;
+ *   - `heal` -> own hero when below half health, otherwise weakest-health
+ *     own minion, else own hero; never opponent.
  */
 export function pickSpellOrBattlecryTarget(
   view: PlayerView,
@@ -197,7 +201,8 @@ export function pickSpellOrBattlecryTarget(
   variants: PlayCardCommand[],
 ): PlayCardCommand | undefined {
   if (variants.length === 0) return undefined;
-  if (variants.length === 1) return variants[0];
+  const untargeted = variants.find((c) => c.target === undefined);
+  if (untargeted) return untargeted;
 
   switch (card.battlecryEffectKind) {
     case "dealDamage": {
@@ -205,30 +210,27 @@ export function pickSpellOrBattlecryTarget(
         view.opponent.board.length === 0 ||
         view.opponent.heroHealth <= LETHAL_RELEVANT_HERO_HEALTH;
       if (lethalRelevant) {
-        const face = findFaceTarget(variants, view.opponent.id);
-        if (face) return face;
+        return (
+          findFaceTarget(variants, view.opponent.id) ??
+          pickHighestAttack(variants, view.opponent.board)
+        );
       }
       return (
         pickHighestAttack(variants, view.opponent.board) ??
-        findFaceTarget(variants, view.opponent.id) ??
-        variants[0]
+        findFaceTarget(variants, view.opponent.id)
       );
     }
     case "buff":
     case "grantKeyword": {
-      return pickHighestAttack(variants, view.self.board) ?? variants[0];
+      return pickHighestAttack(variants, view.self.board);
     }
     case "freeze": {
       const unfrozenEnemies = view.opponent.board.filter((m) => !m.frozen);
-      return (
-        pickHighestAttack(variants, unfrozenEnemies) ??
-        pickHighestAttack(variants, view.opponent.board) ??
-        variants[0]
-      );
+      return pickHighestAttack(variants, unfrozenEnemies);
     }
     case "destroy":
     case "silence": {
-      return pickHighestAttack(variants, view.opponent.board) ?? variants[0];
+      return pickHighestAttack(variants, view.opponent.board);
     }
     case "heal": {
       if (isHeroBelowHalfHealth(view.self.heroHealth)) {
@@ -237,42 +239,41 @@ export function pickSpellOrBattlecryTarget(
       }
       return (
         pickLowestHealth(variants, view.self.board) ??
-        findFaceTarget(variants, view.you) ??
-        variants[0]
+        findFaceTarget(variants, view.you)
       );
     }
     default:
-      return variants[0];
+      return undefined;
   }
 }
 
 /**
  * Shared "expensive-first" play choice for normal and hard difficulty:
- * among currently-playable hand cards, picks the single highest-`manaCost`
- * one (ties keep hand order, mirroring the reference AI's stable
- * `.sort((a,b) => b.mana - a.mana)`), then resolves its target via
- * `pickSpellOrBattlecryTarget` if it needs one. Returns `undefined` when
- * there's nothing playable, so callers can fall through to attacking.
+ * among currently-playable hand cards that have a sensible target (or need
+ * no target), picks the single highest-`manaCost` one (ties keep hand
+ * order, mirroring the reference AI's stable `.sort((a,b) => b.mana -
+ * a.mana)`). Cards with no sensible target are left in hand and skipped so
+ * cheaper playable cards still get played and turns always end. Returns
+ * `undefined` when nothing has a sensible play, so callers fall through to
+ * attacking / EndTurn.
  */
 export function chooseMostExpensivePlayCard(
   view: PlayerView,
   playCard: PlayCardCommand[],
 ): PlayCardCommand | undefined {
   const byInstance = playCardVariantsByInstance(playCard);
-  let bestInstanceId: string | undefined;
+  let bestCommand: PlayCardCommand | undefined;
   let bestCost = -1;
-  for (const instanceId of byInstance.keys()) {
+  for (const [instanceId, variants] of byInstance.entries()) {
     const card = handCard(view, instanceId);
     if (!card) continue;
-    if (card.manaCost > bestCost) {
-      bestCost = card.manaCost;
-      bestInstanceId = instanceId;
-    }
+    if (card.manaCost <= bestCost) continue;
+    const chosen = pickSpellOrBattlecryTarget(view, card, variants);
+    if (!chosen) continue;
+    bestCost = card.manaCost;
+    bestCommand = chosen;
   }
-  if (!bestInstanceId) return undefined;
-  const variants = byInstance.get(bestInstanceId)!;
-  const card = handCard(view, bestInstanceId)!;
-  return pickSpellOrBattlecryTarget(view, card, variants) ?? variants[0];
+  return bestCommand;
 }
 
 /** `Attack`'s face-vs-trade coin flip, shared plumbing for every

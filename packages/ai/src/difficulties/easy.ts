@@ -70,25 +70,25 @@ function chooseRandomPlayCardWithSkip(
   skippedThisTurn: Set<string>,
 ): Command | undefined {
   const byInstance = playCardVariantsByInstance(playCard);
-  const remaining = [...byInstance.keys()].filter(
-    (id) => !skippedThisTurn.has(id),
-  );
+  const remaining: { instanceId: string; command: PlayCardCommand }[] = [];
+  for (const [instanceId, variants] of byInstance.entries()) {
+    if (skippedThisTurn.has(instanceId)) continue;
+    const card = handCard(view, instanceId);
+    if (!card) continue;
+    const command = pickSpellOrBattlecryTarget(view, card, variants);
+    if (!command) continue;
+    remaining.push({ instanceId, command });
+  }
 
   while (remaining.length > 0) {
     const index = rng.nextInt(remaining.length);
-    const instanceId = remaining[index]!;
+    const pick = remaining[index]!;
     if (rng.next() < SKIP_CHANCE) {
-      skippedThisTurn.add(instanceId);
+      skippedThisTurn.add(pick.instanceId);
       remaining.splice(index, 1);
       continue;
     }
-    const card = handCard(view, instanceId);
-    if (!card) {
-      remaining.splice(index, 1);
-      continue;
-    }
-    const variants = byInstance.get(instanceId)!;
-    return pickSpellOrBattlecryTarget(view, card, variants) ?? variants[0];
+    return pick.command;
   }
   return undefined;
 }
