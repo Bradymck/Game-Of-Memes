@@ -46,6 +46,9 @@ export interface HandCardViewModel {
   rarity: RarityKey;
   canPlay: boolean;
   requiresTarget: boolean;
+  /** Short player-facing explanation when `!canPlay` for a non-mana reason
+   * (e.g. a minion-only spell with no minions on either board). */
+  unplayableReason?: string;
 }
 
 export interface MinionViewModel {
@@ -133,12 +136,14 @@ export function toHandCardViewModel(
    * callers (mulligan screen, tests) that don't need a play affordance at
    * all, or that already hold an authoritative view directly. */
   canPlayOverride?: boolean,
+  unplayableReason?: string,
 ): HandCardViewModel {
   const { name, image, ticker, rarity } = lookupOrFallback(
     registry,
     card.definitionId,
   );
   const def = registry.get(card.definitionId);
+  const canPlay = canPlayOverride ?? card.canPlay;
   return {
     instanceId: card.instanceId,
     definitionId: card.definitionId,
@@ -150,8 +155,9 @@ export function toHandCardViewModel(
     attack: def?.attack,
     health: def?.health,
     rarity,
-    canPlay: canPlayOverride ?? card.canPlay,
+    canPlay,
     requiresTarget: card.requiresTarget,
+    ...(unplayableReason && !canPlay ? { unplayableReason } : {}),
   };
 }
 

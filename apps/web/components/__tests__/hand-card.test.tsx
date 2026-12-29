@@ -96,4 +96,40 @@ describe("HandCard keyboard accessibility", () => {
     fireEvent.keyDown(screen.getByTestId("hand-card"), { key: "a" });
     expect(onActivate).not.toHaveBeenCalled();
   });
+
+  it("shows why an unplayable card cannot be played and reports blocked clicks without activating", () => {
+    const onActivate = vi.fn();
+    const onBlockedActivate = vi.fn();
+    render(
+      <HandCard
+        card={card({
+          name: "Frostbolt",
+          type: "Spell",
+          manaCost: 3,
+          canPlay: false,
+          requiresTarget: true,
+          unplayableReason: "Needs a minion on the board.",
+        })}
+        fanAngle={0}
+        fanOffsetY={0}
+        onActivate={onActivate}
+        onBlockedActivate={onBlockedActivate}
+      />,
+    );
+
+    const el = screen.getByTestId("hand-card");
+    expect(screen.getByTestId("hand-card-unplayable-reason")).toHaveTextContent(
+      "Needs a minion on the board.",
+    );
+    expect(el).toHaveAttribute("title", "Needs a minion on the board.");
+    expect(el.getAttribute("aria-label")).toContain(
+      "Needs a minion on the board.",
+    );
+
+    fireEvent.click(el);
+    expect(onActivate).not.toHaveBeenCalled();
+    expect(onBlockedActivate).toHaveBeenCalledWith(
+      "Needs a minion on the board.",
+    );
+  });
 });

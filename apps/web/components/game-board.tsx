@@ -26,6 +26,7 @@ import {
   handCardActivationOutcome,
   heroClickOutcome,
   isLegalTarget as checkIsLegalTarget,
+  unplayableReasonForCard,
   type TargetingState,
 } from "@/lib/targeting";
 import { showRejectionToast } from "@/lib/rejectionToast";
@@ -210,7 +211,11 @@ export function GameBoard({
     // mana this instant, board just filled up, etc.) silently did nothing,
     // with no way for the player to tell the click even registered. See N3
     // in the phase 3 review.
-    const outcome = handCardActivationOutcome(legalCommands, instanceId);
+    const outcome = handCardActivationOutcome(
+      legalCommands,
+      instanceId,
+      authoritativeView ?? view,
+    );
     if (outcome.kind === "rejected") {
       showRejectionToast(outcome);
       return;
@@ -284,7 +289,12 @@ export function GameBoard({
     // illegal target gets the same real feedback `submitCommand`'s own
     // rejections do, rather than silently doing nothing. An idle click
     // (nothing pending) stays a true no-op — see N3 in the phase 3 review.
-    const outcome = heroClickOutcome(legalCommands, targeting, targetRef);
+    const outcome = heroClickOutcome(
+      legalCommands,
+      targeting,
+      targetRef,
+      authoritativeView ?? view,
+    );
     if (outcome.kind === "idle") return;
     if (outcome.kind === "rejected") {
       showRejectionToast(outcome);
@@ -355,13 +365,15 @@ export function GameBoard({
   // be interpreted against a board frame the player hasn't actually seen.
   const isResolving = animation.resolving;
 
-  const handCards = view.self.hand.map((c) =>
-    toHandCardViewModel(
+  const handCards = view.self.hand.map((c) => {
+    const playable = canPlayInstance(legalCommands, c.instanceId);
+    return toHandCardViewModel(
       c,
       registry,
-      canPlayInstance(legalCommands, c.instanceId),
-    ),
-  );
+      playable,
+      unplayableReasonForCard(authoritativeView ?? view, c, playable),
+    );
+  });
   /** For the mulligan screen ONLY — deliberately read off the AUTHORITATIVE
    * `authoritativeView`, never the animation-lagged `view` above, and
    * likewise for that screen's `waiting`/`resolving` props below. The
@@ -825,6 +837,9 @@ export function GameBoard({
               }
               shakingInstanceId={shakeInstanceId}
               onActivateCard={handleActivateHandCard}
+              onBlockedActivateCard={(message) =>
+                showRejectionToast({ code: "NO_VALID_TARGET", message })
+              }
             />
           </div>
         </div>

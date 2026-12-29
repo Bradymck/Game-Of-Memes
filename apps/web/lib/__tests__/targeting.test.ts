@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import type { MinionView, PlayerView } from "@gom/engine";
+import {
+  DEFAULT_RULESET,
+  applyCommand,
+  createMatch,
+  legalCommands as engineLegalCommands,
+  view as engineView,
+  type MinionView,
+  type PlayerView,
+} from "@gom/engine";
+import { STARTER_SET, createRegistry } from "@gom/content";
 import { buildCandidates } from "@gom/ai";
 import {
   canAttackInstance,
@@ -9,6 +18,7 @@ import {
   isLegalTarget,
   legalTargetsFor,
   targetsEqual,
+  unplayableReasonForCard,
 } from "../targeting";
 
 function makeMinion(overrides: Partial<MinionView> = {}): MinionView {
@@ -328,5 +338,113 @@ describe("heroClickOutcome", () => {
       expect(outcome.code).toBe("ILLEGAL_TARGET");
       expect(outcome.message.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("minion-only spell targeting and unplayable reason", () => {
+  it("marks Frostbolt and Blessing of Gains unplayable with a clear reason on an empty board, and excludes heroes when minions exist", () => {
+    const registry = createRegistry(STARTER_SET);
+    const ctx = { content: registry };
+    const ruleset = {
+      ...DEFAULT_RULESET,
+      mulliganEnabled: false,
+      startingMana: 5,
+      maxMana: 5,
+      deckSize: 6,
+      startingHandSize: 6,
+      drawPerTurn: 0,
+    };
+    const deck = [
+      "epic-frostbolt",
+      "epic-blessing",
+      "common-spark",
+      "common-pup",
+      "common-pup",
+      "common-pup",
+    ];
+    const created = createMatch(
+      {
+        matchId: "minion-only-ui-test",
+        seed: "minion-only-ui-seed",
+        ruleset,
+        players: [
+          { id: "p1", deck },
+          { id: "p2", deck },
+        ],
+      },
+      ctx,
+    );
+    const active = created.state.activePlayerId;
+    const other = active === "p1" ? "p2" : "p1";
+
+    const emptyView = engineView(created.state, active, ctx);
+    const emptyLegal = engineLegalCommands(created.state, active, ctx);
+
+    const frostbolt = emptyView.self.hand.find(
+      (c) => c.definitionId === "epic-frostbolt",
+    )!;
+    const blessing = emptyView.self.hand.find(
+      (c) => c.definitionId === "epic-blessing",
+    )!;
+    const spark = emptyView.self.hand.find(
+      (c) => c.definitionId === "common-spark",
+    )!;
+
+    // On an empty board: Frostbolt & Blessing are unplayable and explain why;
+    // Static Spark (dealDamage) stays playable on heroes.
+    expect(canPlayInstance(emptyLegal, frostbolt.instanceId)).toBe(false);
+    expect(canPlayInstance(emptyLegal, blessing.instanceId)).toBe(false);
+    expect(canPlayInstance(emptyLegal, spark.instanceId)).toBe(true);
+
+    expect(unplayableReasonForCard(emptyView, frostbolt, false)).toBe(
+      "Needs a minion on the board.",
+    );
+    expect(unplayableReasonForCard(emptyView, blessing, false)).toBe(
+      "Needs a minion on the board.",
+    );
+    expect(unplayableReasonForCard(emptyView, spark, true)).toBeUndefined();
+
+    expect(
+      handCardActivationOutcome(emptyLegal, frostbolt.instanceId, emptyView),
+    ).toEqual({
+      kind: "rejected",
+      code: "NO_VALID_TARGET",
+      message: "Needs a minion on the board.",
+    });
+
+    // Play a minion: now Frostbolt is playable, targets ONLY the minion (never
+    // a hero), and clicking a hero explains that it can only target a minion.
+    const pup = emptyView.self.hand.find(
+      (c) => c.definitionId === "common-pup",
+    )!;
+    const afterPup = applyCommand(
+      created.state,
+      { type: "PlayCard", playerId: active, instanceId: pup.instanceId },
+      ctx,
+    );
+    if (!afterPup.ok) throw new Error("setup failed");
+
+    const boardView = engineView(afterPup.state, active, ctx);
+    const boardLegal = engineLegalCommands(afterPup.state, active, ctx);
+    expect(canPlayInstance(boardLegal, frostbolt.instanceId)).toBe(true);
+    expect(
+      legalTargetsFor(boardLegal, {
+        kind: "playCard",
+        instanceId: frostbolt.instanceId,
+      }),
+    ).toEqual([{ kind: "minion", instanceId: pup.instanceId }]);
+
+    expect(
+      heroClickOutcome(
+        boardLegal,
+        { kind: "playCard", instanceId: frostbolt.instanceId },
+        { kind: "hero", playerId: other },
+        boardView,
+      ),
+    ).toEqual({
+      kind: "rejected",
+      code: "ILLEGAL_TARGET",
+      message: "That card can only target a minion.",
+    });
   });
 });

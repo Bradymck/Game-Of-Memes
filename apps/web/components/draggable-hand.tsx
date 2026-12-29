@@ -17,6 +17,9 @@ interface DraggableHandProps {
    * immediately (untargeted card) or to enter targeting mode (targeted
    * card); game-board decides which based on `card.requiresTarget`. */
   onActivateCard: (instanceId: string) => void;
+  /** Called when the player clicks an unplayable card with a visible
+   * `unplayableReason`, so the board can toast why. */
+  onBlockedActivateCard?: (reason: string) => void;
 }
 
 /** Matches `hand-card.tsx`'s own hardcoded card width. */
@@ -61,6 +64,7 @@ export function DraggableHand({
   awaitingTargetInstanceId,
   shakingInstanceId,
   onActivateCard,
+  onBlockedActivateCard,
 }: DraggableHandProps) {
   const [newCardId, setNewCardId] = useState<string | null>(null);
   const prevIdsRef = useRef<Set<string>>(
@@ -135,6 +139,7 @@ export function DraggableHand({
               isAwaitingTarget={card.instanceId === awaitingTargetInstanceId}
               isShaking={card.instanceId === shakingInstanceId}
               onActivate={() => onActivateCard(card.instanceId)}
+              onBlockedActivate={onBlockedActivateCard}
             />
           </div>
         );

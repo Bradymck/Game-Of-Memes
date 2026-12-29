@@ -16,6 +16,10 @@ interface HandCardProps {
    * enters targeting mode for this card. Dragging up past the play
    * threshold calls this too, for a non-targeted card only. */
   onActivate?: () => void;
+  /** Called when the player clicks an unplayable card that has an explicit
+   * `unplayableReason` (e.g. a minion-only spell on an empty board), so the
+   * board can surface why via toast without calling `onActivate`. */
+  onBlockedActivate?: (reason: string) => void;
   /** True briefly after a submit playing this exact card was rejected —
    * see `game-board.tsx`'s `submitCommand`. */
   isShaking?: boolean;
@@ -45,6 +49,7 @@ export function HandCard({
   fanAngle,
   fanOffsetY,
   onActivate,
+  onBlockedActivate,
   isShaking = false,
 }: HandCardProps) {
   const [isHovered, setIsHovered] = useState(false);
@@ -93,7 +98,11 @@ export function HandCard({
   };
 
   const handleClick = () => {
-    if (isDragging || !isPlayable) return;
+    if (isDragging) return;
+    if (!isPlayable) {
+      if (card.unplayableReason) onBlockedActivate?.(card.unplayableReason);
+      return;
+    }
     onActivate?.();
   };
 
@@ -118,6 +127,9 @@ export function HandCard({
     card.rarity,
   ];
   ariaLabelParts.push(isPlayable ? "playable" : "not playable");
+  if (!isPlayable && card.unplayableReason) {
+    ariaLabelParts.push(card.unplayableReason);
+  }
   if (isAwaitingTarget) ariaLabelParts.push("choosing a target");
 
   return (
@@ -127,6 +139,7 @@ export function HandCard({
       tabIndex={isPlayable ? 0 : -1}
       aria-label={ariaLabelParts.join(", ")}
       aria-disabled={!isPlayable}
+      title={!isPlayable ? card.unplayableReason : undefined}
       data-testid="hand-card"
       data-instance-id={card.instanceId}
       data-playable={isPlayable}
@@ -219,6 +232,15 @@ export function HandCard({
           {card.name}
         </p>
       </div>
+
+      {!isPlayable && card.unplayableReason && (
+        <div
+          data-testid="hand-card-unplayable-reason"
+          className="absolute inset-x-1 top-8 z-20 rounded bg-black/85 border border-amber-500/60 px-1 py-0.5 text-center text-[9px] font-bold leading-tight text-amber-200 pointer-events-none"
+        >
+          {card.unplayableReason}
+        </div>
+      )}
 
       {/* Stats (Spells/Artifacts without attack/health show nothing) */}
       {card.type === "Creature" && (

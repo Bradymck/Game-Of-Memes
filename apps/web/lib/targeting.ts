@@ -1,7 +1,9 @@
 import type {
   AttackCommand,
+  CardInstanceView,
   Command,
   PlayCardCommand,
+  PlayerView,
   TargetRef,
 } from "@gom/engine";
 
@@ -119,11 +121,48 @@ export interface ClickRejection {
 export type HandCardActivationOutcome =
   { kind: "ok" } | ({ kind: "rejected" } & ClickRejection);
 
+/** Short player-facing explanation when a card is affordable on your turn
+ * but still unplayable because its chosen target requires a minion and no
+ * minion is on either board. Returns `undefined` when the card is playable,
+ * it isn't your turn, mana is insufficient, or the card has another reason. */
+export function unplayableReasonForCard(
+  view: PlayerView,
+  card: CardInstanceView,
+  canPlay: boolean,
+): string | undefined {
+  if (canPlay) return undefined;
+  if (view.phase !== "main" || view.activePlayerId !== view.you) {
+    return undefined;
+  }
+  if (view.self.mana < card.manaCost) return undefined;
+  if (
+    card.requiresTarget &&
+    card.targetScope === "minion" &&
+    view.self.board.length === 0 &&
+    view.opponent.board.length === 0
+  ) {
+    return "Needs a minion on the board.";
+  }
+  return undefined;
+}
+
 export function handCardActivationOutcome(
   legalCommands: Command[],
   instanceId: string,
+  view?: PlayerView,
 ): HandCardActivationOutcome {
   if (canPlayInstance(legalCommands, instanceId)) return { kind: "ok" };
+  if (view) {
+    const card = view.self.hand.find((c) => c.instanceId === instanceId);
+    const reason = card ? unplayableReasonForCard(view, card, false) : undefined;
+    if (reason) {
+      return {
+        kind: "rejected",
+        code: "NO_VALID_TARGET",
+        message: reason,
+      };
+    }
+  }
   return {
     kind: "rejected",
     code: "NOT_PLAYABLE",
@@ -151,10 +190,23 @@ export function heroClickOutcome(
   legalCommands: Command[],
   targeting: TargetingState,
   target: TargetRef,
+  view?: PlayerView,
 ): HeroClickOutcome {
   if (!targeting) return { kind: "idle" };
   if (isLegalTarget(legalCommands, targeting, target)) {
     return { kind: "legal", targeting };
+  }
+  if (targeting.kind === "playCard" && target.kind === "hero" && view) {
+    const card = view.self.hand.find(
+      (c) => c.instanceId === targeting.instanceId,
+    );
+    if (card?.targetScope === "minion") {
+      return {
+        kind: "rejected",
+        code: "ILLEGAL_TARGET",
+        message: "That card can only target a minion.",
+      };
+    }
   }
   return {
     kind: "rejected",
