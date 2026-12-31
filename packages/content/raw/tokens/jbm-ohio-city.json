@@ -1,0 +1,67 @@
+{
+  "collectionSlug": "jbm-ohio-city",
+  "contractAddress": "0xdc7d37cae0497495f70492ca5824db8f81425695",
+  "chainId": 8453,
+  "samples": [
+    {
+      "tokenId": "683",
+      "rarityOnChain": 1,
+      "computedMetadataId": "698a18b8ed36388be76f0223",
+      "metadata": {
+        "name": "JBM: OHIO CITY #17",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fa26d345b-3b1d-45ad-b202-51247aac4400%2Fpublic",
+        "traits": [],
+        "wear": "0.3281593845",
+        "foil": "Normal"
+      }
+    },
+    {
+      "tokenId": "1365",
+      "rarityOnChain": 2,
+      "computedMetadataId": "698a18b8ed36388be76f021b",
+      "metadata": {
+        "name": "JBM: OHIO CITY #9",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F155a7e55-f73e-4698-f5f8-63afe1c58400%2Fpublic",
+        "traits": [],
+        "wear": "0.1898614044",
+        "foil": "Normal"
+      }
+    },
+    {
+      "tokenId": "2048",
+      "rarityOnChain": 2,
+      "computedMetadataId": "698a18b8ed36388be76f021b",
+      "metadata": {
+        "name": "JBM: OHIO CITY #9",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F155a7e55-f73e-4698-f5f8-63afe1c58400%2Fpublic",
+        "traits": [],
+        "wear": "0.3765851309",
+        "foil": "Normal"
+      }
+    },
+    {
+      "tokenId": "2731",
+      "rarityOnChain": 2,
+      "computedMetadataId": "698a18b8ed36388be76f0214",
+      "metadata": {
+        "name": "JBM: OHIO CITY #2",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F7ca6effe-cbae-430f-b81f-fdf8f0e10800%2Fpublic",
+        "traits": [],
+        "wear": "0.5655779046",
+        "foil": "Normal"
+      }
+    },
+    {
+      "tokenId": "3413",
+      "rarityOnChain": 3,
+      "computedMetadataId": "698a18b8ed36388be76f0225",
+      "metadata": {
+        "name": "JBM: OHIO CITY #19",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fb023fb38-37c5-43e1-8d34-7fd561cac900%2Fpublic",
+        "traits": [],
+        "wear": "0.6818564437",
+        "foil": "Normal"
+      }
+    }
+  ]
+}

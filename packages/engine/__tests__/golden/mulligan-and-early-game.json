@@ -1,0 +1,168 @@
+{
+  "name": "mulligan-and-early-game",
+  "matchId": "mulligan-and-early-game",
+  "seed": "golden-mulligan-early",
+  "decks": {
+    "p1": [
+      "vanilla-1-1",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "taunt-2-3",
+      "vanilla-1-1",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "taunt-2-3",
+      "vanilla-1-1",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "taunt-2-3",
+      "vanilla-1-1",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "taunt-2-3",
+      "vanilla-1-1",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "taunt-2-3",
+      "vanilla-1-1",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "taunt-2-3",
+      "vanilla-1-1",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "taunt-2-3",
+      "vanilla-1-1",
+      "vanilla-2-2"
+    ],
+    "p2": [
+      "vanilla-1-1",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "taunt-2-3",
+      "vanilla-1-1",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "taunt-2-3",
+      "vanilla-1-1",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "taunt-2-3",
+      "vanilla-1-1",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "taunt-2-3",
+      "vanilla-1-1",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "taunt-2-3",
+      "vanilla-1-1",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "taunt-2-3",
+      "vanilla-1-1",
+      "vanilla-2-2",
+      "vanilla-3-3",
+      "taunt-2-3",
+      "vanilla-1-1",
+      "vanilla-2-2"
+    ]
+  },
+  "commands": [
+    {
+      "type": "Mulligan",
+      "playerId": "p1",
+      "keepInstanceIds": [
+        "p1-13",
+        "p1-0",
+        "p1-9",
+        "p1-15"
+      ]
+    },
+    {
+      "type": "Mulligan",
+      "playerId": "p2",
+      "keepInstanceIds": [
+        "p2-2",
+        "p2-5",
+        "p2-29",
+        "p2-0"
+      ]
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p1"
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p2"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p1",
+      "instanceId": "p1-15",
+      "boardIndex": 0
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p1"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p2",
+      "instanceId": "p2-0",
+      "boardIndex": 0
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p2",
+      "instanceId": "p2-4",
+      "boardIndex": 1
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p2"
+    },
+    {
+      "type": "Attack",
+      "playerId": "p1",
+      "attackerInstanceId": "p1-15",
+      "target": {
+        "kind": "hero",
+        "playerId": "p2"
+      }
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p1",
+      "instanceId": "p1-9",
+      "boardIndex": 1
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p1"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p2",
+      "instanceId": "p2-29",
+      "boardIndex": 2
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p2"
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p1"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p2",
+      "instanceId": "p2-2",
+      "boardIndex": 3
+    }
+  ],
+  "expectedHash": "554d3b8435c559b3",
+  "expectedEventCount": 30
+}

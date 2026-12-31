@@ -1,0 +1,149 @@
+[
+  {
+    "id": "based-kids/common-generic",
+    "name": "Based Kids (Common)",
+    "type": "Spell",
+    "manaCost": 1,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "dealDamage",
+          "selector": {
+            "kind": "chosen"
+          },
+          "amount": 2
+        }
+      }
+    ],
+    "rarity": "Common",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F3bbba8ce-148b-4c86-598d-225905627200%2Fw%3D609%2Ch%3D864%2Cfit%3Dcover",
+      "ticker": "$BASEDKIDS"
+    }
+  },
+  {
+    "id": "based-kids/epic-generic",
+    "name": "Based Kids (Epic)",
+    "type": "Spell",
+    "manaCost": 4,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "dealDamage",
+          "selector": {
+            "kind": "allMinions",
+            "side": "opponent"
+          },
+          "amount": 2
+        }
+      }
+    ],
+    "rarity": "Epic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd6700908-aeb9-44c9-8db7-3d74e29aad00%2Fpublic",
+      "ticker": "$BASEDKIDS"
+    }
+  },
+  {
+    "id": "based-kids/legendary-generic",
+    "name": "Based Kids (Legendary)",
+    "type": "Artifact",
+    "manaCost": 7,
+    "durability": 5,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "aura"
+        },
+        "effect": {
+          "kind": "buff",
+          "selector": {
+            "kind": "allMinions",
+            "side": "self"
+          },
+          "attack": 1,
+          "health": 2
+        }
+      }
+    ],
+    "rarity": "Legendary",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F8a9d3579-4b69-441a-094d-8ec57245ee00%2Fpublic",
+      "ticker": "$BASEDKIDS"
+    }
+  },
+  {
+    "id": "based-kids/mythic-generic",
+    "name": "Based Kids (Mythic)",
+    "type": "Spell",
+    "manaCost": 8,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "battlecry"
+        },
+        "effect": {
+          "kind": "sequence",
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "selector": {
+                "kind": "chosen"
+              },
+              "amount": 4
+            },
+            {
+              "kind": "draw",
+              "side": "self",
+              "amount": 1
+            }
+          ]
+        }
+      }
+    ],
+    "rarity": "Mythic",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fe5590831-9e4e-462b-c6d7-4406d2386200%2Fpublic",
+      "ticker": "$BASEDKIDS"
+    }
+  },
+  {
+    "id": "based-kids/rare-generic",
+    "name": "Based Kids (Rare)",
+    "type": "Artifact",
+    "manaCost": 3,
+    "durability": 3,
+    "keywords": [],
+    "effects": [
+      {
+        "trigger": {
+          "kind": "aura"
+        },
+        "effect": {
+          "kind": "buff",
+          "selector": {
+            "kind": "allMinions",
+            "side": "self"
+          },
+          "attack": 0,
+          "health": 1
+        }
+      }
+    ],
+    "rarity": "Rare",
+    "metadata": {
+      "image": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0f4ed0c3-8f0c-4431-0e81-acc6ed2c5300%2Fpublic",
+      "ticker": "$BASEDKIDS"
+    }
+  }
+]

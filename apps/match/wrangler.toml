@@ -1,0 +1,51 @@
+name = "gom-match"
+main = "src/index.ts"
+compatibility_date = "2026-08-01"
+# Phase 2c: `viem` (`content/chainReader.ts`, `resolvePending.ts`'s
+# on-chain ownership verification) needs Node compatibility shims in the
+# Workers runtime — without this flag the worker script fails to
+# initialize cleanly (every route hangs, not just the content ones,
+# since one worker script serves all three Durable Object classes).
+compatibility_flags = ["nodejs_compat"]
+
+# No `account_id` on purpose — this Worker is local-only in stage 4a
+# (`wrangler dev`, `@cloudflare/vitest-pool-workers`). Setting one is the
+# first step toward `wrangler deploy`, which is explicitly out of scope
+# here (see apps/match/README.md).
+
+[[durable_objects.bindings]]
+name = "MATCH_ROOM"
+class_name = "MatchRoom"
+
+[[durable_objects.bindings]]
+name = "LOBBY"
+class_name = "Lobby"
+
+# Finding 9: the authoritative per-key rate limiter Durable Object,
+# replacing the per-Worker-isolate in-memory buckets for every lobby HTTP
+# route and the match WebSocket upgrade.
+[[durable_objects.bindings]]
+name = "RATE_LIMITER"
+class_name = "RateLimiter"
+
+# SQLite-backed storage for all three classes: point-in-time recovery, no
+# 128 KiB per-value cap, and real SQL for MatchRoom's `events` log table
+# (see docs/adr/002-durable-objects-match-server.md and the plan's "Match
+# server" section). `new_sqlite_classes` (not `new_classes`) is what
+# selects SQLite storage for a Durable Object class on its first
+# migration. `RateLimiter` only ever stores one small KV entry per
+# instance, but SQLite-backed is still the right default (same point-in-
+# time recovery guarantees, no reason to special-case it).
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["MatchRoom", "Lobby", "RateLimiter"]
+
+# `TICKET_HMAC_SECRET`, `IDENTITY_HMAC_SECRET`, `ALLOWED_ORIGINS`,
+# `ALLOW_NO_ORIGIN`, and (Phase 6) `SUPABASE_URL`/
+# `SUPABASE_SERVICE_ROLE_KEY` are read from `.dev.vars` locally (see
+# `.dev.vars.example`) and would be real Worker secrets/vars in any
+# deployed environment (out of scope for stage 4a) — none is declared
+# under `[vars]` here so no value, placeholder or otherwise, ever lands
+# in committed config. The two Supabase vars are optional (see
+# `src/persistence/supabaseWriter.ts`'s doc comment) — persistence is a
+# graceful no-op without them.

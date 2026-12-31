@@ -1,7 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    "rootDir": "src"
-  },
-  "include": ["src"]
+  "include": ["src", "sim"],
+  "exclude": ["sim/cli.ts"]
 }

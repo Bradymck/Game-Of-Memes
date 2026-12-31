@@ -1,0 +1,12 @@
+{
+  "collectionSlug": "jbm-ohio-city",
+  "contractAddress": "0xdc7d37cae0497495f70492ca5824db8f81425695",
+  "chainId": 8453,
+  "displayName": "JBM: Ohio City",
+  "policy": "generic",
+  "richTraitKeys": [],
+  "traitMappingRules": [],
+  "reviewedBy": "content-team",
+  "reviewedAt": "2026-09-17",
+  "notes": "CORRECTED (finding #2): a prior review guessed this collection was rich on 'name'/'crime' custom traits, seeded per the plan's example text without live confirmation, and shipped a speculative closed-dictionary 'crime' lexicon (poisoning/assault/arson/grand theft/forgery -> effects). An independent reviewer verified the live Wield all-metadata endpoint directly (GET /vibe/boosterbox/contractAddress/{address}/all-metadata): this collection has exactly 20 designs and NONE carry any custom trait at all (0 non-empty `traits` entries across all 20 rows) -- the guessed 'name'/'crime' richness was simply wrong for this contract. Downgraded to generic/sparse and the speculative crime dictionary removed entirely (it never matched real data and risked shipping fabricated flavor-effect pairings attributed to no real design). This collection classifies via the sparse Spell/Artifact roll + generic effect bank like every other confirmed-sparse collection. Re-review if a future ingest ever observes a populated custom trait on this contract."
+}

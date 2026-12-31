@@ -1,0 +1,480 @@
+{
+  "name": "board-full-and-artifacts",
+  "matchId": "board-full-and-artifacts",
+  "seed": "golden-board-artifacts",
+  "decks": {
+    "p1": [
+      "vanilla-1-1",
+      "zero-cost-1-1",
+      "artifact-plain-2dur",
+      "artifact-anthem-plus1-plus1",
+      "vanilla-1-1",
+      "zero-cost-1-1",
+      "artifact-plain-2dur",
+      "artifact-anthem-plus1-plus1",
+      "vanilla-1-1",
+      "zero-cost-1-1",
+      "artifact-plain-2dur",
+      "artifact-anthem-plus1-plus1",
+      "vanilla-1-1",
+      "zero-cost-1-1",
+      "artifact-plain-2dur",
+      "artifact-anthem-plus1-plus1",
+      "vanilla-1-1",
+      "zero-cost-1-1",
+      "artifact-plain-2dur",
+      "artifact-anthem-plus1-plus1",
+      "vanilla-1-1",
+      "zero-cost-1-1",
+      "artifact-plain-2dur",
+      "artifact-anthem-plus1-plus1",
+      "vanilla-1-1",
+      "zero-cost-1-1",
+      "artifact-plain-2dur",
+      "artifact-anthem-plus1-plus1",
+      "vanilla-1-1",
+      "zero-cost-1-1"
+    ],
+    "p2": [
+      "vanilla-1-1",
+      "zero-cost-1-1",
+      "artifact-plain-2dur",
+      "artifact-anthem-plus1-plus1",
+      "vanilla-1-1",
+      "zero-cost-1-1",
+      "artifact-plain-2dur",
+      "artifact-anthem-plus1-plus1",
+      "vanilla-1-1",
+      "zero-cost-1-1",
+      "artifact-plain-2dur",
+      "artifact-anthem-plus1-plus1",
+      "vanilla-1-1",
+      "zero-cost-1-1",
+      "artifact-plain-2dur",
+      "artifact-anthem-plus1-plus1",
+      "vanilla-1-1",
+      "zero-cost-1-1",
+      "artifact-plain-2dur",
+      "artifact-anthem-plus1-plus1",
+      "vanilla-1-1",
+      "zero-cost-1-1",
+      "artifact-plain-2dur",
+      "artifact-anthem-plus1-plus1",
+      "vanilla-1-1",
+      "zero-cost-1-1",
+      "artifact-plain-2dur",
+      "artifact-anthem-plus1-plus1",
+      "vanilla-1-1",
+      "zero-cost-1-1"
+    ]
+  },
+  "ruleset": {
+    "startingHealth": 30,
+    "startingHandSize": 4,
+    "startingMana": 10,
+    "maxMana": 10,
+    "manaPerTurn": 1,
+    "drawPerTurn": 1,
+    "boardCap": 7,
+    "handCap": 10,
+    "deckSize": 30,
+    "mulliganEnabled": true,
+    "fatigueEnabled": true
+  },
+  "commands": [
+    {
+      "type": "Mulligan",
+      "playerId": "p1",
+      "keepInstanceIds": [
+        "p1-20",
+        "p1-14",
+        "p1-25",
+        "p1-29"
+      ]
+    },
+    {
+      "type": "Mulligan",
+      "playerId": "p2",
+      "keepInstanceIds": [
+        "p2-20",
+        "p2-22",
+        "p2-14",
+        "p2-2"
+      ]
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p2",
+      "instanceId": "p2-2"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p2",
+      "instanceId": "p2-14"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p2",
+      "instanceId": "p2-20",
+      "boardIndex": 0
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p2",
+      "instanceId": "p2-22"
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p2"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p1",
+      "instanceId": "p1-29",
+      "boardIndex": 0
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p1",
+      "instanceId": "p1-13",
+      "boardIndex": 1
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p1",
+      "instanceId": "p1-20",
+      "boardIndex": 2
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p1",
+      "instanceId": "p1-25",
+      "boardIndex": 3
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p1",
+      "instanceId": "p1-14"
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p1"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p2",
+      "instanceId": "p2-29",
+      "boardIndex": 1
+    },
+    {
+      "type": "Attack",
+      "playerId": "p2",
+      "attackerInstanceId": "p2-20",
+      "target": {
+        "kind": "minion",
+        "instanceId": "p1-29"
+      }
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p2"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p1",
+      "instanceId": "p1-28",
+      "boardIndex": 3
+    },
+    {
+      "type": "Attack",
+      "playerId": "p1",
+      "attackerInstanceId": "p1-25",
+      "target": {
+        "kind": "hero",
+        "playerId": "p2"
+      }
+    },
+    {
+      "type": "Attack",
+      "playerId": "p1",
+      "attackerInstanceId": "p1-20",
+      "target": {
+        "kind": "minion",
+        "instanceId": "p2-29"
+      }
+    },
+    {
+      "type": "Attack",
+      "playerId": "p1",
+      "attackerInstanceId": "p1-13",
+      "target": {
+        "kind": "hero",
+        "playerId": "p2"
+      }
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p1"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p2",
+      "instanceId": "p2-3"
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p2"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p1",
+      "instanceId": "p1-17",
+      "boardIndex": 3
+    },
+    {
+      "type": "Attack",
+      "playerId": "p1",
+      "attackerInstanceId": "p1-13",
+      "target": {
+        "kind": "hero",
+        "playerId": "p2"
+      }
+    },
+    {
+      "type": "Attack",
+      "playerId": "p1",
+      "attackerInstanceId": "p1-25",
+      "target": {
+        "kind": "hero",
+        "playerId": "p2"
+      }
+    },
+    {
+      "type": "Attack",
+      "playerId": "p1",
+      "attackerInstanceId": "p1-28",
+      "target": {
+        "kind": "hero",
+        "playerId": "p2"
+      }
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p1"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p2",
+      "instanceId": "p2-5",
+      "boardIndex": 0
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p2"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p1",
+      "instanceId": "p1-12",
+      "boardIndex": 4
+    },
+    {
+      "type": "Attack",
+      "playerId": "p1",
+      "attackerInstanceId": "p1-17",
+      "target": {
+        "kind": "minion",
+        "instanceId": "p2-5"
+      }
+    },
+    {
+      "type": "Attack",
+      "playerId": "p1",
+      "attackerInstanceId": "p1-28",
+      "target": {
+        "kind": "minion",
+        "instanceId": "p2-5"
+      }
+    },
+    {
+      "type": "Attack",
+      "playerId": "p1",
+      "attackerInstanceId": "p1-25",
+      "target": {
+        "kind": "hero",
+        "playerId": "p2"
+      }
+    },
+    {
+      "type": "Attack",
+      "playerId": "p1",
+      "attackerInstanceId": "p1-13",
+      "target": {
+        "kind": "hero",
+        "playerId": "p2"
+      }
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p1"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p2",
+      "instanceId": "p2-12",
+      "boardIndex": 0
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p2"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p1",
+      "instanceId": "p1-16",
+      "boardIndex": 3
+    },
+    {
+      "type": "Attack",
+      "playerId": "p1",
+      "attackerInstanceId": "p1-25",
+      "target": {
+        "kind": "hero",
+        "playerId": "p2"
+      }
+    },
+    {
+      "type": "Attack",
+      "playerId": "p1",
+      "attackerInstanceId": "p1-12",
+      "target": {
+        "kind": "minion",
+        "instanceId": "p2-12"
+      }
+    },
+    {
+      "type": "Attack",
+      "playerId": "p1",
+      "attackerInstanceId": "p1-13",
+      "target": {
+        "kind": "hero",
+        "playerId": "p2"
+      }
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p1"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p2",
+      "instanceId": "p2-15"
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p2"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p1",
+      "instanceId": "p1-22"
+    },
+    {
+      "type": "Attack",
+      "playerId": "p1",
+      "attackerInstanceId": "p1-25",
+      "target": {
+        "kind": "hero",
+        "playerId": "p2"
+      }
+    },
+    {
+      "type": "Attack",
+      "playerId": "p1",
+      "attackerInstanceId": "p1-13",
+      "target": {
+        "kind": "hero",
+        "playerId": "p2"
+      }
+    },
+    {
+      "type": "Attack",
+      "playerId": "p1",
+      "attackerInstanceId": "p1-16",
+      "target": {
+        "kind": "hero",
+        "playerId": "p2"
+      }
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p1"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p2",
+      "instanceId": "p2-16",
+      "boardIndex": 0
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p2"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p1",
+      "instanceId": "p1-6"
+    },
+    {
+      "type": "Attack",
+      "playerId": "p1",
+      "attackerInstanceId": "p1-13",
+      "target": {
+        "kind": "hero",
+        "playerId": "p2"
+      }
+    },
+    {
+      "type": "Attack",
+      "playerId": "p1",
+      "attackerInstanceId": "p1-25",
+      "target": {
+        "kind": "hero",
+        "playerId": "p2"
+      }
+    },
+    {
+      "type": "Attack",
+      "playerId": "p1",
+      "attackerInstanceId": "p1-16",
+      "target": {
+        "kind": "hero",
+        "playerId": "p2"
+      }
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p1"
+    },
+    {
+      "type": "PlayCard",
+      "playerId": "p2",
+      "instanceId": "p2-26"
+    },
+    {
+      "type": "Attack",
+      "playerId": "p2",
+      "attackerInstanceId": "p2-16",
+      "target": {
+        "kind": "minion",
+        "instanceId": "p1-13"
+      }
+    },
+    {
+      "type": "EndTurn",
+      "playerId": "p2"
+    }
+  ],
+  "expectedHash": "1f346b97f97e5c67",
+  "expectedEventCount": 133
+}

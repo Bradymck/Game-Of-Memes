@@ -1,79 +1,70 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
-import { usePrivy } from "@privy-io/react-auth";
+import type { MatchEndReason, PlayerId } from "@gom/engine";
 
 interface GameOverScreenProps {
-  playerWon: boolean;
-  playerHealth: number;
-  opponentHealth: number;
+  winnerId: PlayerId | null;
+  youId: PlayerId;
+  reason: MatchEndReason | null;
+  turnNumber: number;
   cardsPlayed: number;
-  damageDealt: number;
-  turnCount: number;
-  difficulty: string;
-  matchStartTime: number;
-  onPlayAgain: () => void;
+  /** Damage dealt to the OPPONENT'S hero specifically — see
+   * `animationQueue.ts`'s `MatchStats` doc comment for why minion trades
+   * aren't included. */
+  damageDealtToOpponentHero: number;
+  /**
+   * Stage 4b2: the end screen's one call-to-action button, parameterized
+   * rather than a hardcoded "Play Again" — solo play's "Play Again with a
+   * new seed" stays local-only (per the plan's client contract), while
+   * the online screen offers "Back to lobby" instead (there is no
+   * restart-in-place for an authoritative match; leaving and creating/
+   * joining a fresh room is the only way to play again). Both callers
+   * (`app/page.tsx`'s local `Match`, `app/play/online/page.tsx`) build
+   * this object rather than this component branching on a mode flag
+   * itself.
+   */
+  primaryAction: { label: string; onClick: () => void };
 }
 
+export const REASON_LABEL: Record<MatchEndReason, string> = {
+  hero_death: "Hero defeated",
+  concede: "Conceded",
+  timeout: "Timed out",
+  // Server-only `Abort` (see `@gom/engine`'s `AbortCommand`) — no single
+  // player is at fault (e.g. `apps/match`'s room-expiry safety net), so
+  // this never attributes the ending to either seat like the other three
+  // reasons implicitly do.
+  aborted: "Match aborted",
+};
+
 export function GameOverScreen({
-  playerWon,
-  playerHealth,
-  opponentHealth,
+  winnerId,
+  youId,
+  reason,
+  turnNumber,
   cardsPlayed,
-  damageDealt,
-  turnCount,
-  difficulty,
-  matchStartTime,
-  onPlayAgain,
+  damageDealtToOpponentHero,
+  primaryAction,
 }: GameOverScreenProps) {
-  const { user } = usePrivy();
-  const hasRecordedRef = useRef(false); // Prevent double-recording (React Strict Mode protection)
+  const playerWon = winnerId === youId;
 
-  // Record match result to Supabase when screen appears (only once!)
-  // No on-chain settlement in v1 (SoulTokenV2 removed, see docs/adr/006-no-token-economics-v1.md).
-  useEffect(() => {
-    async function recordMatchResult() {
-      if (hasRecordedRef.current) return;
-      hasRecordedRef.current = true;
-
-      if (!user?.wallet?.address) return;
-
-      try {
-        const durationSeconds = Math.floor(
-          (Date.now() - matchStartTime) / 1000,
-        );
-
-        await fetch("/api/matches", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            playerAddress: user.wallet.address,
-            playerWon,
-            playerHealth,
-            opponentHealth,
-            cardsPlayed,
-            damageDealt,
-            turnCount,
-            difficulty,
-            durationSeconds,
-          }),
-        });
-      } catch (error) {
-        // Gracefully fail - match history recording is optional
-        console.warn(
-          "Failed to record match to Supabase (non-critical):",
-          error,
-        );
-      }
-    }
-
-    recordMatchResult();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // Only run once when component mounts
+  // Phase 6: match results are no longer recorded from the client at all.
+  // The match server (apps/match's `MatchRoom`) is the only writer —
+  // `MatchEnded` inside the authoritative Durable Object is what persists
+  // a result (see apps/match/src/persistence/supabaseWriter.ts). This
+  // component used to `fetch("/api/matches", { method: "POST", ... })`
+  // with a client-supplied outcome and no server verification at all;
+  // that route is deleted (see STATE.md's Phase 6 section) rather than
+  // left dead, since a client-writable results endpoint is exactly the
+  // "client-trusted outcome" pattern the whole match-server rebuild
+  // exists to remove.
 
   return (
-    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50">
+    <div
+      className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50"
+      data-testid="game-over-screen"
+    >
       <div className="relative max-w-lg w-full mx-4">
         {/* Victory/Defeat Banner */}
         <div
@@ -88,44 +79,39 @@ export function GameOverScreen({
             {playerWon ? "VICTORY!" : "DEFEAT"}
           </h1>
           <p className="text-xl text-white/90">
-            {playerWon
-              ? "You crushed your opponent!"
-              : "Better luck next time..."}
+            {reason
+              ? REASON_LABEL[reason]
+              : playerWon
+                ? "You won."
+                : "You lost."}
           </p>
         </div>
 
         {/* Stats Card */}
         <div className="bg-gradient-to-b from-slate-900 to-slate-950 border-4 border-slate-700 rounded-b-2xl p-6">
           <div className="space-y-4">
-            {/* Final Health */}
-            <div className="flex justify-between items-center text-white">
-              <span className="text-lg">Your Health:</span>
-              <span className="text-2xl font-bold text-green-400">
-                {playerHealth}
-              </span>
+            <div className="flex justify-between items-center text-white/80">
+              <span>Turns Played:</span>
+              <span className="font-bold">{turnNumber}</span>
             </div>
-            <div className="flex justify-between items-center text-white">
-              <span className="text-lg">Opponent Health:</span>
-              <span className="text-2xl font-bold text-red-400">
-                {opponentHealth}
-              </span>
-            </div>
-
-            <div className="border-t border-slate-700 my-4" />
-
-            {/* Match Stats */}
             <div className="flex justify-between items-center text-white/80">
               <span>Cards Played:</span>
-              <span className="font-bold">{cardsPlayed}</span>
+              <span className="font-bold" data-testid="stat-cards-played">
+                {cardsPlayed}
+              </span>
             </div>
             <div className="flex justify-between items-center text-white/80">
-              <span>Total Damage Dealt:</span>
-              <span className="font-bold">{damageDealt}</span>
+              <span>Damage to Opponent Hero:</span>
+              <span className="font-bold" data-testid="stat-damage-dealt">
+                {damageDealtToOpponentHero}
+              </span>
             </div>
 
-            {/* Play Again Button */}
+            {/* Primary action button — "Play Again" (local) or "Back to
+                lobby" (online); see `primaryAction`'s doc comment above. */}
             <button
-              onClick={onPlayAgain}
+              onClick={primaryAction.onClick}
+              data-testid="game-over-primary-action"
               className={cn(
                 "w-full py-4 rounded-lg font-bold text-xl transition-all duration-200",
                 "shadow-lg hover:shadow-xl hover:scale-105",
@@ -134,7 +120,7 @@ export function GameOverScreen({
                   : "bg-gradient-to-b from-blue-500 to-blue-700 hover:from-blue-400 hover:to-blue-600 text-white",
               )}
             >
-              Play Again
+              {primaryAction.label}
             </button>
           </div>
         </div>

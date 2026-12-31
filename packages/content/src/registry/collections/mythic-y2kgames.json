@@ -1,0 +1,49 @@
+{
+  "collectionSlug": "mythic-y2kgames",
+  "contractAddress": "0x3eA4861190176BcB192764B1496EbEB7e38bC366",
+  "chainId": 8453,
+  "displayName": "Mythic y2kGames",
+  "policy": "allowlisted",
+  "richTraitKeys": ["game"],
+  "traitMappingRules": [
+    {
+      "traitKey": "game",
+      "traitValue": "final fantasy",
+      "keyword": "DivineShield",
+      "notes": "JRPG protective magic/barrier spells -> DivineShield."
+    },
+    {
+      "traitKey": "game",
+      "traitValue": "mgs",
+      "keyword": "Windfury",
+      "notes": "Metal Gear Solid stealth-ops rapid strikes -> Windfury (extra attacks)."
+    },
+    {
+      "traitKey": "game",
+      "traitValue": "mortal kombat",
+      "keyword": "Charge",
+      "notes": "Rushdown fighter -> Charge."
+    },
+    {
+      "traitKey": "game",
+      "traitValue": "street fighter",
+      "keyword": "Charge",
+      "notes": "Rushdown fighter -> Charge."
+    },
+    {
+      "traitKey": "game",
+      "traitValue": "tloz",
+      "keyword": "Taunt",
+      "notes": "Observed on-chain exactly as 'TLOZ' (The Legend of Zelda), normalized lowercase. Link's shield-and-sword defender -> Taunt."
+    },
+    {
+      "traitKey": "game",
+      "traitValue": "tekken",
+      "keyword": "Taunt",
+      "notes": "Tekken's pre-round taunt animations -> Taunt."
+    }
+  ],
+  "reviewedBy": "content-team",
+  "reviewedAt": "2026-09-18",
+  "notes": "CORRECTED (finding #3): a prior review used a single wildcard rule (`traitValue: \"*\"`) mapping every `game` value to Charge, justified as 'the plan's own example applies regardless of which game it names'. An independent reviewer verified the live Wield all-metadata endpoint directly: all 40 designs carry a `game` trait, and the FULL set of distinct values is exactly 6 (Final Fantasy, MGS, Mortal Kombat, Street Fighter, TLOZ, Tekken) -- small enough to enumerate as a real closed dictionary per finding #3's preference ('a closed dictionary of the actual values seen in the data ... or, if too many, to a single default keyword'), rather than a wildcard that would just as happily match a typo or an unexpected future value with no review. If a 7th distinct `game` value is ever ingested, it maps to nothing (no keyword) until reviewed and added here -- an intentional 'unmapped -> no effect' gap, not a silent wildcard catch-all.\n\nCORRECTED AGAIN (finding #9(a), content-variety review): all 6 values mapping to the SAME keyword (Charge) meant all 40 y2kgames cards were mechanically identical besides base stats -- a content-variety gap, not a lore requirement (nothing about 'rushing into play' is specific to any of these 6 games in particular). Redistributed across all four engine keywords with a reviewed, thematic (not random) rationale, documented per-entry above:\n  final fantasy -> DivineShield\n  mgs          -> Windfury\n  mortal kombat -> Charge\n  street fighter -> Charge\n  tloz         -> Taunt\n  tekken       -> Taunt\nThis is the y2kgames closed dictionary in full: exactly these 6 keys, no wildcard, no 7th value classifies to anything until this table is reviewed and extended."
+}

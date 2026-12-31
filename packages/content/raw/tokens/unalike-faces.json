@@ -1,0 +1,67 @@
+{
+  "collectionSlug": "unalike-faces",
+  "contractAddress": "0xEa6045410D3024b5Fb22AA531c13A31Dae0a56Ea",
+  "chainId": 8453,
+  "samples": [
+    {
+      "tokenId": "372",
+      "rarityOnChain": 1,
+      "computedMetadataId": "68fa464c283dfc8af41f0e48",
+      "metadata": {
+        "name": "UNALIKE FACES #5",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd6337de6-b3e8-4e05-badd-6d81ad2b6400%2Fpublic",
+        "traits": [],
+        "wear": "0.3236367028",
+        "foil": "Normal"
+      }
+    },
+    {
+      "tokenId": "2234",
+      "rarityOnChain": 1,
+      "computedMetadataId": "68fa464c283dfc8af41f0e48",
+      "metadata": {
+        "name": "UNALIKE FACES #5",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd6337de6-b3e8-4e05-badd-6d81ad2b6400%2Fpublic",
+        "traits": [],
+        "wear": "0.3415940703",
+        "foil": "Normal"
+      }
+    },
+    {
+      "tokenId": "2731",
+      "rarityOnChain": 3,
+      "computedMetadataId": "68fa464c283dfc8af41f0e46",
+      "metadata": {
+        "name": "UNALIKE FACES #3",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F48faf230-69dd-4d05-c271-00adfaf64800%2Fpublic",
+        "traits": [],
+        "wear": "0.7423554265",
+        "foil": "Normal"
+      }
+    },
+    {
+      "tokenId": "2979",
+      "rarityOnChain": 1,
+      "computedMetadataId": "68fa464c283dfc8af41f0e48",
+      "metadata": {
+        "name": "UNALIKE FACES #5",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd6337de6-b3e8-4e05-badd-6d81ad2b6400%2Fpublic",
+        "traits": [],
+        "wear": "0.6285738972",
+        "foil": "Normal"
+      }
+    },
+    {
+      "tokenId": "3413",
+      "rarityOnChain": 1,
+      "computedMetadataId": "68fa464c283dfc8af41f0e48",
+      "metadata": {
+        "name": "UNALIKE FACES #5",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd6337de6-b3e8-4e05-badd-6d81ad2b6400%2Fpublic",
+        "traits": [],
+        "wear": "0.5527270553",
+        "foil": "Normal"
+      }
+    }
+  ]
+}

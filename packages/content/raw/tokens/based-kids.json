@@ -1,0 +1,67 @@
+{
+  "collectionSlug": "based-kids",
+  "contractAddress": "0x20306f3C373A445A0C607Bb0eB5Df15d29952FA4",
+  "chainId": 8453,
+  "samples": [
+    {
+      "tokenId": "1862",
+      "rarityOnChain": 1,
+      "computedMetadataId": "692bd58dc68a64a3df6c463d",
+      "metadata": {
+        "name": "Based Kids #22",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F46d2eac7-00d6-46c0-9296-46246f729600%2Fpublic",
+        "traits": [],
+        "wear": "0.3750620893",
+        "foil": "Normal"
+      }
+    },
+    {
+      "tokenId": "2048",
+      "rarityOnChain": 2,
+      "computedMetadataId": "692bd58dc68a64a3df6c4655",
+      "metadata": {
+        "name": "Based Kids #46",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F09f6a0c1-5859-4b1a-8d65-681dc5383700%2Fpublic",
+        "traits": [],
+        "wear": "0.0443543462",
+        "foil": "Normal"
+      }
+    },
+    {
+      "tokenId": "2234",
+      "rarityOnChain": 2,
+      "computedMetadataId": "692bd58dc68a64a3df6c462c",
+      "metadata": {
+        "name": "Based Kids #5",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F0f4ed0c3-8f0c-4431-0e81-acc6ed2c5300%2Fpublic",
+        "traits": [],
+        "wear": "0.5170159803",
+        "foil": "Normal"
+      }
+    },
+    {
+      "tokenId": "2731",
+      "rarityOnChain": 2,
+      "computedMetadataId": "692bd58dc68a64a3df6c467d",
+      "metadata": {
+        "name": "Based Kids #86",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2Fd3eed421-7f0c-4356-2cb7-4ebbb7ccb500%2Fpublic",
+        "traits": [],
+        "wear": "0.4210285683",
+        "foil": "Normal"
+      }
+    },
+    {
+      "tokenId": "3413",
+      "rarityOnChain": 1,
+      "computedMetadataId": "692bd58dc68a64a3df6c4680",
+      "metadata": {
+        "name": "Based Kids #89",
+        "imageUrl": "https://vibechain.com/api/proxy?url=https%3A%2F%2Fimagedelivery.net%2Fg4iQ0bIzMZrjFMgjAnSGfw%2F816bf8f4-64fc-4f29-c701-6e84b4b1c900%2Fpublic",
+        "traits": [],
+        "wear": "0.2275120368",
+        "foil": "Normal"
+      }
+    }
+  ]
+}

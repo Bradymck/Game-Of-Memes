@@ -1,397 +1,264 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { AttackEffect, VTTDamageNumber } from "@/components/attack-effects";
-import type { MemeCardData } from "@/lib/game-context";
+import type { MinionViewModel, RarityKey } from "@/lib/viewModels";
 
 interface MinionPortraitProps {
-  card: MemeCardData;
-  isSelected?: boolean;
-  isTargetable?: boolean;
-  canAttack?: boolean;
+  minion: MinionViewModel;
+  /** This minion is the currently-selected attacker. */
+  isSelectedAttacker?: boolean;
+  /** A targeting mode (attack or a targeted spell/battlecry) is active AND
+   * this minion is one of its legal targets — computed by game-board via
+   * `isLegalFromView`/`buildCandidates`, never re-derived here. */
+  isLegalTarget?: boolean;
+  /** A targeting mode is active at all (dims minions that aren't legal
+   * targets, whether or not this one is). */
+  isTargetingActive?: boolean;
   onClick?: () => void;
-  onDragAttack?: (targetId: string | null) => void; // Called when dragged to a target
+  /** Positive = damage, negative = heal, from the animation queue. */
   damageTaken?: number | null;
+  isAttacking?: boolean;
   isDying?: boolean;
+  isEntering?: boolean;
+  /** True briefly after a submit referencing this minion (as an attacker)
+   * was rejected — see `game-board.tsx`'s `submitCommand`. */
+  isShaking?: boolean;
 }
 
-const rarityGlow = {
+const rarityGlow: Record<RarityKey, string> = {
   common: "",
   rare: "shadow-blue-400/40",
   epic: "shadow-purple-400/50",
   legendary: "shadow-amber-400/60",
+  mythic: "shadow-rose-400/60",
 };
 
-const rarityBorder = {
+const rarityBorder: Record<RarityKey, string> = {
   common: "border-stone-500",
   rare: "border-blue-400",
   epic: "border-purple-400",
   legendary: "border-amber-400",
+  mythic: "border-rose-400",
 };
 
 export function MinionPortrait({
-  card,
-  isSelected = false,
-  isTargetable = false,
-  canAttack = false,
+  minion,
+  isSelectedAttacker = false,
+  isLegalTarget = false,
+  isTargetingActive = false,
   onClick,
-  onDragAttack,
   damageTaken,
+  isAttacking = false,
   isDying = false,
+  isEntering = false,
+  isShaking = false,
 }: MinionPortraitProps) {
-  const [isDragging, setIsDragging] = useState(false);
-  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
-  const [isOverTarget, setIsOverTarget] = useState(false);
-  const [isAttacking, setIsAttacking] = useState(false);
   const [showDamage, setShowDamage] = useState<number | null>(null);
   const [showImpact, setShowImpact] = useState(false);
-  const [showAttackSprite, setShowAttackSprite] = useState(false);
-  const startPosRef = useRef({ x: 0, y: 0 });
-  const cardRef = useRef<HTMLDivElement>(null);
 
-  // Determine attack type based on rarity (for when THIS card attacks others)
-  const attackType = card.ability
-    ? "ability"
-    : card.rarity === "common" || card.rarity === "rare"
-      ? "melee"
-      : "spell";
-
-  // Show damage numbers and impact effect when THIS card is damaged
   useEffect(() => {
-    console.log(`[Minion ${card.id}] damageTaken changed:`, damageTaken);
-    if (damageTaken && damageTaken > 0) {
-      console.log(`[Minion ${card.id}] Showing damage:`, damageTaken);
+    if (damageTaken && damageTaken !== 0) {
       setShowDamage(damageTaken);
-      setShowImpact(true);
-      setTimeout(() => setShowImpact(false), 400);
+      if (damageTaken > 0) {
+        setShowImpact(true);
+        const timer = setTimeout(() => setShowImpact(false), 400);
+        return () => clearTimeout(timer);
+      }
     }
-  }, [damageTaken, card.id]);
+  }, [damageTaken]);
 
-  useEffect(() => {
-    if (!isDragging) return;
+  const canBeClicked = minion.canAttack || (isTargetingActive && isLegalTarget);
 
-    const handleMouseMove = (e: MouseEvent) => {
-      const deltaX = e.clientX - startPosRef.current.x;
-      const deltaY = e.clientY - startPosRef.current.y;
-      setDragOffset({ x: deltaX, y: deltaY });
+  const ariaLabelParts = [
+    minion.name,
+    `${minion.attack} attack`,
+    `${minion.health} health`,
+  ];
+  if (minion.keywords.includes("Taunt")) ariaLabelParts.push("Taunt");
+  if (isTargetingActive) {
+    ariaLabelParts.push(isLegalTarget ? "legal target" : "not a legal target");
+  } else if (minion.canAttack) {
+    ariaLabelParts.push("can attack");
+  }
 
-      // Clear all previous highlights first
-      document
-        .querySelectorAll("[data-minion-id], [data-hero-target]")
-        .forEach((el) => {
-          el.classList.remove(
-            "ring-4",
-            "ring-red-500",
-            "ring-opacity-80",
-            "animate-pulse",
-          );
-        });
-
-      // Get the card's current position (including drag offset)
-      if (!cardRef.current) return;
-      const cardRect = cardRef.current.getBoundingClientRect();
-      const cardCenterX = cardRect.left + cardRect.width / 2;
-      const cardCenterY = cardRect.top + cardRect.height / 2;
-
-      // Check if the CARD CENTER is hovering over a valid target
-      const target = document.elementFromPoint(cardCenterX, cardCenterY);
-      const targetCard = target?.closest("[data-minion-id]");
-      const targetHero = target?.closest("[data-hero-target]");
-
-      // Only highlight the SPECIFIC card/hero we're hovering over (not this card)
-      if (targetCard) {
-        const minionId = targetCard.getAttribute("data-minion-id");
-        if (minionId !== card.id) {
-          targetCard.classList.add(
-            "ring-4",
-            "ring-red-500",
-            "ring-opacity-80",
-            "animate-pulse",
-          );
-          setIsOverTarget(true);
-        } else {
-          setIsOverTarget(false);
-        }
-      } else if (targetHero) {
-        targetHero.classList.add(
-          "ring-4",
-          "ring-red-500",
-          "ring-opacity-80",
-          "animate-pulse",
-        );
-        setIsOverTarget(true);
-      } else {
-        setIsOverTarget(false);
-      }
-    };
-
-    const handleMouseUp = () => {
-      // Clear all highlights
-      document
-        .querySelectorAll("[data-minion-id], [data-hero-target]")
-        .forEach((el) => {
-          el.classList.remove(
-            "ring-4",
-            "ring-red-500",
-            "ring-opacity-80",
-            "animate-pulse",
-          );
-        });
-
-      // Get the card's current position for drop detection
-      if (!cardRef.current) return;
-      const cardRect = cardRef.current.getBoundingClientRect();
-      const cardCenterX = cardRect.left + cardRect.width / 2;
-      const cardCenterY = cardRect.top + cardRect.height / 2;
-
-      // Check if the CARD CENTER is over an enemy target
-      const target = document.elementFromPoint(cardCenterX, cardCenterY);
-      const targetCard = target?.closest("[data-minion-id]");
-      const targetHero = target?.closest("[data-hero-target]");
-
-      // Only attack if canAttack is true!
-      if (canAttack && onDragAttack) {
-        // Attack animation!
-        if (targetCard || targetHero) {
-          const targetElement = (targetCard || targetHero) as HTMLElement;
-
-          // Trigger attacker lunge animation + attack sprite
-          setIsAttacking(true);
-          setShowAttackSprite(true);
-          setTimeout(() => {
-            setIsAttacking(false);
-            setShowAttackSprite(false);
-          }, 600);
-
-          // Target shake animation
-          targetElement.classList.add("animate-shake");
-          setTimeout(
-            () => targetElement.classList.remove("animate-shake"),
-            300,
-          );
-
-          // Execute attack after animation starts
-          setTimeout(() => {
-            if (targetCard) {
-              const targetId = targetCard.getAttribute("data-minion-id");
-              onDragAttack(targetId);
-            } else if (targetHero) {
-              onDragAttack(null); // null = attack hero
-            }
-          }, 200);
-        }
-      } else if (!canAttack && (targetCard || targetHero)) {
-        // Can't attack - just do click behavior
-        onClick?.();
-      }
-
-      setIsDragging(false);
-      setDragOffset({ x: 0, y: 0 });
-      setIsOverTarget(false);
-    };
-
-    document.addEventListener("mousemove", handleMouseMove);
-    document.addEventListener("mouseup", handleMouseUp);
-    return () => {
-      document.removeEventListener("mousemove", handleMouseMove);
-      document.removeEventListener("mouseup", handleMouseUp);
-    };
-  }, [isDragging, onDragAttack, card.id]);
-
-  const handleMouseDown = (e: React.MouseEvent) => {
-    // Only allow drag if card can attack
-    if (!canAttack) return;
-
-    e.preventDefault();
-    e.stopPropagation();
-    startPosRef.current = { x: e.clientX, y: e.clientY };
-
-    // Don't set isDragging yet - wait for movement in handleMouseMove
-    // This allows clicks to work without being treated as drags
-
-    const handleInitialMove = (moveEvent: MouseEvent) => {
-      const dx = moveEvent.clientX - startPosRef.current.x;
-      const dy = moveEvent.clientY - startPosRef.current.y;
-      const distance = Math.sqrt(dx * dx + dy * dy);
-
-      if (distance > 5) {
-        // Actual drag detected
-        setIsDragging(true);
-        document.removeEventListener("mousemove", handleInitialMove);
-      }
-    };
-
-    const handleInitialUp = () => {
-      document.removeEventListener("mousemove", handleInitialMove);
-      document.removeEventListener("mouseup", handleInitialUp);
-    };
-
-    document.addEventListener("mousemove", handleInitialMove);
-    document.addEventListener("mouseup", handleInitialUp);
-  };
-
-  const handleClick = (e: React.MouseEvent) => {
-    // Only trigger click if we're not in the middle of dragging
-    if (isDragging) return;
-    e.stopPropagation();
-    onClick?.();
-  };
+  function activate(): void {
+    if (canBeClicked) onClick?.();
+  }
 
   return (
     <div
-      ref={cardRef}
+      role="button"
+      tabIndex={canBeClicked ? 0 : -1}
+      aria-label={ariaLabelParts.join(", ")}
+      aria-disabled={!canBeClicked}
       className={cn(
         "relative transition-all duration-200 group",
-        canAttack && !isDragging && "cursor-grab hover:scale-110",
-        isDragging && "cursor-grabbing scale-125 pointer-events-none",
-        isSelected && "scale-110",
-        !canAttack && "cursor-pointer",
+        minion.canAttack && "cursor-grab hover:scale-110",
+        isSelectedAttacker && "scale-110",
+        !canBeClicked && "cursor-default",
+        canBeClicked && "cursor-pointer",
         isAttacking && "animate-attack",
         isDying && "animate-death-dissolve pointer-events-none",
+        isEntering && "animate-card-draw",
+        isShaking && "animate-shake",
+        isTargetingActive && !isLegalTarget && "opacity-40 saturate-50",
       )}
-      style={{
-        transform: isDragging
-          ? `translate(${dragOffset.x}px, ${dragOffset.y}px)`
-          : undefined,
-        transition: isDragging ? "none" : "transform 0.2s",
-        zIndex: isDragging ? 100 : "auto",
+      onClick={(e) => {
+        e.stopPropagation();
+        activate();
       }}
-      onClick={handleClick}
-      onMouseDown={handleMouseDown}
-      data-minion-id={card.id}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          e.stopPropagation();
+          activate();
+        }
+      }}
+      data-minion-id={minion.instanceId}
+      data-testid="minion"
+      data-can-attack={minion.canAttack}
     >
-      {/* Drag indicator arrow */}
-      {isDragging && (
-        <div className="absolute -top-12 left-1/2 -translate-x-1/2 pointer-events-none">
-          <div
-            className={cn(
-              "px-3 py-1 rounded-full text-xs font-bold",
-              isOverTarget
-                ? "bg-green-500 text-white"
-                : "bg-amber-500 text-white animate-pulse",
-            )}
-          >
-            {isOverTarget ? "Release to attack!" : "Drag to target"}
-          </div>
+      {/* Non-color legal-target cue (a color-only ring is not enough) —
+          only rendered while a target is actually being chosen. */}
+      {isTargetingActive && isLegalTarget && (
+        <div
+          aria-hidden="true"
+          className="absolute -top-2 -right-2 z-30 w-6 h-6 rounded-full bg-red-600 border-2 border-white flex items-center justify-center text-[10px] shadow"
+        >
+          🎯
         </div>
       )}
-      {/* Card Frame (rectangular like trading cards) */}
+      {/* Card Frame */}
       <div
         className={cn(
-          "relative w-24 h-34 rounded-lg overflow-hidden", // Sized to fit layout
+          "relative w-24 h-34 rounded-lg overflow-hidden",
           "border-2 shadow-lg",
-          rarityBorder[card.rarity],
-          rarityGlow[card.rarity] && `shadow-xl ${rarityGlow[card.rarity]}`,
-          isSelected && "ring-4 ring-green-400 ring-opacity-80",
-          isTargetable && "ring-4 ring-red-600 ring-opacity-90 animate-pulse", // Brighter red
-          canAttack && !isSelected && "ring-2 ring-green-500/50",
-          card.rarity === "legendary" && "animate-glow-pulse",
+          rarityBorder[minion.rarity],
+          rarityGlow[minion.rarity] && `shadow-xl ${rarityGlow[minion.rarity]}`,
+          isSelectedAttacker && "ring-4 ring-green-400 ring-opacity-80",
+          isTargetingActive &&
+            isLegalTarget &&
+            "ring-4 ring-red-600 ring-opacity-90 animate-pulse",
+          minion.canAttack && !isSelectedAttacker && "ring-2 ring-green-500/50",
+          minion.divineShieldActive &&
+            "ring-2 ring-yellow-200 shadow-yellow-200/70",
+          minion.frozen && "brightness-90",
         )}
       >
-        {/* Burning overlay when dying */}
         {isDying && (
           <div className="absolute inset-0 z-50 pointer-events-none animate-burn-overlay">
             <div className="absolute inset-0 bg-gradient-radial from-transparent via-orange-600/60 to-red-900/90" />
           </div>
         )}
-        {/* Inner frame */}
+        {minion.frozen && (
+          <div className="absolute inset-0 z-40 pointer-events-none bg-sky-400/30 mix-blend-screen" />
+        )}
         <div className="absolute inset-0.5 rounded-lg border border-amber-500/20" />
 
-        {/* Portrait Image */}
-        {card.image && card.image !== "/placeholder.jpg" ? (
+        {minion.image && minion.image !== "/placeholder.jpg" ? (
           <img
-            src={card.image}
-            alt={card.name}
+            src={minion.image}
+            alt={minion.name}
             className="w-full h-full object-cover"
           />
         ) : (
-          // Mystical ghost card fallback
           <div className="w-full h-full bg-gradient-to-br from-purple-900/40 via-indigo-900/30 to-violet-950/40 relative overflow-hidden">
-            {/* Swirly ethereal effect */}
             <div className="absolute inset-0 opacity-30">
               <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-32 h-32 rounded-full bg-purple-500/20 blur-2xl animate-pulse" />
-              <div
-                className="absolute top-1/3 left-1/3 w-24 h-24 rounded-full bg-indigo-400/15 blur-xl animate-pulse"
-                style={{ animationDelay: "0.5s" }}
-              />
-              <div
-                className="absolute bottom-1/3 right-1/3 w-20 h-20 rounded-full bg-violet-500/15 blur-xl animate-pulse"
-                style={{ animationDelay: "1s" }}
-              />
             </div>
-            {/* Ghost silhouette */}
             <div className="absolute inset-0 flex items-center justify-center">
               <div className="text-6xl opacity-20">👻</div>
             </div>
-            {/* Mystical sparkles */}
-            <div className="absolute inset-0 bg-gradient-to-t from-transparent via-purple-500/5 to-transparent animate-pulse" />
           </div>
         )}
 
-        {/* Legendary shine overlay */}
-        {card.rarity === "legendary" && (
+        {(minion.rarity === "legendary" || minion.rarity === "mythic") && (
           <div className="absolute inset-0 legendary-shine pointer-events-none" />
         )}
       </div>
 
-      {/* Attack Stat (bottom left) */}
-      <div className="absolute -bottom-1 -left-1 w-7 h-7 rounded-full bg-gradient-to-b from-yellow-400 to-yellow-600 border-2 border-yellow-300 flex items-center justify-center shadow-md">
-        <span className="text-black font-bold text-sm">{card.attack}</span>
-      </div>
-
-      {/* Health Stat (bottom right) */}
-      <div className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-gradient-to-b from-red-500 to-red-700 border-2 border-red-400 flex items-center justify-center shadow-md">
-        <span className="text-white font-bold text-sm">{card.health}</span>
-      </div>
-
-      {/* Market Data Badge (top right) - only for player cards with market data */}
-      {card.marketData && (
-        <div className="absolute -top-1 -right-1 px-1.5 py-0.5 rounded-md bg-black/80 border border-green-500/60 flex items-center gap-1 shadow-lg text-[8px] font-bold">
-          <span className="text-green-400">
-            $
-            {card.marketData.price >= 1
-              ? card.marketData.price.toFixed(2)
-              : card.marketData.price >= 0.01
-                ? card.marketData.price.toFixed(4)
-                : card.marketData.price.toFixed(6)}
-          </span>
+      {/* Keyword badges (top-left, stacked) */}
+      <div className="absolute -top-1 -left-1 flex flex-col gap-0.5 z-20">
+        {minion.keywords.includes("Taunt") && (
           <span
-            className={
-              card.marketData.priceChange24h >= 0
-                ? "text-green-400"
-                : "text-red-400"
-            }
+            title="Taunt"
+            className="w-5 h-5 rounded-full bg-gradient-to-b from-slate-300 to-slate-500 border border-slate-100 flex items-center justify-center text-[10px] shadow"
           >
-            {card.marketData.priceChange24h >= 0 ? "↑" : "↓"}
-            {Math.abs(card.marketData.priceChange24h).toFixed(1)}%
+            🛡
           </span>
-        </div>
-      )}
+        )}
+        {minion.divineShieldActive && (
+          <span
+            title="Divine Shield"
+            className="w-5 h-5 rounded-full bg-gradient-to-b from-yellow-200 to-yellow-400 border border-yellow-100 flex items-center justify-center text-[10px] shadow"
+          >
+            ✨
+          </span>
+        )}
+        {minion.frozen && (
+          <span
+            title="Frozen"
+            className="w-5 h-5 rounded-full bg-gradient-to-b from-sky-300 to-sky-500 border border-sky-100 flex items-center justify-center text-[10px] shadow"
+          >
+            ❄
+          </span>
+        )}
+        {minion.keywords.includes("Windfury") && (
+          <span
+            title="Windfury"
+            className="w-5 h-5 rounded-full bg-gradient-to-b from-cyan-300 to-cyan-500 border border-cyan-100 flex items-center justify-center text-[10px] shadow"
+          >
+            ⚡
+          </span>
+        )}
+        {minion.silenced && (
+          <span
+            title="Silenced"
+            className="w-5 h-5 rounded-full bg-gradient-to-b from-gray-400 to-gray-600 border border-gray-200 flex items-center justify-center text-[10px] shadow"
+          >
+            🔇
+          </span>
+        )}
+      </div>
 
-      {/* Attack Sprite when THIS card attacks */}
-      {showAttackSprite && (
+      {/* Attack Stat */}
+      <div className="absolute -bottom-1 -left-1 w-7 h-7 rounded-full bg-gradient-to-b from-yellow-400 to-yellow-600 border-2 border-yellow-300 flex items-center justify-center shadow-md">
+        <span className="text-black font-bold text-sm">{minion.attack}</span>
+      </div>
+
+      {/* Health Stat */}
+      <div className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-gradient-to-b from-red-500 to-red-700 border-2 border-red-400 flex items-center justify-center shadow-md">
+        <span className="text-white font-bold text-sm">{minion.health}</span>
+      </div>
+
+      {isAttacking && (
         <AttackEffect
-          type={attackType}
-          rarity={card.rarity}
-          onComplete={() => setShowAttackSprite(false)}
+          type={
+            minion.rarity === "common" || minion.rarity === "rare"
+              ? "melee"
+              : "spell"
+          }
+          rarity={minion.rarity === "mythic" ? "legendary" : minion.rarity}
+          onComplete={() => {}}
         />
       )}
 
-      {/* Impact Effect when THIS card is damaged */}
       {showImpact && (
         <AttackEffect
           type="ability"
-          rarity={card.rarity}
+          rarity={minion.rarity === "mythic" ? "legendary" : minion.rarity}
           onComplete={() => setShowImpact(false)}
         />
       )}
 
-      {/* VTT Damage Number */}
-      {showDamage && (
+      {showDamage !== null && (
         <VTTDamageNumber
           damage={showDamage}
-          isCritical={card.rarity === "legendary"}
+          isCritical={
+            minion.rarity === "legendary" || minion.rarity === "mythic"
+          }
           onComplete={() => setShowDamage(null)}
         />
       )}
